@@ -20,4 +20,8 @@
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.openjsse.**
 -dontwarn com.stripe.android.financialconnections.**
+-dontwarn com.stripe.android.pushProvisioning.**
+-dontwarn com.google.android.gms.tapandpay.**
+-dontwarn com.reactnativestripesdk.pushprovisioning.**
+-keep class com.reactnativestripesdk.** { *; }
 -dontwarn javax.annotation.**

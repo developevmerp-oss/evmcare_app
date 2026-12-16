@@ -1,0 +1,84 @@
+package com.evmcare.evmcare_flutter
+
+import android.content.Intent
+import com.huawei.ethiopia.pay.sdk.api.core.data.PayInfo
+import com.huawei.ethiopia.pay.sdk.api.core.utils.PaymentManager
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {
+    private val chimeChannel = "com.evmcare.patient/chime"
+    private val telebirrChannel = "com.evmcare.patient/telebirr"
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, chimeChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "startVideoCall" -> {
+                        val intent = Intent(this, ChimeVideoCallActivity::class.java).apply {
+                            putExtra("MEETING_ID", call.argument<String>("meetingId") ?: "")
+                            putExtra("EXTERNAL_MEETING_ID", call.argument<String>("externalMeetingId") ?: "")
+                            putExtra("MEDIA_REGION", call.argument<String>("mediaRegion") ?: "")
+                            putExtra("AUDIO_HOST_URL", call.argument<String>("audioHostUrl") ?: "")
+                            putExtra("AUDIO_FALLBACK_URL", call.argument<String>("audioFallbackUrl") ?: "")
+                            putExtra("SIGNALING_URL", call.argument<String>("signalingUrl") ?: "")
+                            putExtra("TURN_CONTROL_URL", call.argument<String>("turnControlUrl") ?: "")
+                            putExtra("ATTENDEE_ID", call.argument<String>("attendeeId") ?: "")
+                            putExtra("JOIN_TOKEN", call.argument<String>("joinToken") ?: "")
+                            putExtra("DOCTOR_NAME", call.argument<String>("doctorName") ?: "")
+                            putExtra("TOKEN", call.argument<String>("token") ?: "")
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    }
+                    "showCallEndDialog" -> {
+                        val message = call.argument<String>("message")
+                        val active = ChimeVideoCallActivity.instance
+                        if (active != null) {
+                            active.showCallEndDialog(message)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, telebirrChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "startPayment" -> {
+                        val receiveCode = call.argument<String>("receiveCode") ?: ""
+                        val appId = call.argument<String>("appId") ?: "1389986803404806"
+                        val shortCode = call.argument<String>("shortCode") ?: "514384"
+                        if (receiveCode.isEmpty()) {
+                            result.error("INVALID_CODE", "Empty receiveCode", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val payInfo = PayInfo.Builder()
+                                .setAppId(appId)
+                                .setShortCode(shortCode)
+                                .setReceiveCode(receiveCode)
+                                .build()
+                            var replied = false
+                            PaymentManager.getInstance().setPayCallback { code, errMsg ->
+                                if (!replied) {
+                                    replied = true
+                                    result.success(mapOf("code" to code, "error" to (errMsg ?: "")))
+                                }
+                            }
+                            PaymentManager.getInstance().pay(this, payInfo)
+                        } catch (e: Exception) {
+                            result.error("TELEBIRR_ERROR", e.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+}

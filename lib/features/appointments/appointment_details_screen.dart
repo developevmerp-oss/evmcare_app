@@ -1,0 +1,833 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:open_filex/open_filex.dart';
+import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/network/api_client.dart';
+import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
+import '../../core/widgets/circular_loader.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../booking/book_appointment_option_screen.dart';
+import 'pharmacy_map_screen.dart';
+
+/// Exact port of Android `Fragment_Appointment_Details.java`.
+class AppointmentDetailsScreen extends StatefulWidget {
+  final Map<String, dynamic> appointmentDetailsBundle;
+  final void Function(String destination, {Map<String, dynamic>? args})
+      onNavigateDestination;
+
+  const AppointmentDetailsScreen({
+    super.key,
+    required this.appointmentDetailsBundle,
+    required this.onNavigateDestination,
+  });
+
+  @override
+  State<AppointmentDetailsScreen> createState() =>
+      _AppointmentDetailsScreenState();
+}
+
+class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
+  Map<String, dynamic>? _detail;
+  Map<String, dynamic>? _pharmacy;
+  List<Map<String, dynamic>> _followUpSlots = [];
+  String _bookedFollowUpDate = '';
+  int _selectedFollowUpSlotId = 0;
+  String _selectedFollowUpTime = '';
+
+  List<Map<String, dynamic>> _labPrescriptions = [];
+  List<Map<String, dynamic>> _imagingPrescriptions = [];
+  final Map<int, String> _selectedLabItems = {};
+  final Map<int, String> _selectedImagingItems = {};
+
+  List<Map<String, dynamic>> _regions = [];
+  List<Map<String, dynamic>> _labCities = [];
+  List<Map<String, dynamic>> _imagingCities = [];
+  int _selectedRegionLab = 0;
+  int _selectedCityLab = 0;
+  int _selectedRegionImaging = 0;
+  int _selectedCityImaging = 0;
+
+  bool _loading = true;
+
+  int get _detailsId =>
+      int.tryParse(
+          widget.appointmentDetailsBundle['list_id']?.toString() ?? '0') ??
+      0;
+  int get _providerId =>
+      int.tryParse(
+          widget.appointmentDetailsBundle['provider_id']?.toString() ?? '0') ??
+      0;
+  int get _type =>
+      int.tryParse(widget.appointmentDetailsBundle['type']?.toString() ?? '1') ??
+      1;
+  int get _nationalityId =>
+      int.tryParse(
+          widget.appointmentDetailsBundle['nationality_id']?.toString() ??
+              '1') ??
+      1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  Future<void> _loadAll() async {
+    setState(() => _loading = true);
+    await Future.wait([
+      _loadAppointmentDetail(),
+      _loadRegions(),
+    ]);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadAppointmentDetail() async {
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.getAppointmentDetail,
+        body: {'slot_booking_id': _detailsId},
+      );
+      if (!mounted) return;
+      if (res is Map && res['obj'] is Map) {
+        final obj = Map<String, dynamic>.from(res['obj'] as Map);
+        setState(() => _detail = obj);
+
+        final apptId = int.tryParse(obj['id']?.toString() ?? '0') ?? 0;
+        final followUpNeeded = obj['follow_up_needed'] == true;
+        final followUpEnd = obj['follow_up_end_date']?.toString() ?? '';
+        final followUpBookingId = int.tryParse(
+                obj['follow_up_slot_booking_id']?.toString() ?? '0') ??
+            0;
+        final followUpSlotId =
+            int.tryParse(obj['follow_up_slot_id']?.toString() ?? '0') ?? 0;
+        final noMedReq = obj['no_medication_required'] == true;
+        final pharmacyId =
+            int.tryParse(obj['pharmacy_id']?.toString() ?? '0') ?? 0;
+
+        if (followUpNeeded && followUpBookingId == 0) {
+          if (followUpEnd.isNotEmpty && followUpEnd != 'null') {
+            bool isMissed = false;
+            try {
+              final endDt = DateFormat('MM/dd/yyyy', 'en_US').parse(followUpEnd);
+              final now = DateTime.now();
+              final today = DateTime(now.year, now.month, now.day);
+              if (endDt.isBefore(today)) isMissed = true;
+            } catch (_) {}
+            if (!isMissed) {
+              await _loadFollowUpSlots(apptId, followUpEnd, followUpSlotId);
+            }
+          }
+        } else if (followUpNeeded && followUpBookingId > 0) {
+          await _loadBookedFollowUpDetail(followUpBookingId);
+        }
+
+        if (!noMedReq && pharmacyId != 0) {
+          await _loadPharmacy(pharmacyId);
+        }
+        await Future.wait([
+          _loadLabPrescriptions(apptId),
+          _loadImagingPrescriptions(apptId),
+        ]);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadFollowUpSlots(
+      int apptId, String followUpEnd, int preselectSlotId) async {
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.doctorAppointmentSlot,
+        body: {
+          'provider_id': _providerId,
+          'appointment_id': apptId,
+          'slot_date': followUpEnd,
+          'type': 1,
+          'provider_type': _type,
+          'locked': 0,
+        },
+      );
+      if (!mounted) return;
+      if (res is List) {
+        final list =
+            res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        setState(() {
+          _followUpSlots = list;
+          for (final s in list) {
+            final sid = int.tryParse(s['id']?.toString() ?? '0') ?? 0;
+            if (sid == preselectSlotId) {
+              _selectedFollowUpSlotId = sid;
+              final st = int.tryParse(s['start_time']?.toString() ?? '0') ?? 0;
+              _selectedFollowUpTime = DateTimeUtils.slotIndexTo12Hour(st);
+            }
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadBookedFollowUpDetail(int bookingId) async {
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.slotsBookingListDetails,
+        body: {'id': bookingId},
+      );
+      if (!mounted) return;
+      if (res is Map) {
+        setState(() {
+          _bookedFollowUpDate = DateTimeUtils.formatAppointmentDateTime(
+              res['slot_date']?.toString());
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadPharmacy(int pharmacyId) async {
+    try {
+      final res = await ApiClient.instance.get(
+        ApiEndpoints.pharmacyByDocId,
+        paramString: 'Id=$pharmacyId',
+      );
+      if (!mounted) return;
+      if (res is Map) {
+        setState(() => _pharmacy = Map<String, dynamic>.from(res));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadRegions() async {
+    try {
+      final res = await ApiClient.instance
+          .get(ApiEndpoints.regionList, paramString: 'country_id=1');
+      if (!mounted) return;
+      if (res is List) {
+        setState(() {
+          _regions = res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadCities(int regionId, {required bool isImaging}) async {
+    try {
+      final res = await ApiClient.instance
+          .get(ApiEndpoints.cityList, paramString: 'region_id=$regionId');
+      if (!mounted) return;
+      if (res is List) {
+        final list =
+            res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        setState(() {
+          if (isImaging) {
+            _imagingCities = list;
+          } else {
+            _labCities = list;
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadLabPrescriptions(int apptId) async {
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.getAppointmentLabPrescriptionList,
+        body: {'appointment_id': apptId},
+      );
+      if (!mounted) return;
+      if (res is List) {
+        setState(() {
+          _labPrescriptions =
+              res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadImagingPrescriptions(int apptId) async {
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.getAppointmentImagingPrescriptionList,
+        body: {'appointment_id': apptId},
+      );
+      if (!mounted) return;
+      if (res is List) {
+        setState(() {
+          _imagingPrescriptions =
+              res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _withdrawPharmacyPrescription(int apptId) async {
+    final s = AppStrings.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(s.get('lblAreYouSureWithdrawPrescription')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.get('lblCancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.get('lblYes')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    LoadingDialog.show(context, s.get('lblPleaseWait'));
+    try {
+      await ApiClient.instance.post(
+        ApiEndpoints.cancelDoctorAppointmentPharmacy,
+        body: {'id': apptId},
+      );
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      _loadAppointmentDetail();
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
+    }
+  }
+
+  Future<void> _downloadPrescription(String prescType, int apptId) async {
+    final s = AppStrings.of(context);
+    LoadingDialog.show(context, s.get('lblPleaseWait'));
+    try {
+      final file = await ApiClient.instance.downloadAndDetectFile(
+        ApiEndpoints.downloadPrescription,
+        queryParams: {'type': prescType, 'id': apptId},
+        baseFileName: '${_detailsId}_${prescType}_Prescription.pdf',
+      );
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, s.get('lblFileDownloadedSuccessfully'));
+      await OpenFilex.open(file.path);
+    } catch (_) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, s.get('lblDownloadFailed'));
+    }
+  }
+
+  String _picEndpoint() {
+    if (_type == 2) return ApiEndpoints.physicianProfilePic;
+    if (_type == 3) return ApiEndpoints.nursingProfilePic;
+    if (_type == 6) return ApiEndpoints.homeCareProfilePic;
+    return ApiEndpoints.doctorProfilePic;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final b = widget.appointmentDetailsBundle;
+    final curr = DateTimeUtils.currencyForCountryId(_nationalityId);
+    final apptId = int.tryParse(_detail?['id']?.toString() ?? '0') ?? 0;
+
+    final followUpNeeded = _detail?['follow_up_needed'] == true;
+    final followUpBookingId = int.tryParse(
+            _detail?['follow_up_slot_booking_id']?.toString() ?? '0') ??
+        0;
+    final followUpEnd = _detail?['follow_up_end_date']?.toString() ?? '';
+    final pharmStatus = int.tryParse(
+            _detail?['pharmacy_accepted_status']?.toString() ?? '-1') ??
+        -1;
+    final noLabReq = _detail?['no_lab_test_required'] == true;
+    final noImgReq = _detail?['no_imaging_test_required'] == true;
+    final noMedReq = _detail?['no_medication_required'] == true;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Column(
+        children: [
+          EvmAppHeader(
+            title: s.get('lblAppointmentDetails'),
+            onBack: () => Navigator.of(context).pop(),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularLoader())
+                : ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      // Provider / Homecare Card
+                      Card(
+                        color: Colors.white,
+                        child: ListTile(
+                          leading: AuthNetworkImage(
+                            endpoint: _picEndpoint(),
+                            queryParams: {
+                              'userId': _providerId,
+                              'docType':
+                                  _type == 6 ? 'InstitutePic' : 'ProfilePic',
+                            },
+                            placeholderAsset: _type == 6
+                                ? 'assets/images/homecare_default_profile_image.png'
+                                : 'assets/images/doctor_profile.png',
+                            width: 54,
+                            height: 54,
+                            circular: _type != 6,
+                          ),
+                          title: Text(
+                            '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
+                                .trim(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${b['speciality'] ?? ''}\n${b['slot_date'] ?? ''} • $curr ${b['fees'] ?? 0}',
+                          ),
+                        ),
+                      ),
+                      if (_detail != null) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.get('lblDiaginosis'),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary),
+                                ),
+                                Text(_detail!['diagnosis']?.toString() ?? '-'),
+                                const Divider(),
+                                Text(
+                                  s.get('lblPersonalNotes'),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary),
+                                ),
+                                Text(_detail!['notes']?.toString() ?? '-'),
+                                if (!noMedReq && _type != 6) ...[
+                                  const Divider(),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(s.get('lblPrescription'),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold)),
+                                      IconButton(
+                                        icon: const Icon(Icons.download,
+                                            color: AppColors.darkBlue),
+                                        onPressed: () => _downloadPrescription(
+                                            'Pharmacy', apptId),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(_detail!['prescription']?.toString() ??
+                                      ''),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      // Follow-up Booking
+                      if (followUpNeeded) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  s.get('lblFollowUpAppointments'),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary),
+                                ),
+                                const SizedBox(height: 8),
+                                if (followUpBookingId > 0)
+                                  Text(
+                                      '${s.get('lblBooked')}: $_bookedFollowUpDate')
+                                else if (_followUpSlots.isEmpty)
+                                  Text(s.get('lblAppointmentHasMissed'),
+                                      style: const TextStyle(
+                                          color: AppColors.red))
+                                else ...[
+                                  DropdownButtonFormField<int>(
+                                    value: _selectedFollowUpSlotId,
+                                    items: [
+                                      DropdownMenuItem(
+                                          value: 0,
+                                          child: Text(s.get('lblSelectSlot'))),
+                                      ..._followUpSlots.map((slot) {
+                                        final sid = int.tryParse(
+                                                slot['id']?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        final st = int.tryParse(
+                                                slot['start_time']
+                                                        ?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        return DropdownMenuItem(
+                                          value: sid,
+                                          child: Text(
+                                              DateTimeUtils.slotIndexTo12Hour(
+                                                  st)),
+                                        );
+                                      }),
+                                    ],
+                                    onChanged: (v) {
+                                      setState(() {
+                                        _selectedFollowUpSlotId = v ?? 0;
+                                        final match = _followUpSlots
+                                            .firstWhere(
+                                                (x) =>
+                                                    int.tryParse(x['id']
+                                                            ?.toString() ??
+                                                        '0') ==
+                                                    _selectedFollowUpSlotId,
+                                                orElse: () => {});
+                                        if (match.isNotEmpty) {
+                                          final st = int.tryParse(
+                                                  match['start_time']
+                                                          ?.toString() ??
+                                                      '0') ??
+                                              0;
+                                          _selectedFollowUpTime =
+                                              DateTimeUtils.slotIndexTo12Hour(
+                                                  st);
+                                        }
+                                      });
+                                    },
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.darkBlue,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      if (_selectedFollowUpSlotId == 0) {
+                                        showToast(
+                                            context, s.get('lblPleaseSelectSlot'));
+                                        return;
+                                      }
+                                      final match = _followUpSlots.firstWhere(
+                                          (x) =>
+                                              int.tryParse(
+                                                  x['id']?.toString() ?? '0') ==
+                                              _selectedFollowUpSlotId);
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              BookAppointmentOptionScreen(
+                                            detailsBundle: {
+                                              ...b,
+                                              'selected_slot_id':
+                                                  _selectedFollowUpSlotId,
+                                              'fees': match['consultation_fees'] ??
+                                                  '0',
+                                              'slot_date':
+                                                  '$followUpEnd $_selectedFollowUpTime',
+                                              'time': followUpEnd,
+                                              'from_appointment_id': apptId,
+                                            },
+                                            onNavigateDestination:
+                                                widget.onNavigateDestination,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Text(s.get('lblBookAppointment')),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      // Pharmacy section
+                      if (_type != 6 && !noMedReq && _pharmacy != null) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _pharmacy!['store_name']?.toString() ?? '',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                    '${_pharmacy!['street'] ?? ''}, ${_pharmacy!['city'] ?? ''}'),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    if (pharmStatus == 0)
+                                      OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                            foregroundColor: AppColors.red),
+                                        onPressed: () =>
+                                            _withdrawPharmacyPrescription(
+                                                apptId),
+                                        child: Text(s.get('lblWithdrawPrescription')),
+                                      ),
+                                    const Spacer(),
+                                    TextButton(
+                                      onPressed: () {
+                                        final geo = (_pharmacy!['geoLocation']
+                                                    ?.toString() ??
+                                                '')
+                                            .split(',');
+                                        final lat = geo.length == 2
+                                            ? (double.tryParse(geo[0].trim()) ??
+                                                0.0)
+                                            : 0.0;
+                                        final lng = geo.length == 2
+                                            ? (double.tryParse(geo[1].trim()) ??
+                                                0.0)
+                                            : 0.0;
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) => PharmacyMapScreen(
+                                              lat: lat,
+                                              lng: lng,
+                                              title: _pharmacy!['store_name']
+                                                      ?.toString() ??
+                                                  'Pharmacy',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Text(s.get('lblViewPharmacyStore')),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      // Lab Prescriptions
+                      if (_type != 6 &&
+                          !noLabReq &&
+                          _labPrescriptions.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _buildDiagnosticPrescriptionCard(
+                          title: s.get('lblLabPrescription'),
+                          items: _labPrescriptions,
+                          isImaging: false,
+                          apptId: apptId,
+                          selectedMap: _selectedLabItems,
+                          selectedRegion: _selectedRegionLab,
+                          selectedCity: _selectedCityLab,
+                          cities: _labCities,
+                          onRegionChanged: (r) {
+                            setState(() {
+                              _selectedRegionLab = r;
+                              _selectedCityLab = 0;
+                              _labCities = [];
+                            });
+                            if (r != 0) _loadCities(r, isImaging: false);
+                          },
+                          onCityChanged: (c) =>
+                              setState(() => _selectedCityLab = c),
+                        ),
+                      ],
+                      // Imaging Prescriptions
+                      if (_type != 6 &&
+                          !noImgReq &&
+                          _imagingPrescriptions.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _buildDiagnosticPrescriptionCard(
+                          title: s.get('lblImagingPrescription'),
+                          items: _imagingPrescriptions,
+                          isImaging: true,
+                          apptId: apptId,
+                          selectedMap: _selectedImagingItems,
+                          selectedRegion: _selectedRegionImaging,
+                          selectedCity: _selectedCityImaging,
+                          cities: _imagingCities,
+                          onRegionChanged: (r) {
+                            setState(() {
+                              _selectedRegionImaging = r;
+                              _selectedCityImaging = 0;
+                              _imagingCities = [];
+                            });
+                            if (r != 0) _loadCities(r, isImaging: true);
+                          },
+                          onCityChanged: (c) =>
+                              setState(() => _selectedCityImaging = c),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDiagnosticPrescriptionCard({
+    required String title,
+    required List<Map<String, dynamic>> items,
+    required bool isImaging,
+    required int apptId,
+    required Map<int, String> selectedMap,
+    required int selectedRegion,
+    required int selectedCity,
+    required List<Map<String, dynamic>> cities,
+    required ValueChanged<int> onRegionChanged,
+    required ValueChanged<int> onCityChanged,
+  }) {
+    final s = AppStrings.of(context);
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, color: AppColors.primary)),
+                IconButton(
+                  icon: const Icon(Icons.download, color: AppColors.darkBlue),
+                  onPressed: () => _downloadPrescription(
+                      isImaging ? 'Imaging' : 'Lab', apptId),
+                ),
+              ],
+            ),
+            ...items.map((item) {
+              final id = int.tryParse(item[isImaging
+                          ? 'imaging_test_category_id'
+                          : 'lab_test_category_id']
+                      ?.toString() ??
+                  '0') ??
+                  0;
+              final name = (item[isImaging
+                          ? 'imaging_test_category_name'
+                          : 'lab_test_category_name'] ??
+                      '')
+                  .toString();
+              final reportId = (item[isImaging
+                          ? 'imagingcenter_report_id'
+                          : 'laboratory_report_id'] ??
+                      'null')
+                  .toString();
+              final used = reportId != 'null' && reportId.isNotEmpty;
+
+              if (used) {
+                return ListTile(
+                  leading:
+                      const Icon(Icons.check_circle, color: AppColors.green),
+                  title: Text(name),
+                  trailing: Text(s.get('lblCreditUsed'),
+                      style: const TextStyle(color: AppColors.green)),
+                );
+              }
+              return CheckboxListTile(
+                value: selectedMap.containsKey(id),
+                title: Text(name),
+                onChanged: (v) {
+                  setState(() {
+                    if (v == true) {
+                      selectedMap[id] = name;
+                    } else {
+                      selectedMap.remove(id);
+                    }
+                  });
+                },
+              );
+            }),
+            if (selectedMap.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                value: _regions.any((r) =>
+                        int.tryParse(r['id']?.toString() ?? '0') ==
+                        selectedRegion)
+                    ? selectedRegion
+                    : 0,
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                      value: 0, child: Text(s.get('lblSelectRegion'))),
+                  ..._regions.map((r) => DropdownMenuItem(
+                        value: int.tryParse(r['id']?.toString() ?? '0') ?? 0,
+                        child: Text(r['name']?.toString() ?? ''),
+                      )),
+                ],
+                onChanged: (v) => onRegionChanged(v ?? 0),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                value: cities.any((c) =>
+                        int.tryParse(c['id']?.toString() ?? '0') ==
+                        selectedCity)
+                    ? selectedCity
+                    : 0,
+                isExpanded: true,
+                items: [
+                  DropdownMenuItem(
+                      value: 0, child: Text(s.get('lblSelectCity'))),
+                  ...cities.map((c) => DropdownMenuItem(
+                        value: int.tryParse(c['id']?.toString() ?? '0') ?? 0,
+                        child: Text(c['name']?.toString() ?? ''),
+                      )),
+                ],
+                onChanged: (v) => onCityChanged(v ?? 0),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.darkBlue,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (selectedMap.isEmpty) {
+                    showToast(context, s.get('lblSelectAtLeastOneTestCategory'));
+                    return;
+                  }
+                  if (isImaging && selectedCity == 0) {
+                    showToast(context, s.get('lblPleaseSelectCity'));
+                    return;
+                  }
+                  final prefix = isImaging ? 'imaging' : 'laboratory';
+                  await AppPreferences.instance
+                      .setInt('${prefix}_filter_selected_city_id', selectedCity);
+                  await AppPreferences.instance.setInt(
+                      '${prefix}_filter_selected_region_id', selectedRegion);
+                  widget.onNavigateDestination(
+                    isImaging ? 'ImagingList' : 'LaboratoryList',
+                    args: {
+                      'selectedKeysList': selectedMap.keys.toList(),
+                      'selectedValuesList': selectedMap.values.toList(),
+                      'fromAppointmentDetail': true,
+                    },
+                  );
+                },
+                child: Text(s.get('lblBookAppointment')),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

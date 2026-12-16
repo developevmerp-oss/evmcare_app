@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "493283195235",
+    "project_id": "evmcare-2343c",
+    "storage_bucket": "evmcare-2343c.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:493283195235:android:a894d59c9d315a4d54fb56",
+        "android_client_info": {
+          "package_name": "com.evmcare.patient"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUqm1fR07m7prbneA_GGBl-duoETd0x6k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

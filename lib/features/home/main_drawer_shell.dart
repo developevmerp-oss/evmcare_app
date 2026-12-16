@@ -1,0 +1,481 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/storage/app_preferences.dart';
+import '../../core/widgets/circular_loader.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../alerts/alert_list_screen.dart';
+import '../appointments/institute_appointment_list_screen.dart';
+import '../appointments/professional_appointment_list_screen.dart';
+import '../auth/login_screen.dart';
+import '../dashboard/dashboard_screen.dart';
+import '../dashboard/instant_consultation_count_screen.dart';
+import '../diagnostics/diagnostic_center_list_screen.dart';
+import '../diagnostics/diagnostic_filter_screen.dart';
+import '../events/event_list_screen.dart';
+import '../families/families_list_screen.dart';
+import '../home_care/home_care_list_screen.dart';
+import '../home_care/home_care_visit_list_screen.dart';
+import '../home_care/home_visit_packages_screen.dart';
+import '../language/choose_language_screen.dart';
+import '../medical_history/medical_history_list_screen.dart';
+import '../membership/membership_plan_list_screen.dart';
+import '../membership/purchased_plan_list_screen.dart';
+import '../pharmacy/pharmacy_find_screen.dart';
+import '../providers/hospital_list_screen.dart';
+import '../providers/provider_list_screen.dart';
+import '../settings/settings_screens.dart';
+import '../support/support_ticket_screens.dart';
+import '../wallet/wallet_list_screen.dart';
+import '../wellness/wellness_screens.dart';
+
+/// Exact port of Android `Doctor_List.java` NavigationDrawer + NavController shell.
+class MainDrawerShell extends StatefulWidget {
+  final String initialDestination;
+  final Map<String, dynamic>? initialArgs;
+
+  const MainDrawerShell({
+    super.key,
+    this.initialDestination = 'DashboardNew',
+    this.initialArgs,
+  });
+
+  @override
+  State<MainDrawerShell> createState() => _MainDrawerShellState();
+}
+
+class _MainDrawerShellState extends State<MainDrawerShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  late String _currentRoute;
+  Map<String, dynamic>? _currentArgs;
+  DateTime? _lastBackPressed;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentRoute = widget.initialDestination;
+    _currentArgs = widget.initialArgs;
+    NotificationService.instance.onNavigate = (route, {args}) {
+      if (!mounted) return;
+      if (route == 'professional_appointments') {
+        _navigate('ProfessionalAppointmentList', args: args);
+      } else if (route == 'institute_appointments') {
+        _navigate('InstituteAppointmentList', args: args);
+      } else if (route == 'home_care_visits') {
+        _navigate('HomeCareVisitList', args: args);
+      }
+    };
+  }
+
+  void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
+
+  void _navigate(String destination, {Map<String, dynamic>? args}) {
+    if (destination == 'DoctorList') {
+      AppPreferences.instance.remove('doctor_data');
+    } else if (destination == 'ProfessionalAppointmentList' &&
+        args != null &&
+        args.containsKey('show_family_bookings')) {
+      AppPreferences.instance
+          .setShowFamilyBookings(args['show_family_bookings'].toString());
+    }
+    setState(() {
+      _currentRoute = destination;
+      _currentArgs = args;
+    });
+  }
+
+  Future<void> _confirmLogout() async {
+    final s = AppStrings.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(s.get('lblLogoutMsg')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.get('lblCancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.get('lblYes')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    LoadingDialog.show(context, s.get('lblPleaseWait'));
+    try {
+      await ApiClient.instance.post(ApiEndpoints.logout, body: {});
+    } catch (_) {}
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final f = File('${dir.path}/LoggedData.txt');
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+    await AppPreferences.instance.clearAll();
+    if (!mounted) return;
+    LoadingDialog.hide(context);
+    showToast(context, s.get('lblYouHaveBeenSuccessfullyLogout'));
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
+  Widget _buildBody() {
+    switch (_currentRoute) {
+      case 'DashboardNew':
+        return DashboardScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'InstantConsultation':
+        return InstantConsultationCountScreen(
+          purchasedPlanArgs: _currentArgs,
+          onMenuPressed: _openDrawer,
+          onBack: () => _navigate(
+            _currentArgs != null
+                ? 'MembershipPlanPurchasedList'
+                : 'DashboardNew',
+          ),
+          onNavigateDestination: _navigate,
+        );
+      case 'ProfessionalAppointmentList':
+        return ProfessionalAppointmentListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'InstituteAppointmentList':
+        return InstituteAppointmentListScreen(onMenuPressed: _openDrawer);
+      case 'DoctorList':
+        return ProviderListScreen(
+          providerType: 1,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'PhysicianList':
+        return ProviderListScreen(
+          providerType: 2,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'NursingList':
+        return ProviderListScreen(
+          providerType: 3,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'ProfessionalList':
+        return ProviderListScreen(
+          providerType: 4,
+          videoOrPersonSelected: int.tryParse(
+                  _currentArgs?['videoOrPersonSelected']?.toString() ?? '0') ??
+              0,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'LaboratoryFilter':
+        return DiagnosticFilterScreen(
+          isImaging: false,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'LaboratoryList':
+        return DiagnosticCenterListScreen(
+          isImaging: false,
+          selectedKeys: (_currentArgs?['selectedKeysList'] as List?)
+              ?.map((e) => int.tryParse(e.toString()) ?? 0)
+              .toList(),
+          selectedValues: (_currentArgs?['selectedValuesList'] as List?)
+              ?.map((e) => e.toString())
+              .toList(),
+          purchasedPlanLabId: int.tryParse(
+                  _currentArgs?['purchasedPlanLabId']?.toString() ?? '0') ??
+              0,
+          membershipPlanId: int.tryParse(
+                  _currentArgs?['membership_plan_id']?.toString() ?? '0') ??
+              0,
+          isFromPurchasedPlan: _currentArgs?['isFromPurchasedPlan'] == true,
+          fromAppointmentDetail:
+              _currentArgs?['fromAppointmentDetail'] == true,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'ImagineCenterFilter':
+        return DiagnosticFilterScreen(
+          isImaging: true,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'ImagingList':
+        return DiagnosticCenterListScreen(
+          isImaging: true,
+          selectedKeys: (_currentArgs?['selectedKeysList'] as List?)
+              ?.map((e) => int.tryParse(e.toString()) ?? 0)
+              .toList(),
+          selectedValues: (_currentArgs?['selectedValuesList'] as List?)
+              ?.map((e) => e.toString())
+              .toList(),
+          purchasedPlanLabId: int.tryParse(
+                  _currentArgs?['purchasedPlanLabId']?.toString() ?? '0') ??
+              0,
+          membershipPlanId: int.tryParse(
+                  _currentArgs?['membership_plan_id']?.toString() ?? '0') ??
+              0,
+          isFromPurchasedPlan: _currentArgs?['isFromPurchasedPlan'] == true,
+          fromAppointmentDetail:
+              _currentArgs?['fromAppointmentDetail'] == true,
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'HomeCareList':
+        return HomeCareListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'HospitalList':
+        return HospitalListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'FindPharmacy':
+        return PharmacyFindScreen(onMenuPressed: _openDrawer);
+      case 'HomeCareVisitList':
+        return HomeCareVisitListScreen(onMenuPressed: _openDrawer);
+      case 'PackageBookingHomeCareList':
+        return HomeVisitPackagesScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'EventList':
+        return EventListScreen(onMenuPressed: _openDrawer);
+      case 'AlertList':
+        return AlertListScreen(onMenuPressed: _openDrawer);
+      case 'FamiliesList':
+        return FamiliesListScreen(onMenuPressed: _openDrawer);
+      case 'EVMWalletList':
+        return WalletListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'MembershipPlanList':
+        return MembershipPlanListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'MembershipPlanPurchasedList':
+        return PurchasedPlanListScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+      case 'MedicalHistory':
+        return MedicalHistoryListScreen(onMenuPressed: _openDrawer);
+      case 'WellnessCenterList':
+        return WellnessCenterListScreen(onMenuPressed: _openDrawer);
+      case 'ChooseLanguage':
+        return ChooseLanguageScreen(onMenuPressed: _openDrawer);
+      case 'SupportTicketList':
+        return SupportTicketListScreen(onMenuPressed: _openDrawer);
+      case 'Settings':
+        return SettingsScreen(
+          onMenuPressed: _openDrawer,
+          onProfileUpdated: () => setState(() {}),
+        );
+      default:
+        return DashboardScreen(
+          onMenuPressed: _openDrawer,
+          onNavigateDestination: _navigate,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final prefs = AppPreferences.instance;
+    final name = '${prefs.firstName} ${prefs.lastName}'.trim();
+    final email = prefs.email;
+    final mobile = prefs.mobile;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (_currentRoute != 'DashboardNew') {
+          _navigate('DashboardNew');
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackPressed != null &&
+            now.difference(_lastBackPressed!) < const Duration(seconds: 2)) {
+          Navigator.of(context).maybePop();
+        } else {
+          _lastBackPressed = now;
+          showToast(context, s.get('lblPressBackAgainToExit'));
+        }
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        drawer: Drawer(
+          backgroundColor: AppColors.darkBlue,
+          child: SafeArea(
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      AuthNetworkImage(
+                        endpoint: ApiEndpoints.getPatientProfile,
+                        queryParams: const {'docType': 'ProfilePic'},
+                        placeholderAsset: 'assets/images/user_image.png',
+                        width: 84,
+                        height: 84,
+                        circular: true,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        name.isEmpty ? 'Your name' : name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      if (email.isNotEmpty && email != 'null')
+                        Text(email,
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12)),
+                      if (mobile.isNotEmpty)
+                        Text(mobile,
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12)),
+                      const Divider(color: Colors.white24, height: 20),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      _drawerItem(Icons.dashboard, s.get('lblDashboard'),
+                          'DashboardNew'),
+                      _drawerItem(Icons.flash_on, s.get('InstantAppointments'),
+                          'InstantConsultation'),
+                      _drawerItem(Icons.medical_services,
+                          s.get('lblProfessionalAppointments'),
+                          'ProfessionalAppointmentList',
+                          onTapOverride: () {
+                        AppPreferences.instance.setShowFamilyBookings('0');
+                        Navigator.of(context).pop();
+                        _navigate('ProfessionalAppointmentList');
+                      }),
+                      _drawerItem(Icons.biotech, s.get('InstituteAppointment'),
+                          'InstituteAppointmentList'),
+                      _drawerItem(Icons.search, 'Search Professionals',
+                          'ProfessionalList'),
+                      _drawerItem(Icons.science,
+                          s.get('lblLaboratoryListTitle'), 'LaboratoryFilter'),
+                      _drawerItem(
+                          Icons.medical_information,
+                          s.get('lblImagineCenterListTitle'),
+                          'ImagineCenterFilter'),
+                      _drawerItem(Icons.home_work, 'Home Cares', 'HomeCareList'),
+                      _drawerItem(Icons.local_hospital, 'Hospitals/Clinics',
+                          'HospitalList'),
+                      _drawerItem(Icons.local_pharmacy,
+                          s.get('lblSearchPharmacy'), 'FindPharmacy'),
+                      _drawerItem(Icons.directions_walk,
+                          'Scheduled Home Visits', 'HomeCareVisitList'),
+                      _drawerItem(Icons.inventory_2, 'My Homecare Packages',
+                          'PackageBookingHomeCareList'),
+                      _drawerItem(Icons.event, 'Events', 'EventList'),
+                      _drawerItem(
+                          Icons.notifications_active, 'Alerts', 'AlertList'),
+                      const Divider(color: Colors.white24),
+                      _drawerItem(Icons.family_restroom,
+                          s.get('lblSearchFamilies'), 'FamiliesList'),
+                      _drawerItem(Icons.account_balance_wallet,
+                          s.get('lblSearchWallet'), 'EVMWalletList'),
+                      _drawerItem(
+                          Icons.card_membership,
+                          s.get('lblMembershipPlanListTitle'),
+                          'MembershipPlanList'),
+                      _drawerItem(
+                          Icons.verified,
+                          s.get('lblPurchasedPlanListTitle'),
+                          'MembershipPlanPurchasedList'),
+                      _drawerItem(
+                          Icons.folder_shared,
+                          s.get('lblMedicalHistoryListTitle'),
+                          'MedicalHistory'),
+                      const Divider(color: Colors.white24),
+                      _drawerItem(Icons.spa, s.get('lblWellnessCenterTitle'),
+                          'WellnessCenterList'),
+                      const Divider(color: Colors.white24),
+                      _drawerItem(Icons.language, s.get('TitleChooseLan'),
+                          'ChooseLanguage'),
+                      _drawerItem(
+                          Icons.support_agent,
+                          s.get('lblSupportTicketListTitle'),
+                          'SupportTicketList'),
+                      _drawerItem(
+                          Icons.settings, s.get('lblSetting'), 'Settings'),
+                      ListTile(
+                        leading: const Icon(Icons.logout, color: Colors.white),
+                        title: Text(s.get('Logout'),
+                            style: const TextStyle(color: Colors.white)),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _confirmLogout();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        body: _buildBody(),
+      ),
+    );
+  }
+
+  Widget _drawerItem(
+    IconData icon,
+    String title,
+    String route, {
+    VoidCallback? onTapOverride,
+  }) {
+    final selected = _currentRoute == route;
+    return ListTile(
+      selected: selected,
+      selectedTileColor: Colors.white12,
+      leading: Icon(icon, color: Colors.white),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontFamily: 'Montserrat',
+          fontSize: 13.5,
+        ),
+      ),
+      onTap: onTapOverride ??
+          () {
+            Navigator.of(context).pop();
+            _navigate(route);
+          },
+    );
+  }
+}

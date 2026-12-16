@@ -1,0 +1,82 @@
+name: evmcare_flutter
+description: "EVM Care Patient App converted from Android to Flutter."
+publish_to: 'none'
+version: 4.0.16+48
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+  dio: ^5.7.0
+  http: ^1.2.2
+  shared_preferences: ^2.3.3
+  connectivity_plus: ^6.1.0
+  intl: ^0.20.2
+  timezone: ^0.10.0
+
+  firebase_core: ^3.10.0
+  firebase_messaging: ^15.2.0
+  firebase_remote_config: ^5.3.0
+  flutter_local_notifications: ^18.0.1
+
+  flutter_stripe: ^11.4.0
+  webview_flutter: ^4.10.0
+  google_maps_flutter: ^2.10.0
+  geolocator: ^13.0.2
+  permission_handler: ^11.3.1
+  app_links: ^6.3.3
+  in_app_update: ^4.2.3
+  package_info_plus: ^8.1.2
+
+  image_picker: ^1.1.2
+  image_cropper: ^8.1.0
+  file_picker: ^8.1.7
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.1
+  open_filex: ^4.6.0
+
+  shimmer: ^3.0.0
+  photo_view: ^0.15.0
+  carousel_slider: ^5.0.0
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/audio/
+
+  fonts:
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/montserrat_light.ttf
+          weight: 300
+        - asset: assets/fonts/montserrat_regular.ttf
+          weight: 400
+        - asset: assets/fonts/montserrat_medium.ttf
+          weight: 500
+        - asset: assets/fonts/montserrat_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/montserrat_bold.ttf
+          weight: 700
+        - asset: assets/fonts/montserrat_extrabold.ttf
+          weight: 800
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto_medium.ttf
+          weight: 500
+        - asset: assets/fonts/roboto_bold.ttf
+          weight: 700

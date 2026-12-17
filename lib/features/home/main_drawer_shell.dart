@@ -379,7 +379,8 @@ class _MainDrawerShellState extends State<MainDrawerShell>
             child: Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  color: AppColors.darkBlue,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Column(
                     children: [
                       Container(
@@ -439,13 +440,16 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                           ],
                         ],
                       ),
-                      const Divider(
-                          color: Colors.white54, height: 22, thickness: 1),
+                      const SizedBox(height: 10),
                     ],
                   ),
                 ),
+                const Divider(color: AppColors.grey, height: 1, thickness: 1),
                 Expanded(
-                  child: ListView(
+                  child: ClipRect(
+                    child: Material(
+                      color: AppColors.darkBlue,
+                      child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
                       _drawerItem('assets/images/ic_dashboard.png',
@@ -539,6 +543,8 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                     ],
                   ),
                 ),
+              ),
+            ),
               ],
             ),
           ),
@@ -565,7 +571,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       minLeadingWidth: 26,
       horizontalTitleGap: 14,
       selected: selected,
-      selectedTileColor: Colors.white12,
+      selectedTileColor: Colors.transparent,
       leading: iconAsset != null
           ? Image.asset(
               iconAsset,
@@ -578,10 +584,11 @@ class _MainDrawerShellState extends State<MainDrawerShell>
           : Icon(fallbackIcon, color: Colors.white, size: 22),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           color: Colors.white,
           fontFamily: 'Montserrat',
           fontSize: 13.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
         ),
       ),
       onTap: onTapOverride ??

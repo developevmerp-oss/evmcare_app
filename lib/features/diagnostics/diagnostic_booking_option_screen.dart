@@ -181,51 +181,6 @@ class _DiagnosticBookingOptionScreenState
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
-      if (_purchasedPlanLabId != 0) {
-        final genRes = await ApiClient.instance.post(
-          ApiEndpoints.paymentTransactionGenerate,
-          body: {
-            'item_name': _isImaging
-                ? 'Imaging Center Appointment'
-                : 'Laboratory Appointment',
-            'item_type': 5,
-            'item_price': _totalPrice,
-            'quantity': 1,
-            'amount': _totalPrice,
-            'membership_plan_purchased_id': _purchasedPlanLabId,
-            'membership_plan_id': _membershipPlanId,
-            'test_category_ids': _testCategoryIds,
-            'currency_code': 'USD',
-            'slot_id': _slotId,
-            'provider_id': _providerId,
-            'patient_id':
-                _forFamily ? _selectedFamilyPatientId : AppPreferences.instance.id,
-          },
-        );
-        if (!mounted) return;
-        LoadingDialog.hide(context);
-        if (genRes is Map) {
-          final obj = genRes['obj'];
-          final status = obj is Map
-              ? (obj['status']?.toString() ?? '')
-              : (genRes['status']?.toString() ?? '');
-          final respCode =
-              int.tryParse(genRes['response_code']?.toString() ?? '0') ?? 0;
-          if (status == 'ACCEPT' || (respCode == 200 && obj is Map)) {
-            widget.onNavigateDestination('InstituteAppointmentList');
-            return;
-          }
-          final errMsg = (genRes['obj'] ?? genRes['message'] ?? genRes['msg'])
-              ?.toString();
-          showToast(
-              context,
-              (errMsg != null && errMsg.isNotEmpty)
-                  ? errMsg
-                  : 'Booking failed');
-        }
-        return;
-      }
-
       final res = await ApiClient.instance.post(
         ApiEndpoints.slotsBooking,
         body: {

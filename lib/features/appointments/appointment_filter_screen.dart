@@ -24,7 +24,6 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
   final _nameCtrl = TextEditingController();
   String _fromDate = 'From Date';
   String _toDate = 'To Date';
-  String _selectedStatus = 'schedule';
   final Set<String> _selectedTypes = {};
 
   @override
@@ -119,27 +118,6 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: _selectedStatus,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblStatus'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'schedule', child: Text('Schedule')),
-                          DropdownMenuItem(
-                              value: 'pending', child: Text('Pending')),
-                          DropdownMenuItem(
-                              value: 'completed', child: Text('Completed')),
-                          DropdownMenuItem(
-                              value: 'cancelled', child: Text('Cancelled')),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _selectedStatus = v ?? 'schedule'),
-                      ),
-                      const SizedBox(height: 12),
                       ListTile(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -169,8 +147,12 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () {
-                                Navigator.of(context)
-                                    .pop(<String, dynamic>{'_clear': true});
+                                setState(() {
+                                  _nameCtrl.clear();
+                                  _fromDate = 'From Date';
+                                  _toDate = 'To Date';
+                                  _selectedTypes.clear();
+                                });
                               },
                               child: Text(s.get('lblClearFilter')),
                             ),

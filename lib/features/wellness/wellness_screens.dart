@@ -125,7 +125,7 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
                                   ),
                                 );
                               },
-                              child: Text(s.get('lblViewDetails')),
+                              child: Text(s.get('lblViewDiscussions')),
                             ),
                           ),
                         );
@@ -186,23 +186,8 @@ class _WellnessDiscussionsScreenState extends State<WellnessDiscussionsScreen> {
       body: Column(
         children: [
           EvmAppHeader(
-            title: s.get('lblWellnessCenterTitle'),
+            title: s.get('lblWellnessCenterQuestions'),
             onBack: () => Navigator.of(context).pop(),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.add_comment, color: Colors.white),
-                onPressed: () async {
-                  final added = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => WellnessNewDiscussionScreen(
-                        categoryId: widget.categoryId,
-                      ),
-                    ),
-                  );
-                  if (added == true) _load();
-                },
-              ),
-            ],
           ),
           Expanded(
             child: RefreshIndicator(
@@ -254,6 +239,46 @@ class _WellnessDiscussionsScreenState extends State<WellnessDiscussionsScreen> {
                             );
                           },
                         ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: () async {
+                final added = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => WellnessNewDiscussionScreen(
+                      categoryId: widget.categoryId,
+                    ),
+                  ),
+                );
+                if (added == true) _load();
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.add_comment, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      s.get('lblStartANewDiscussion'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -326,7 +351,7 @@ class _WellnessNewDiscussionScreenState
       body: Column(
         children: [
           EvmAppHeader(
-            title: s.get('lblStartANewDiscussion'),
+            title: s.get('lblDiscussions'),
             onBack: () => Navigator.of(context).pop(false),
           ),
           Padding(
@@ -338,10 +363,19 @@ class _WellnessNewDiscussionScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Text(
+                      'New Discussion',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _titleCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Topic Title',
+                        labelText: 'Topic Title *',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -350,7 +384,7 @@ class _WellnessNewDiscussionScreenState
                       controller: _briefCtrl,
                       maxLines: 4,
                       decoration: const InputDecoration(
-                        labelText: 'Topic Brief',
+                        labelText: 'Topic Brief *',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -430,7 +464,6 @@ class _WellnessQuestionDiscussionScreenState
 
   Future<void> _sendReply() async {
     final txt = _replyCtrl.text.trim();
-    if (txt.isEmpty) return;
     final s = AppStrings.of(context);
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
@@ -515,24 +548,29 @@ class _WellnessQuestionDiscussionScreenState
           ),
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _replyCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Write response...',
-                      isDense: true,
-                      fillColor: Colors.white,
-                      filled: true,
-                      border: OutlineInputBorder(),
-                    ),
+                TextField(
+                  controller: _replyCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: AppStrings.of(context).get('lblLeaveAReply'),
+                    isDense: true,
+                    fillColor: Colors.white,
+                    filled: true,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.send, color: AppColors.darkBlue),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.darkBlue,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
                   onPressed: _sendReply,
+                  child: Text(AppStrings.of(context).get('lblSubmitResponse')),
                 ),
               ],
             ),

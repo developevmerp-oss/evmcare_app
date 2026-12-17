@@ -77,6 +77,40 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
         : (b['address']?.toString() ?? '');
     final mobile = _detail?['mobile']?.toString() ?? b['mobile']?.toString() ?? '';
     final email = _detail?['email']?.toString() ?? b['email']?.toString() ?? '';
+    final subType = (_detail?['institute_subtype_name'] ?? b['institute_subtype_name'])
+            ?.toString() ??
+        '';
+    final rawSpecs = _detail?['institute_specialities'] ?? b['speciality'];
+    final specList = rawSpecs is List
+        ? rawSpecs
+            .map((e) =>
+                (e is Map ? (e['display_name'] ?? e['name']) : e)?.toString() ??
+                '')
+            .where((t) => t.isNotEmpty && t != 'null')
+            .toList()
+        : (rawSpecs != null &&
+                rawSpecs.toString().isNotEmpty &&
+                rawSpecs.toString() != 'null')
+            ? rawSpecs
+                .toString()
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : <String>[];
+    final countPrimary = _type == 6
+        ? (b['completed_appointments_count'] ??
+                _stats?['total_appointments_count'] ??
+                0)
+            .toString()
+        : (b['completed_home_visits_count'] ??
+                _stats?['total_home_visits_count'] ??
+                0)
+            .toString();
+    final countPatients = (b['patients_treated_count'] ??
+            _stats?['patients_treated_count'] ??
+            0)
+        .toString();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -85,7 +119,7 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
           EvmAppHeader(
             title: _type == 6
                 ? s.get('lblHospitalsClinics')
-                : s.get('lblHomeCares'),
+                : s.get('lblHomeCareDetails'),
             onBack: () => Navigator.of(context).pop(),
           ),
           Expanded(
@@ -94,16 +128,83 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AuthNetworkImage(
-                    endpoint: ApiEndpoints.homeCareProfilePic,
-                    queryParams: {'userId': _id, 'docType': 'InstitutePic'},
-                    placeholderAsset: _type == 6
-                        ? 'assets/images/hospital_default_profile_image.png'
-                        : 'assets/images/homecare_default_profile_image.png',
-                    height: 180,
-                    width: double.infinity,
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: AuthNetworkImage(
+                          endpoint: ApiEndpoints.homeCareProfilePic,
+                          queryParams: {'userId': _id, 'docType': 'InstitutePic'},
+                          placeholderAsset: _type == 6
+                              ? 'assets/images/hospital_default_profile_image.png'
+                              : 'assets/images/homecare_default_profile_image.png',
+                          height: 190,
+                          width: double.infinity,
+                        ),
+                      ),
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.green,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.verified,
+                                  size: 13, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text(
+                                s.get('lblProfileVerified'),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _StatChip(
+                              label: _type == 6
+                                  ? s.get('lblSuccessfulConsultations')
+                                  : s.get('lblCompletedVisits'),
+                              value: countPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _StatChip(
+                              label: 'Patients Treated',
+                              value: countPatients,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   Card(
                     color: Colors.white,
                     child: Padding(
@@ -120,7 +221,44 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                               color: AppColors.primary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          if (subType.isNotEmpty && subType != 'null') ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              subType,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.lightBlue,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          if (specList.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: specList
+                                  .map((sp) => Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEAF3FA),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          sp,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ))
+                                  .toList(),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
                           if (address.isNotEmpty)
                             InkWell(
                               onTap: () => launchUrl(
@@ -128,51 +266,43 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                     'https://maps.google.com/?q=${Uri.encodeComponent(address)}'),
                                 mode: LaunchMode.externalApplication,
                               ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.location_on,
-                                      size: 16, color: AppColors.red),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      address,
-                                      style: const TextStyle(
-                                          color: AppColors.lightBlue),
+                              child: Container(
+                                margin: const EdgeInsets.only(top: 4),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                      color: AppColors.blueLightStroke),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.map,
+                                        size: 20, color: AppColors.red),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        address,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: AppColors.lightBlue,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const Icon(Icons.open_in_new,
+                                        size: 16, color: AppColors.darkBlue),
+                                  ],
+                                ),
                               ),
                             ),
                           if (mobile.isNotEmpty && mobile != 'null') ...[
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text('${s.get('lblMobile')}: $mobile'),
                           ],
                           if (email.isNotEmpty && email != 'null') ...[
                             const SizedBox(height: 4),
                             Text('${s.get('lblEmail')}: $email'),
-                          ],
-                          if (_stats != null) ...[
-                            const Divider(height: 20),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: [
-                                _StatChip(
-                                  label: 'Home Visits',
-                                  value:
-                                      '${_stats!['total_home_visits_count'] ?? 0}',
-                                ),
-                                _StatChip(
-                                  label: 'Video',
-                                  value:
-                                      '${_stats!['video_consultations_count'] ?? 0}',
-                                ),
-                                _StatChip(
-                                  label: 'In-Person',
-                                  value:
-                                      '${_stats!['in_person_appointments_count'] ?? 0}',
-                                ),
-                              ],
-                            ),
                           ],
                         ],
                       ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -125,13 +124,23 @@ class _InstantConsultationCountScreenState
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                Text(
-                  s.get('lblSelectSpeciality'),
-                  style: const TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.get('lblSelectSpeciality'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Expanded(
@@ -167,11 +176,11 @@ class _InstantConsultationCountScreenState
                           ),
                           title: Text(name),
                           trailing: Text(
-                            '$count',
+                            '($count ${s.get('lblAvailable')})',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color:
-                                  count > 0 ? AppColors.green : AppColors.red,
+                                  count > 0 ? AppColors.lblBlue : AppColors.red,
                             ),
                           ),
                           onTap: () {
@@ -211,7 +220,7 @@ class _InstantConsultationCountScreenState
                           specialityName: selectedSpecName,
                         );
                       },
-                      child: const Text('Proceed to Pay'),
+                      child: Text(s.get('lblProceedToPay')),
                     ),
                   ),
               ],
@@ -285,67 +294,104 @@ class _InstantConsultationCountScreenState
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final todayStr = DateFormat('dd/MM/yyyy').format(DateTime.now());
+    final feeStr =
+        _consultingFeesBundle > 0 ? 'ETB $_consultingFeesBundle' : '';
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('InstantAppointments'),
-            onMenu: widget.onMenuPressed,
-            onBack: widget.onBack,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadCounts,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    todayStr,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.greyDark,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _CountCard(
-                    title: s.get('lblDoctors'),
-                    count: _doctorCount,
-                    onTap: _onDoctorTap,
-                  ),
-                  const SizedBox(height: 12),
-                  _CountCard(
-                    title: s.get('lblDashboardPhysicianAssistance'),
-                    count: _physicianCount,
-                    onTap: _onPhysicianTap,
-                  ),
-                  const SizedBox(height: 12),
-                  _CountCard(
-                    title: s.get('lblDashboardNursingPractioners'),
-                    count: _nursingCount,
-                    onTap: _onNursingTap,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.darkBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: () => _goToPayment(
-                      type: _selectedType,
-                      specialityId: 0,
-                      specialityName: '',
-                    ),
-                    child: Text(s.get('lblBookAppointment')),
-                  ),
-                ],
-              ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Image.asset(
+              'assets/images/plus_red.png',
+              width: 160,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
+          ),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblInstantVideoConsultation'),
+                onMenu: widget.onMenuPressed,
+                onBack: widget.onBack,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadCounts,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Text(
+                        s.get('lblHowVideoConsultationWorks'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 120,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.asset(
+                                'assets/images/wallet_list.png',
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _CountCard(
+                        title: s.get('lblDoctors'),
+                        asset: 'assets/images/doctor_profile.png',
+                        subtitle: feeStr.isNotEmpty
+                            ? '${s.get('lblConsultationFees')} : $feeStr'
+                            : '',
+                        count: _doctorCount,
+                        availableLabel: s.get('lblAvailable'),
+                        selected: _selectedType == 1,
+                        onTap: _onDoctorTap,
+                      ),
+                      const SizedBox(height: 12),
+                      _CountCard(
+                        title: s.get('lblPhysicianAssistants'),
+                        asset: 'assets/images/physician_profile.png',
+                        subtitle: feeStr.isNotEmpty
+                            ? '${s.get('lblConsultationFees')} : $feeStr'
+                            : '',
+                        count: _physicianCount,
+                        availableLabel: s.get('lblAvailable'),
+                        selected: _selectedType == 2,
+                        onTap: _onPhysicianTap,
+                      ),
+                      const SizedBox(height: 12),
+                      _CountCard(
+                        title: s.get('lblNursingPractitioners'),
+                        asset: 'assets/images/nursing_profile.png',
+                        subtitle: feeStr.isNotEmpty
+                            ? '${s.get('lblConsultationFees')} : $feeStr'
+                            : '',
+                        count: _nursingCount,
+                        availableLabel: s.get('lblAvailable'),
+                        selected: _selectedType == 3,
+                        onTap: _onNursingTap,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -355,46 +401,92 @@ class _InstantConsultationCountScreenState
 
 class _CountCard extends StatelessWidget {
   final String title;
+  final String asset;
+  final String subtitle;
   final String count;
+  final String availableLabel;
+  final bool selected;
   final VoidCallback onTap;
 
   const _CountCard({
     required this.title,
+    required this.asset,
+    required this.subtitle,
     required this.count,
+    required this.availableLabel,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cInt = int.tryParse(count) ?? 0;
+    final countColor = cInt == 0 ? AppColors.red : AppColors.lblBlue;
     return Card(
-      color: Colors.white,
+      color: selected ? AppColors.blueLightStroke : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontFamily: 'Montserrat',
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
-          ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.darkBlue,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            count,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-        ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              ClipOval(
+                child: Image.asset(
+                  asset,
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.greyDark),
+                      ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    count,
+                    style: TextStyle(
+                      color: countColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  Text(
+                    availableLabel,
+                    style: TextStyle(
+                      color: countColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

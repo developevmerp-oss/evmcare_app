@@ -25,7 +25,6 @@ class MembershipPlanListScreen extends StatefulWidget {
 }
 
 class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
-  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _plans = [];
   final Map<int, List<String>> _labTests = {};
   final Map<int, List<String>> _imagingTests = {};
@@ -35,12 +34,6 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
   void initState() {
     super.initState();
     _loadPlans();
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _loadPlans() async {
@@ -94,13 +87,6 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? _plans
-        : _plans
-            .where(
-                (p) => (p['title']?.toString() ?? '').toLowerCase().contains(q))
-            .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -111,19 +97,16 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
             onMenu: widget.onMenuPressed,
           ),
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: s.get('lblSearch'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                fillColor: Colors.white,
-                filled: true,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/membership_plan_list_image.png',
+                width: double.infinity,
+                height: 115,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
-              onChanged: (_) => setState(() {}),
             ),
           ),
           Expanded(
@@ -133,9 +116,9 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                   ? const EvmShimmerList(count: 4, height: 140)
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: filtered.length,
+                      itemCount: _plans.length,
                       itemBuilder: (_, i) {
-                        final p = filtered[i];
+                        final p = _plans[i];
                         final id =
                             int.tryParse(p['id']?.toString() ?? '0') ?? 0;
                         final desc = html_parser
@@ -213,6 +196,15 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                         );
                                       },
                                       child: Text(s.get('lblPurchaseNow')),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      '* Each report / consultation is covered under the plan limits.',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.greyDark,
+                                        fontStyle: FontStyle.italic,
+                                      ),
                                     ),
                                   ],
                                 ),

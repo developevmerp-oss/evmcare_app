@@ -73,30 +73,48 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   void _showInfoDialog(Map<String, dynamic> tx) {
     final s = AppStrings.of(context);
     final type = int.tryParse(tx['type']?.toString() ?? '0') ?? 0;
+    final pType = int.tryParse(tx['provider_type']?.toString() ?? '0') ?? 0;
     final slotBookingId =
         int.tryParse(tx['slot_booking_id']?.toString() ?? '0') ?? 0;
     final memId =
         int.tryParse(tx['membership_plan_purchased_id']?.toString() ?? '0') ??
             0;
     final slotDatetime = tx['slot_datetime']?.toString() ?? '';
+    final providerInfo = tx['provider_info']?.toString() ?? '';
 
     String dateLabel;
     if (type == 2 &&
         slotBookingId != 0 &&
         (slotDatetime == 'null' || slotDatetime.isEmpty)) {
-      dateLabel =
-          DateTimeUtils.addThreeHoursFormatted(tx['created_timestamp']?.toString());
+      dateLabel = DateTimeUtils.addThreeHoursFormatted(
+          tx['created_timestamp']?.toString());
     } else {
       dateLabel = DateTimeUtils.utcToEatFormatted(slotDatetime);
     }
 
     String msg = '';
     if (type == 1) {
-      msg = '${tx['provider_info'] ?? ''}\n$dateLabel';
+      if (pType == 6) {
+        msg = '${s.get('lblRefundForHomecarePackage')}\n$providerInfo';
+      } else {
+        msg = '$providerInfo\n$dateLabel';
+      }
     } else if (type == 2 && slotBookingId != 0) {
-      msg = '${tx['provider_info'] ?? ''}\n$dateLabel';
+      if (pType == 6) {
+        msg = '${s.get('lblCreditUsedForHomecarePackage')}\n$providerInfo';
+      } else if (slotDatetime == 'null' || slotDatetime.isEmpty) {
+        msg =
+            '${s.get('lblCreditUsedForInstantConsultation')} - $dateLabel';
+      } else {
+        msg = '$providerInfo\n$dateLabel';
+      }
     } else if (type == 2 && memId != 0) {
-      msg = tx['membership_plan_purchased_title']?.toString() ?? '';
+      if (pType == 6) {
+        msg = '${s.get('lblCreditUsedForHomecarePackage')} $providerInfo';
+      } else {
+        msg =
+            '${s.get('txtTransactionType2Alt2')}${tx['membership_plan_purchased_title'] ?? ''}';
+      }
     }
 
     showDialog<void>(
@@ -171,15 +189,27 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
                             final type =
                                 int.tryParse(tx['type']?.toString() ?? '0') ??
                                     0;
+                            final pType = int.tryParse(
+                                    tx['provider_type']?.toString() ?? '0') ??
+                                0;
                             final isCredit = type == 1 || type == 3;
                             final dateOnly = _formatDateOnly(
                                 tx['created_timestamp']?.toString());
+                            final mappedTitle = type == 1
+                                ? (pType == 6
+                                    ? s.get('lblHomecarePackageRefund')
+                                    : s.get('lblAppointmentRefunds'))
+                                : type == 2
+                                    ? s.get('lblCreditUsed')
+                                    : type == 3
+                                        ? s.get('lblWalletPopUp')
+                                        : (tx['name']?.toString() ?? '');
 
                             return Card(
                               color: Colors.white,
                               child: ListTile(
                                 title: Text(
-                                  tx['name']?.toString() ?? '',
+                                  mappedTitle,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold),
                                 ),

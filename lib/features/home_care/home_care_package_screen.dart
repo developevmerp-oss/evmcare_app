@@ -61,6 +61,11 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final b = widget.detailsBundle;
+    final instName = b['name']?.toString() ?? '';
+    final instMobile = b['mobile']?.toString() ?? '';
+    final instAddr = b['address']?.toString() ?? '';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -69,11 +74,73 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
             title: s.get('lblHomeCarePackage'),
             onBack: () => Navigator.of(context).pop(),
           ),
+          Card(
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            color: Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  AuthNetworkImage(
+                    endpoint: ApiEndpoints.homeCareProfilePic,
+                    queryParams: {
+                      'userId': _instituteId,
+                      'docType': 'InstitutePic',
+                    },
+                    placeholderAsset:
+                        'assets/images/homecare_default_profile_image.png',
+                    width: 56,
+                    height: 56,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          instName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (instMobile.isNotEmpty && instMobile != 'null')
+                          Text(
+                            instMobile,
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.lightBlue),
+                          ),
+                        if (instAddr.isNotEmpty && instAddr != 'null')
+                          Text(
+                            instAddr,
+                            style: const TextStyle(
+                                fontSize: 11.5, color: AppColors.greyDark),
+                          ),
+                        if (!_loading)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '${_packages.length} ${s.get('lblPackageAvailable')}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.green,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Expanded(
             child: _loading
                 ? const EvmShimmerList(count: 4, height: 150)
                 : _packages.isEmpty
-                    ? Center(child: Text(s.get('lblRecordNotFound')))
+                    ? Center(child: Text(s.get('lblNoDataFound')))
                     : ListView.builder(
                         padding: const EdgeInsets.all(12),
                         itemCount: _packages.length,

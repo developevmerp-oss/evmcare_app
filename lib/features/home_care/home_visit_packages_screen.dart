@@ -213,6 +213,11 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                 item['refund_account_number']?.toString() ?? '';
                             final cancelReason =
                                 item['cancellation_reason']?.toString() ?? '';
+                            final rejectedReason =
+                                item['rejected_reason']?.toString() ?? '';
+                            final pkgPrice =
+                                (item['package_price'] ?? item['price'] ?? 0)
+                                    .toString();
                             final purchasedDate =
                                 (item['created_timestamp']?.toString() ?? '')
                                     .split(' ')
@@ -259,15 +264,46 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                item['display_name']
-                                                        ?.toString() ??
-                                                    '',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
-                                                ),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      item['display_name']
+                                                              ?.toString() ??
+                                                          '',
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 15,
+                                                        color:
+                                                            AppColors.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (cancelReq == 0 &&
+                                                      rejected == 0)
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors.green,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10),
+                                                      ),
+                                                      child: Text(
+                                                        s.get('lblActive'),
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
                                               Text(
                                                 item['institute_name']
@@ -276,6 +312,14 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),
+                                              ),
+                                              Text(
+                                                '${s.get('lblETB')} $pkgPrice',
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.darkBlue,
+                                                ),
                                               ),
                                               Text(
                                                 'Purchased: $purchasedDate | Start: $startDate',
@@ -312,11 +356,25 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                     else if (rejected == 1)
                                       Padding(
                                         padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          s.get('lblPackageBookingRejected'),
-                                          style: const TextStyle(
-                                              color: AppColors.red,
-                                              fontWeight: FontWeight.w600),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s.get(
+                                                  'lblPackageBookingRejected'),
+                                              style: const TextStyle(
+                                                  color: AppColors.red,
+                                                  fontWeight: FontWeight.w600),
+                                            ),
+                                            if (rejectedReason.isNotEmpty &&
+                                                rejectedReason != 'null')
+                                              Text(
+                                                'Rejected Reason: $rejectedReason',
+                                                style: const TextStyle(
+                                                    fontSize: 12),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     if (cancelReason.isNotEmpty &&
@@ -358,7 +416,8 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                 }
                                               });
                                             },
-                                            child: Text(s.get('lblClaimRefundCAPS')),
+                                            child: Text(
+                                                '${s.get('lblClaimRefundCAPS')} (${s.get('lblETB')} $refundedAmount)'),
                                           ),
                                         const SizedBox(width: 8),
                                         ElevatedButton(
@@ -423,8 +482,17 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                       isFirstLoad: true);
                                                 }
                                               },
-                                              child: Text(
-                                                  s.get('lblRefundToBank')),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get('lblRefundToBank')),
+                                                  Text(
+                                                    s.get('lblWithin7Days'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -432,8 +500,18 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                             child: ElevatedButton(
                                               onPressed: () =>
                                                   _refundToWallet(id, pkgId),
-                                              child: Text(
-                                                  s.get('lblRefundToWallet')),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get(
+                                                      'lblRefundToWallet')),
+                                                  Text(
+                                                    s.get('lblInstantRefund'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ],

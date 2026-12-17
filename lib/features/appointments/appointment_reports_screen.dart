@@ -116,7 +116,10 @@ class _AppointmentReportsScreenState extends State<AppointmentReportsScreen> {
       body: Column(
         children: [
           EvmAppHeader(
-            title: a['ViewLabReportTitle']?.toString() ?? s.get('lblReports'),
+            title: a['ViewLabReportTitle']?.toString() ??
+                s.get(widget.isImaging
+                    ? 'lblImagingCenterReports'
+                    : 'lblLaboratoryReports'),
             onBack: () => Navigator.of(context).pop(),
           ),
           Card(
@@ -134,8 +137,31 @@ class _AppointmentReportsScreenState extends State<AppointmentReportsScreen> {
                 width: 52,
                 height: 52,
               ),
-              title: Text(centerName,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    margin: const EdgeInsets.only(bottom: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkBlue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      s.get(widget.isImaging
+                          ? 'lblImagingCenter'
+                          : 'lblLaboratoryCenter'),
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.darkBlue),
+                    ),
+                  ),
+                  Text(centerName,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ],
+              ),
               subtitle: Text(
                 '${a['location'] ?? ''}\n$slotDt\nConsultation Fees: ETB $amountStr',
               ),
@@ -163,7 +189,6 @@ class _AppointmentReportsScreenState extends State<AppointmentReportsScreen> {
                               title: Text(testName,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600)),
-                              subtitle: Text(r['caption']?.toString() ?? ''),
                               trailing: fileUid.isNotEmpty && fileUid != 'null'
                                   ? IconButton(
                                       icon: const Icon(Icons.download,

@@ -63,77 +63,86 @@ class _EventListScreenState extends State<EventListScreen> {
     final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblEvents'),
-            onMenu: widget.onMenuPressed,
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Image.asset(
+              'assets/images/plus_red.png',
+              width: 160,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
           ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => _loadEvents(isFirstLoad: true),
-              child: _loading
-                  ? const EvmShimmerList(count: 6, height: 150)
-                  : _items.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 120),
-                            Center(
-                              child: Column(
-                                children: [
-                                  Text(s.get('lblRecordNotFound')),
-                                  const SizedBox(height: 10),
-                                  ElevatedButton(
-                                    onPressed: () =>
-                                        _loadEvents(isFirstLoad: true),
-                                    child: Text(s.get('lblResetFilter')),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblEvents'),
+                onMenu: widget.onMenuPressed,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => _loadEvents(isFirstLoad: true),
+                  child: _loading
+                      ? const EvmShimmerList(count: 6, height: 150)
+                      : _items.isEmpty
+                          ? ListView(
+                              children: [
+                                const SizedBox(height: 120),
+                                Center(
+                                  child: Column(
+                                    children: [
+                                      Text(s.get('lblRecordNotFound')),
+                                      const SizedBox(height: 10),
+                                      ElevatedButton(
+                                        onPressed: () =>
+                                            _loadEvents(isFirstLoad: true),
+                                        child: Text(s.get('lblResetFilter')),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (ctx, i) {
-                            if (i == _items.length) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.darkBlue,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () =>
-                                      _loadEvents(isFirstLoad: false),
-                                  child: Text(s.get('lblLoadMore')),
                                 ),
-                              );
-                            }
+                              ],
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(12),
+                              itemCount: _items.length + (_hasMore ? 1 : 0),
+                              itemBuilder: (ctx, i) {
+                                if (i == _items.length) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.darkBlue,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () =>
+                                          _loadEvents(isFirstLoad: false),
+                                      child: Text(s.get('lblLoadMore')),
+                                    ),
+                                  );
+                                }
 
-                            final item = _items[i];
-                            final formattedDt = DateTimeUtils.formatEventDateTime(
-                              item['event_date']?.toString(),
-                              item['event_time']?.toString(),
-                            );
-                            final locationParts = [
-                              item['event_location']?.toString() ?? '',
-                              item['city_name']?.toString() ?? '',
-                              item['region_name']?.toString() ?? '',
-                            ].where((e) => e.isNotEmpty && e != 'null').join(', ');
+                                final item = _items[i];
+                                final formattedDt =
+                                    DateTimeUtils.formatEventDateTime(
+                                  item['event_date']?.toString(),
+                                  item['event_time']?.toString(),
+                                );
+                                final locationParts = [
+                                  item['event_location']?.toString() ?? '',
+                                  item['region_name']?.toString() ?? '',
+                                  item['city_name']?.toString() ?? '',
+                                ]
+                                    .where((e) => e.isNotEmpty && e != 'null')
+                                    .join(', ');
 
-                            final imageFile = item['image_file']?.toString() ?? '';
+                                final imageFile =
+                                    item['image_file']?.toString() ?? '';
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              color: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
-                                onTap: () async {
+                                void openDetails() async {
                                   final changed =
                                       await Navigator.of(context).push<bool>(
                                     MaterialPageRoute(
@@ -156,85 +165,137 @@ class _EventListScreenState extends State<EventListScreen> {
                                   if (changed == true) {
                                     _loadEvents(isFirstLoad: true);
                                   }
-                                },
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (imageFile.isNotEmpty &&
-                                        imageFile != 'null')
+                                }
+
+                                return Card(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  color: Colors.white,
+                                  clipBehavior: Clip.antiAlias,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
                                       AuthNetworkImage(
                                         endpoint: ApiEndpoints.eventPic,
                                         queryParams: {'fileName': imageFile},
                                         placeholderAsset:
                                             'assets/images/default_profile_pic_event.png',
-                                        height: 160,
+                                        height: 200,
                                         width: double.infinity,
                                       ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(14),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item['title']?.toString() ?? '',
-                                            style: const TextStyle(
-                                              fontFamily: 'Montserrat',
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          if ((item['type_name']?.toString() ?? '')
-                                              .isNotEmpty)
+                                      const Divider(
+                                          height: 1, color: AppColors.grey),
+                                      Padding(
+                                        padding: const EdgeInsets.all(14),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
                                             Text(
-                                              item['type_name'].toString(),
+                                              item['title']?.toString() ?? '',
                                               style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.lightBlue,
-                                                fontWeight: FontWeight.w600,
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primary,
                                               ),
                                             ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            formattedDt,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.greyDark,
-                                            ),
-                                          ),
-                                          if (locationParts.isNotEmpty) ...[
                                             const SizedBox(height: 4),
-                                            Text(
-                                              locationParts,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.greyDark,
+                                            if ((item['type_name']
+                                                        ?.toString() ??
+                                                    '')
+                                                .isNotEmpty)
+                                              Text(
+                                                item['type_name'].toString(),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.lightBlue,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              children: [
+                                                Image.asset(
+                                                  'assets/images/ic_calendar_tool.png',
+                                                  width: 20,
+                                                  height: 20,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    formattedDt,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.greyDark,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (locationParts.isNotEmpty) ...[
+                                              const SizedBox(height: 6),
+                                              Row(
+                                                children: [
+                                                  Image.asset(
+                                                    'assets/images/ic_location_blue.png',
+                                                    width: 20,
+                                                    height: 20,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      locationParts,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color:
+                                                            AppColors.greyDark,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                            const SizedBox(height: 12),
+                                            Container(
+                                              width: double.infinity,
+                                              decoration: BoxDecoration(
+                                                gradient: const LinearGradient(
+                                                  colors: [
+                                                    Color(0xFF064E89),
+                                                    Color(0xFF2196BD)
+                                                  ],
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      Colors.transparent,
+                                                  shadowColor:
+                                                      Colors.transparent,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                                onPressed: openDetails,
+                                                child: Text(
+                                                    s.get('lblViewDetailsCAPS')),
                                               ),
                                             ),
                                           ],
-                                          const SizedBox(height: 8),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: Text(
-                                              s.get('lblViewDetails'),
-                                              style: const TextStyle(
-                                                color: AppColors.darkBlue,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

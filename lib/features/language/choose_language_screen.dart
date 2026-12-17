@@ -67,54 +67,109 @@ class _ChooseLanguageScreenState extends State<ChooseLanguageScreen> {
     final isAmharic = context.watch<LocaleProvider>().isAmharic;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('TitleChooseLan'),
-            onMenu: widget.onMenuPressed,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Card(
-                  color: Colors.white,
-                  child: CheckboxListTile(
-                    value: !isAmharic,
-                    activeColor: AppColors.darkBlue,
-                    title: const Text(
-                      'English',
-                      style: TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    onChanged: (v) {
-                      if (v == true && isAmharic) _selectLanguage('en');
-                    },
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  color: Colors.white,
-                  child: CheckboxListTile(
-                    value: isAmharic,
-                    activeColor: AppColors.darkBlue,
-                    title: const Text(
-                      'አማርኛ (Amharic)',
-                      style: TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    onChanged: (v) {
-                      if (v == true && !isAmharic) _selectLanguage('am');
-                    },
-                  ),
-                ),
-              ],
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Image.asset(
+              'assets/images/plus_red.png',
+              width: 180,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
+          ),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('TitleChooseLan'),
+                onMenu: widget.onMenuPressed,
+              ),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () {
+                  if (isAmharic) _selectLanguage('en');
+                },
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Row(
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          'assets/images/en_lan.png',
+                          width: 28,
+                          height: 28,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Text(
+                          'Hello (ENGLISH)',
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ),
+                      Checkbox(
+                        value: !isAmharic,
+                        activeColor: AppColors.blue,
+                        onChanged: (v) {
+                          if (v == true && isAmharic) _selectLanguage('en');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: AppColors.grey),
+              InkWell(
+                onTap: () {
+                  if (!isAmharic) _selectLanguage('am');
+                },
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Row(
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          'assets/images/ethiopia.png',
+                          width: 28,
+                          height: 28,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Text(
+                          'ሰላም (AMHARIC)',
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ),
+                      Checkbox(
+                        value: isAmharic,
+                        activeColor: AppColors.blue,
+                        onChanged: (v) {
+                          if (v == true && !isAmharic) _selectLanguage('am');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: AppColors.grey),
+            ],
           ),
         ],
       ),

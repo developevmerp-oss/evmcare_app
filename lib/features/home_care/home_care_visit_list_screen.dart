@@ -179,9 +179,17 @@ class _HomeCareVisitListScreenState extends State<HomeCareVisitListScreen> {
                                                 ),
                                               ),
                                               Text(
-                                                item['provider_speciality']
-                                                        ?.toString() ??
-                                                    '',
+                                                [
+                                                  item['provider_qualification'],
+                                                  item['provider_speciality'],
+                                                ]
+                                                    .where((e) =>
+                                                        e != null &&
+                                                        e
+                                                            .toString()
+                                                            .isNotEmpty &&
+                                                        e.toString() != 'null')
+                                                    .join(' - '),
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),

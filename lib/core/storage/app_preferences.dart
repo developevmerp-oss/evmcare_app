@@ -15,6 +15,15 @@ class AppPreferences {
     _initialized = true;
   }
 
+  /// Reloads SharedPreferences from disk (needed after background isolate writes).
+  Future<void> reload() async {
+    if (!_initialized) {
+      await init();
+    } else {
+      await _prefs.reload();
+    }
+  }
+
   // Auth & Profile
   String get token => _prefs.getString('token') ?? '';
   Future<void> setToken(String v) => _prefs.setString('token', v);

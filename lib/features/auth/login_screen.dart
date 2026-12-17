@@ -316,14 +316,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           bottom: 0,
                           left: 0,
                           right: 0,
-                          child: Text(
-                            s.get('lblsubtitle'),
+                          child: const Text(
+                            'Healing Virtually, Caring Globally',
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 14,
+                              fontSize: 16,
                               color: AppColors.black,
                             ),
                           ),
@@ -462,13 +462,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                   setState(() => _rememberPwd = v ?? true),
                             ),
                             Expanded(
-                              child: Text(
-                                s.get('lblRemembermMe'),
-                                style: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontSize: 13,
-                                  color: AppColors.blue,
-                                  fontWeight: FontWeight.w500,
+                              child: GestureDetector(
+                                onTap: () => setState(
+                                    () => _rememberPwd = !_rememberPwd),
+                                child: Text(
+                                  s.get('lblRemembermMe'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    color: AppColors.blue,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
@@ -500,32 +504,43 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: 22, top: 8),
-            child: InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const RegistrationScreen(),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 22),
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                );
-              },
-              child: Row(
-                children: [
-                  Container(width: 40, height: 7.5, color: AppColors.blue),
-                  Expanded(
-                    child: Text(
-                      s.get('lblNewPatientRegistration'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.blue,
-                      ),
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RegistrationScreen(),
                     ),
+                  );
+                },
+                child: Text(
+                  s.get('lblNewPatientRegistration'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
                   ),
-                  Container(width: 40, height: 7.5, color: AppColors.blue),
-                ],
+                ),
               ),
             ),
           ),

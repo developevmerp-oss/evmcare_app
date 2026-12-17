@@ -106,28 +106,148 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
           Card(
             margin: const EdgeInsets.all(12),
             color: Colors.white,
-            child: ListTile(
-              leading: AuthNetworkImage(
-                endpoint: _picEndpoint(),
-                queryParams: {
-                  'userId': _providerId,
-                  'docType': _type == 6 ? 'InstitutePic' : 'ProfilePic',
-                },
-                placeholderAsset: _type == 6
-                    ? 'assets/images/homecare_default_profile_image.png'
-                    : 'assets/images/doctor_profile.png',
-                width: 52,
-                height: 52,
-                circular: _type != 6,
-              ),
-              title: Text(
-                '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
-                    .trim(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(
-                '${b['speciality'] ?? ''}\n${b['slot_date'] ?? ''}',
-              ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: _type == 6
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AuthNetworkImage(
+                          endpoint: _picEndpoint(),
+                          queryParams: {
+                            'userId': _providerId,
+                            'docType': 'InstitutePic',
+                          },
+                          placeholderAsset:
+                              'assets/images/homecare_default_profile_image.png',
+                          width: 68,
+                          height: 68,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                b['DoctorName']?.toString() ?? '',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              if ((b['city']?.toString() ?? '').isNotEmpty ||
+                                  (b['region']?.toString() ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    [b['city'], b['region']]
+                                        .where((e) =>
+                                            e != null &&
+                                            e.toString().isNotEmpty &&
+                                            e.toString() != 'null')
+                                        .join(', '),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.greyDark,
+                                    ),
+                                  ),
+                                ),
+                              if ((b['home_care_date']?.toString() ?? '')
+                                      .isNotEmpty ||
+                                  (b['slot_date']?.toString() ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    b['home_care_date']?.toString().isNotEmpty ==
+                                            true
+                                        ? b['home_care_date'].toString()
+                                        : (b['slot_date']?.toString() ?? ''),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.darkBlue,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AuthNetworkImage(
+                          endpoint: _picEndpoint(),
+                          queryParams: {
+                            'userId': _providerId,
+                            'docType': 'ProfilePic',
+                          },
+                          placeholderAsset: _type == 2
+                              ? 'assets/images/physician_profile.png'
+                              : _type == 3
+                                  ? 'assets/images/nursing_profile.png'
+                                  : 'assets/images/doctor_profile.png',
+                          width: 56,
+                          height: 56,
+                          circular: true,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
+                                    .trim(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              if ((b['qualification']?.toString() ?? '')
+                                          .isNotEmpty &&
+                                      b['qualification'].toString() != 'null' ||
+                                  (b['speciality']?.toString() ?? '')
+                                          .isNotEmpty &&
+                                      b['speciality'].toString() != 'null')
+                                Text(
+                                  [b['qualification'], b['speciality']]
+                                      .where((e) =>
+                                          e != null &&
+                                          e.toString().isNotEmpty &&
+                                          e.toString() != 'null')
+                                      .join(' - '),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.lightBlue,
+                                  ),
+                                ),
+                              if ((b['slot_date']?.toString() ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    b['slot_date'].toString(),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              if ((b['Time']?.toString() ?? '').isNotEmpty &&
+                                  b['Time'].toString() != 'null')
+                                Text(
+                                  b['Time'].toString(),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.darkBlue,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
           Expanded(

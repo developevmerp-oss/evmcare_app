@@ -125,7 +125,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
       body: Column(
         children: [
           EvmAppHeader(
-            title: s.get('lblEvents'),
+            title: s.get('lblEventDetails'),
             onBack: () => Navigator.of(context).pop(false),
           ),
           Expanded(
@@ -134,15 +134,14 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (imageFile.isNotEmpty && imageFile != 'null')
-                    AuthNetworkImage(
-                      endpoint: ApiEndpoints.eventPic,
-                      queryParams: {'fileName': imageFile},
-                      placeholderAsset:
-                          'assets/images/default_profile_pic_event.png',
-                      height: 200,
-                      width: double.infinity,
-                    ),
+                  AuthNetworkImage(
+                    endpoint: ApiEndpoints.eventPic,
+                    queryParams: {'fileName': imageFile},
+                    placeholderAsset:
+                        'assets/images/default_profile_pic_event.png',
+                    height: 200,
+                    width: double.infinity,
+                  ),
                   const SizedBox(height: 12),
                   Card(
                     color: Colors.white,
@@ -170,60 +169,71 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          Text(
-                            d['dateTime']?.toString() ?? '',
-                            style: const TextStyle(color: AppColors.greyDark),
-                          ),
-                          if ((d['address']?.toString() ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              d['address'].toString(),
-                              style: const TextStyle(color: AppColors.greyDark),
-                            ),
-                          ],
-                          const Divider(height: 24),
+                          const SizedBox(height: 10),
                           Text(
                             d['desc']?.toString() ?? '',
                             style: const TextStyle(fontSize: 14),
                           ),
-                          if ((d['organization_info']?.toString() ?? '')
-                                  .isNotEmpty &&
-                              d['organization_info'].toString() != 'null') ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              d['organization_info'].toString(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.grey1,
+                          const Divider(height: 22),
+                          Row(
+                            children: [
+                              Image.asset(
+                                'assets/images/ic_calendar_tool.png',
+                                width: 20,
+                                height: 20,
                               ),
-                            ),
-                          ],
-                          if (hasLink) ...[
-                            const SizedBox(height: 14),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.darkBlue,
-                                foregroundColor: Colors.white,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  d['dateTime']?.toString() ?? '',
+                                  style: const TextStyle(
+                                      color: AppColors.greyDark),
+                                ),
                               ),
-                              icon: const Icon(Icons.open_in_new, size: 18),
-                              label: Text(webLink),
-                              onPressed: () async {
-                                final url = webLink.startsWith('http://') ||
-                                        webLink.startsWith('https://')
-                                    ? webLink
-                                    : 'https://$webLink';
-                                await launchUrl(
-                                  Uri.parse(url),
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              },
+                            ],
+                          ),
+                          if ((d['address']?.toString() ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Image.asset(
+                                  'assets/images/ic_location_blue.png',
+                                  width: 20,
+                                  height: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    d['address'].toString(),
+                                    style: const TextStyle(
+                                        color: AppColors.greyDark),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ],
                       ),
                     ),
                   ),
+                  if ((d['organization_info']?.toString() ?? '').isNotEmpty &&
+                      d['organization_info'].toString() != 'null') ...[
+                    const SizedBox(height: 10),
+                    Card(
+                      color: Colors.white,
+                      child: ListTile(
+                        leading: Image.asset(
+                          'assets/images/organization.png',
+                          width: 28,
+                          height: 28,
+                        ),
+                        title: Text(
+                          d['organization_info'].toString(),
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (_loadingFiles)
                     const Center(child: CircularProgressIndicator())
@@ -235,9 +245,9 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Attachments',
-                              style: TextStyle(
+                            Text(
+                              s.get('lblEventFiles'),
+                              style: const TextStyle(
                                 fontFamily: 'Montserrat',
                                 fontWeight: FontWeight.bold,
                               ),
@@ -247,11 +257,22 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                               final docId = int.tryParse(
                                       f['document_id']?.toString() ?? '0') ??
                                   0;
-                              return ListTile(
-                                leading: const Icon(Icons.attachment),
-                                title: Text(f['file_name']?.toString() ?? ''),
-                                trailing: const Icon(Icons.download),
-                                onTap: () => _downloadFile(docId),
+                              return Card(
+                                color: const Color(0xFFF5F6FA),
+                                margin: const EdgeInsets.only(bottom: 6),
+                                child: ListTile(
+                                  leading: Image.asset(
+                                    'assets/images/file.png',
+                                    width: 24,
+                                    height: 24,
+                                  ),
+                                  title: Text(f['file_name']?.toString() ?? ''),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.download,
+                                        color: AppColors.darkBlue),
+                                    onPressed: () => _downloadFile(docId),
+                                  ),
+                                ),
                               );
                             }),
                           ],
@@ -259,10 +280,69 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.archive_outlined),
-                    label: Text(s.get('lblArchive')),
-                    onPressed: _archiveEvent,
+                  Row(
+                    children: [
+                      if (hasLink) ...[
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              icon: Image.asset(
+                                'assets/images/link_view.png',
+                                width: 18,
+                                height: 18,
+                                color: Colors.white,
+                              ),
+                              label: Text(s.get('lblEventLink')),
+                              onPressed: () async {
+                                final url = webLink.startsWith('http://') ||
+                                        webLink.startsWith('https://')
+                                    ? webLink
+                                    : 'https://$webLink';
+                                await launchUrl(
+                                  Uri.parse(url),
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: Text(s.get('lblArchiveCAPS')),
+                            onPressed: _archiveEvent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

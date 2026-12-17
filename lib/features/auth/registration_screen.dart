@@ -42,23 +42,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _generateOtp({bool showDisclaimer = false}) async {
     final s = AppStrings.of(context);
-    final fn = _firstNameCtrl.text.trim();
-    final ln = _lastNameCtrl.text.trim();
-    final mob = _mobileCtrl.text.trim();
-
-    if (fn.isEmpty) {
-      showToast(context, s.get('lblPleaseEnterFirstName'));
-      return;
-    }
-    if (ln.isEmpty) {
-      showToast(context, s.get('lblPleaseEnterLastName'));
-      return;
-    }
-    if (mob.isEmpty) {
-      showToast(context, s.get('lblPleaseEnterMobile'));
-      return;
-    }
-
     if (showDisclaimer) {
       final agreed = await showDialog<bool>(
         context: context,
@@ -87,6 +70,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
       );
       if (agreed != true || !mounted) return;
+    }
+
+    final fn = _firstNameCtrl.text.trim();
+    final ln = _lastNameCtrl.text.trim();
+    final mob = _mobileCtrl.text.trim();
+
+    if (fn.isEmpty) {
+      showToast(context, s.get('lblPleaseEnterFirstName'));
+      return;
+    }
+    if (ln.isEmpty) {
+      showToast(context, s.get('lblPleaseEnterLastName'));
+      return;
+    }
+    if (mob.isEmpty) {
+      showToast(context, s.get('lblPleaseEnterMobile'));
+      return;
     }
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
@@ -169,144 +169,345 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.white,
       body: Column(
         children: [
-          EvmAppHeader(
-            title: s.get('lblRegistrationAllCaps'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _firstNameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblFirstName'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 270,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          height: 180,
+                          width: double.infinity,
+                          padding: EdgeInsets.only(
+                              top: MediaQuery.of(context).padding.top + 14),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(40),
+                              bottomRight: Radius.circular(40),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _lastNameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblLastName'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _mobileCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblMobile'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (!_otpSent)
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.darkBlue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          onPressed: () => _generateOtp(showDisclaimer: true),
-                          child: Text(s.get('lblGenerateVerificationCode')),
-                        ),
-                      if (_otpSent) ...[
-                        TextField(
-                          controller: _otpCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblOtp'),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                          child: Text(
+                            s.get('lblRegistrationAllCaps'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                              color: Colors.white,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscure1,
-                          decoration: InputDecoration(
-                            labelText: s.get('Password'),
-                            suffixIcon: IconButton(
-                              icon: Icon(_obscure1
-                                  ? Icons.visibility_off
-                                  : Icons.visibility),
-                              onPressed: () =>
-                                  setState(() => _obscure1 = !_obscure1),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          child: Image.asset(
+                            'assets/images/plus_1.png',
+                            width: 175,
+                            height: 175,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                        Positioned(
+                          top: 82,
+                          left: 28,
+                          right: 28,
+                          child: Container(
+                            height: 150,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 10,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
                             ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                            child: Center(
+                              child: Image.asset(
+                                'assets/images/evm_logo_new.png',
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _retypeCtrl,
-                          obscureText: _obscure2,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblReTypePassword'),
-                            suffixIcon: IconButton(
-                              icon: Icon(_obscure2
-                                  ? Icons.visibility_off
-                                  : Icons.visibility),
-                              onPressed: () =>
-                                  setState(() => _obscure2 = !_obscure2),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                        const Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Text(
+                            'Healing Virtually, Caring Globally',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 15,
+                              color: AppColors.black,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () => _generateOtp(showDisclaimer: false),
-                            child: Text(
-                              s.get('lblResendOtp'),
-                              style: const TextStyle(color: AppColors.darkBlue),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.darkBlue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          onPressed: _register,
-                          child: Text(s.get('lblSignUpAllCaps')),
                         ),
                       ],
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(s.get('lblLogin')),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          s.get('lblRegistrationAllCaps'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.lblBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _firstNameCtrl,
+                                decoration: InputDecoration(
+                                  hintText: s.get('lblFirstName'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: AppColors.greyBorder),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _lastNameCtrl,
+                                decoration: InputDecoration(
+                                  hintText: s.get('lblLastName'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: AppColors.greyBorder),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            const SizedBox(
+                              width: 50,
+                              child: Text(
+                                '+251',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.red,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: _mobileCtrl,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 9,
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  hintText: s.get('lblMobile'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: AppColors.greyBorder),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        if (!_otpSent)
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                              onPressed: () =>
+                                  _generateOtp(showDisclaimer: true),
+                              child:
+                                  Text(s.get('lblGenerateVerificationCode')),
+                            ),
+                          ),
+                        if (_otpSent) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _passwordCtrl,
+                                  obscureText: _obscure1,
+                                  decoration: InputDecoration(
+                                    hintText: s.get('Password'),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF7F8FA),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(_obscure1
+                                          ? Icons.visibility_off
+                                          : Icons.visibility),
+                                      onPressed: () => setState(
+                                          () => _obscure1 = !_obscure1),
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: _retypeCtrl,
+                                  obscureText: _obscure2,
+                                  decoration: InputDecoration(
+                                    hintText: s.get('lblReTypePassword'),
+                                    filled: true,
+                                    fillColor: const Color(0xFFF7F8FA),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(_obscure2
+                                          ? Icons.visibility_off
+                                          : Icons.visibility),
+                                      onPressed: () => setState(
+                                          () => _obscure2 = !_obscure2),
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('* ',
+                                  style: TextStyle(
+                                      color: AppColors.red,
+                                      fontWeight: FontWeight.bold)),
+                              Expanded(
+                                child: Text(
+                                  s.get('lblPasswordCriteria'),
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppColors.greyDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _otpCtrl,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            decoration: InputDecoration(
+                              counterText: '',
+                              hintText: s.get('lblOtp'),
+                              filled: true,
+                              fillColor: const Color(0xFFF7F8FA),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () =>
+                                  _generateOtp(showDisclaimer: false),
+                              child: Text(
+                                s.get('lblResendOtp'),
+                                style: const TextStyle(color: AppColors.red),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                              onPressed: _register,
+                              child: Text(s.get('lblSignUpAllCaps')),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '${s.get('lblAlreadyHaveAnAccount')} ',
+                              style: const TextStyle(color: AppColors.greyDark),
+                            ),
+                            InkWell(
+                              onTap: () => Navigator.of(context).pop(),
+                              child: Text(
+                                s.get('lblSignIn'),
+                                style: const TextStyle(
+                                  color: AppColors.blue,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

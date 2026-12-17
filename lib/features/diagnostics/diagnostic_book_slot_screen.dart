@@ -31,7 +31,8 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
   late int _imagingId;
   late String _testCategoryIds;
   late String _bookingDate;
-  DateTime _selectedDay = DateTime.now();
+  DateTime _selectedDay = DateTimeUtils.currentEatNow();
+  bool _testsExpanded = true;
 
   List<Map<String, dynamic>> _slots = [];
   List<Map<String, dynamic>> _tests = [];
@@ -47,6 +48,7 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
     _labId = int.tryParse(b['lab_id']?.toString() ?? '0') ?? 0;
     _imagingId = int.tryParse(b['imaging_id']?.toString() ?? '0') ?? 0;
     _testCategoryIds = b['test_category_ids']?.toString() ?? '';
+    _selectedDay = DateTimeUtils.currentEatNow();
     _bookingDate = '${_selectedDay.month}/${_selectedDay.day}/${_selectedDay.year}';
     _loadTests();
     _loadSlots();
@@ -100,12 +102,16 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
   Future<void> _onSlotTap(Map<String, dynamic> slot) async {
     final s = AppStrings.of(context);
     final st = int.tryParse(slot['start_time']?.toString() ?? '0') ?? 0;
-    final timeStr = DateTimeUtils.slotIndexTo12Hour(st);
+    final et = int.tryParse(slot['end_time']?.toString() ?? '${st + 1}') ??
+        (st + 1);
+    final startStr = DateTimeUtils.slotIndexTo12Hour(st);
+    final endStr = DateTimeUtils.slotIndexTo12Hour(et);
+    final timeRange = '$startStr - $endStr';
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: Text('${s.get('lblAreYouSureYouWantToBookSlotOf')} $timeStr?'),
+        content: Text('${s.get('lblAreYouSureYouWantToBookSlotOf')} $startStr?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -131,7 +137,7 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
             'imaging_id': _imagingId,
             'laboratoryId': _centerId,
             'slot_datetime': slot['slot_datetime'],
-            'time': timeStr,
+            'time': timeRange,
           },
           onNavigateDestination: widget.onNavigateDestination,
         ),
@@ -164,7 +170,18 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
       }
     }
 
-    final today = DateTime.now();
+    final today = DateTimeUtils.currentEatNow();
+    final centerAddr = [
+      b['shop_no'],
+      b['street'],
+      b['city'],
+      b['region'],
+      b['country'],
+    ]
+        .where((e) =>
+            e != null && e.toString().isNotEmpty && e.toString() != 'null')
+        .join(', ');
+    final contactNo = b['public_contact_no']?.toString() ?? '';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -200,43 +217,89 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          b['store_name']?.toString() ?? '',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.primary,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              b['store_name']?.toString() ?? '',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            if (centerAddr.isNotEmpty)
+                              Text(
+                                centerAddr,
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: AppColors.greyDark),
+                              ),
+                            if (contactNo.isNotEmpty && contactNo != 'null')
+                              Text(
+                                contactNo,
+                                style: const TextStyle(
+                                    fontSize: 12, color: AppColors.lightBlue),
+                              ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                   if (_tests.isNotEmpty) ...[
                     const Divider(),
-                    ..._tests.map((t) {
-                      final p =
-                          double.tryParse(t['pricing']?.toString() ?? '0') ?? 0;
-                      final disc = double.tryParse(
-                              t['discount_percentage']?.toString() ?? '0') ??
-                          0;
-                      final pay = p - (disc / 100) * p;
-                      final name = (t[_isImaging
-                                  ? 'imaging_test_category_name'
-                                  : 'lab_test_category_name'] ??
-                              '')
-                          .toString();
-                      return Row(
+                    InkWell(
+                      onTap: () =>
+                          setState(() => _testsExpanded = !_testsExpanded),
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
-                              child: Text(name,
-                                  style: const TextStyle(fontSize: 12))),
-                          Text('ETB ${pay.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(
+                            _isImaging
+                                ? s.get('lblSearchSelectedImageScans')
+                                : s.get('lblSearchSelectedTests'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          Icon(
+                            _testsExpanded
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            color: AppColors.primary,
+                          ),
                         ],
-                      );
-                    }),
+                      ),
+                    ),
+                    if (_testsExpanded) ...[
+                      const SizedBox(height: 4),
+                      ..._tests.map((t) {
+                        final p =
+                            double.tryParse(t['pricing']?.toString() ?? '0') ??
+                                0;
+                        final disc = double.tryParse(
+                                t['discount_percentage']?.toString() ?? '0') ??
+                            0;
+                        final pay = p - (disc / 100) * p;
+                        final name = (t[_isImaging
+                                    ? 'imaging_test_category_name'
+                                    : 'lab_test_category_name'] ??
+                                '')
+                            .toString();
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                                child: Text(name,
+                                    style: const TextStyle(fontSize: 12))),
+                            Text('ETB ${pay.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        );
+                      }),
+                    ],
                   ],
                 ],
               ),

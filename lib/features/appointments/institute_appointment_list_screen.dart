@@ -4,6 +4,8 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -24,6 +26,7 @@ class InstituteAppointmentListScreen extends StatefulWidget {
 class _InstituteAppointmentListScreenState
     extends State<InstituteAppointmentListScreen> {
   final List<Map<String, dynamic>> _items = [];
+  final Set<int> _openClaimIds = {};
   int _status = 0; // 0=Scheduled, 1=Completed/Cancelled, -1=Missed
   int _approved = 2;
   int _closed = 2;
@@ -38,7 +41,58 @@ class _InstituteAppointmentListScreenState
   @override
   void initState() {
     super.initState();
+    final prefs = AppPreferences.instance;
+    final notifType = prefs.firebaseNotificationType;
+    var notifTitle = prefs.firebaseNotificationTitle;
+    if (notifTitle.isEmpty && notifType.isNotEmpty) {
+      notifTitle = NotificationService.getDialogTitle(notifType);
+    }
+
+    if (notifType.isNotEmpty) {
+      if (notifType.contains('Confirmed') || notifType.contains('Cancelled')) {
+        _status = 0;
+        _approved = 2;
+        _closed = 2;
+      } else if (notifType.contains('Completed')) {
+        _status = 1;
+        _approved = 1;
+        _closed = 2;
+      } else if (notifType.contains('Missed')) {
+        _status = -1;
+        _approved = 2;
+        _closed = 2;
+      }
+      if (notifTitle.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showNotificationDialog(notifTitle);
+        });
+      } else {
+        prefs.remove('FirebaseNotificationType');
+        prefs.remove('FirebaseNotificationTitle');
+      }
+    }
     _loadAppointments(isFirstLoad: true);
+  }
+
+  void _showNotificationDialog(String message) {
+    final s = AppStrings.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              AppPreferences.instance.remove('FirebaseNotificationType');
+              AppPreferences.instance.remove('FirebaseNotificationTitle');
+              _loadAppointments(isFirstLoad: true);
+            },
+            child: Text(s.get('lblYes')),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadAppointments({required bool isFirstLoad}) async {
@@ -101,8 +155,13 @@ class _InstituteAppointmentListScreenState
     if (!mounted) return;
     LoadingDialog.hide(context);
 
-    int selectedReasonId =
-        reasons.isNotEmpty ? (int.tryParse(reasons.first['id']?.toString() ?? '0') ?? 0) : 0;
+    String selectedReason = s.get('lblSelectReason');
+    final reasonItems = <String>[
+      s.get('lblSelectReason'),
+      ...reasons
+          .map((r) => r['text']?.toString() ?? '')
+          .where((t) => t.isNotEmpty),
+    ];
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -115,16 +174,17 @@ class _InstituteAppointmentListScreenState
               Text(s.get('lblAreYouSureToCancelAppointment')),
               const SizedBox(height: 10),
               if (reasons.isNotEmpty)
-                DropdownButtonFormField<int>(
-                  value: selectedReasonId,
+                DropdownButtonFormField<String>(
+                  value: selectedReason,
                   isExpanded: true,
-                  items: reasons
+                  items: reasonItems
                       .map((r) => DropdownMenuItem(
-                            value: int.tryParse(r['id']?.toString() ?? '0') ?? 0,
-                            child: Text(r['text']?.toString() ?? ''),
+                            value: r,
+                            child: Text(r),
                           ))
                       .toList(),
-                  onChanged: (v) => setS(() => selectedReasonId = v ?? 0),
+                  onChanged: (v) =>
+                      setS(() => selectedReason = v ?? s.get('lblSelectReason')),
                 ),
             ],
           ),
@@ -150,7 +210,7 @@ class _InstituteAppointmentListScreenState
         body: {
           'id': appt['id'],
           'slot_id': appt['slot_id'],
-          'reason': selectedReasonId,
+          'reason_for_cancellation': selectedReason,
         },
       );
       if (!mounted) return;
@@ -166,6 +226,24 @@ class _InstituteAppointmentListScreenState
 
   Future<void> _refundToWallet(int id, int status) async {
     final s = AppStrings.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(s.get('lblAreYouSureRefundToWallet')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.get('lblCancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.get('lblYes')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       final res = await ApiClient.instance
@@ -270,18 +348,6 @@ class _InstituteAppointmentListScreenState
                           setState(() {
                             _status = 1;
                             _approved = 0;
-                            _closed = 2;
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _InstPill(
-                        label: s.get('lblMissed'),
-                        selected: _status == -1,
-                        onTap: () {
-                          setState(() {
-                            _status = -1;
-                            _approved = 2;
                             _closed = 2;
                           });
                           _loadAppointments(isFirstLoad: true);
@@ -413,6 +479,78 @@ class _InstituteAppointmentListScreenState
                                     status == -4 ||
                                     status == -6) &&
                                 paymentStatus == 1;
+                            final claimOpen = _openClaimIds.contains(id);
+                            final isMembership = (int.tryParse(
+                                            item['membership_plan_purchased_id']
+                                                    ?.toString() ??
+                                                '0') ??
+                                        0) !=
+                                    0 ||
+                                (item['is_membership']?.toString() ?? '0') ==
+                                    '1';
+                            final providerTypeLabel = isImaging
+                                ? s.get('lblImagingCenter')
+                                : s.get('lblLaboratoryCenter');
+                            final cancelReason =
+                                item['reason_for_cancellation']?.toString() ??
+                                    '';
+                            final patientName =
+                                item['patient_name']?.toString() ?? '';
+                            final providerAddr =
+                                item['provider_address']?.toString() ?? '';
+
+                            String? statusBadge;
+                            Color statusBadgeColor = AppColors.darkBlue;
+                            if (status == 0 && approved == 0) {
+                              statusBadge = s.get('lblPending');
+                              statusBadgeColor = AppColors.red;
+                            } else if (status == 0 && approved == 1) {
+                              statusBadge = s.get('lblConfirmed');
+                              statusBadgeColor = AppColors.blue;
+                            }
+
+                            String? statusBanner;
+                            if (status == -1) {
+                              statusBanner =
+                                  '${s.get('lblMissedAppointmentMarkedBy')} $providerTypeLabel ${s.get('lblNotEligibleForRefund')}';
+                            } else if (status == -2) {
+                              statusBanner =
+                                  '$providerTypeLabel ${s.get('lblMissedAppointmentMarkedByYou')}';
+                            } else if (status == -4) {
+                              statusBanner =
+                                  '${s.get('lblYouHaveCancelledThe')} $providerTypeLabel ${s.get('lblAppointment')}';
+                            } else if (status == -3) {
+                              statusBanner =
+                                  '$providerTypeLabel ${s.get('lblHasCancelledAppointment')}';
+                            } else if (status == -5) {
+                              statusBanner = s.get('lblSystemMarkedAsMissed');
+                            } else if (status == -6) {
+                              statusBanner =
+                                  '$providerTypeLabel ${s.get('lblDidNotConfirmMissed')}';
+                            }
+
+                            String? refundBanner;
+                            final refundType =
+                                item['refund_type']?.toString() ?? '';
+                            final refundBankName =
+                                item['refund_bank_name']?.toString() ?? '';
+                            final refundAccNo =
+                                item['refund_account_number']?.toString() ?? '';
+                            if (paymentStatus == -1 || paymentStatus == -2) {
+                              if (refundType == '1') {
+                                final masked = refundAccNo.length > 4
+                                    ? '${'x' * (refundAccNo.length - 4)}${refundAccNo.substring(refundAccNo.length - 4)}'
+                                    : refundAccNo;
+                                final stateStr = paymentStatus == -1
+                                    ? s.get('lblPending')
+                                    : s.get('lblSuccess');
+                                refundBanner =
+                                    '${s.get('lblRefundTo')} $refundBankName ${s.get('lblBankAcc')} : $masked ($stateStr)';
+                              } else if (refundType == '2') {
+                                refundBanner =
+                                    s.get('lblRefundToWalletSuccess');
+                              }
+                            }
 
                             return Card(
                               color: Colors.white,
@@ -458,7 +596,7 @@ class _InstituteAppointmentListScreenState
                                                 ),
                                               ),
                                               Text(
-                                                'ETB ${DateTimeUtils.formatAmount(item['total_amount'], oneDecimal: true)}',
+                                                '$providerTypeLabel • ${s.get('lblInPersonVisit')} • ${s.get('lblETB')} ${DateTimeUtils.formatAmount(item['total_amount'], oneDecimal: true)}',
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),
@@ -469,6 +607,41 @@ class _InstituteAppointmentListScreenState
                                                     fontSize: 12,
                                                     color: AppColors.greyDark),
                                               ),
+                                              if (providerAddr.isNotEmpty &&
+                                                  providerAddr != 'null')
+                                                Text(
+                                                  providerAddr,
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          AppColors.greyDark),
+                                                ),
+                                              if (_showFamilyBookings == 1 &&
+                                                  patientName.isNotEmpty &&
+                                                  patientName != 'null')
+                                                Text(
+                                                  '${s.get('lblBookedFor')}: $patientName',
+                                                  style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                ),
+                                              if (isMembership)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          top: 3),
+                                                  child: Text(
+                                                    s.get(
+                                                        'lblBookedviaHealthcarePlan'),
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: AppColors.green,
+                                                    ),
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         ),
@@ -490,6 +663,62 @@ class _InstituteAppointmentListScreenState
                                           ),
                                       ],
                                     ),
+                                    if (statusBadge != null) ...[
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: statusBadgeColor
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          statusBadge,
+                                          style: TextStyle(
+                                            color: statusBadgeColor,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    if (statusBanner != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          statusBanner,
+                                          style: const TextStyle(
+                                            color: AppColors.red,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    if (cancelReason.isNotEmpty &&
+                                        cancelReason != 'null')
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          '${s.get('lblReason')}: $cancelReason',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.greyDark),
+                                        ),
+                                      ),
+                                    if (refundBanner != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          refundBanner,
+                                          style: const TextStyle(
+                                            color: AppColors.green,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
                                     const SizedBox(height: 8),
                                     Wrap(
                                       spacing: 8,
@@ -500,7 +729,8 @@ class _InstituteAppointmentListScreenState
                                                 foregroundColor: AppColors.red),
                                             onPressed: () =>
                                                 _cancelAppointment(item),
-                                            child: Text(s.get('lblCancel')),
+                                            child: Text(
+                                                s.get('lblCancelAppointment')),
                                           ),
                                         if (showReports)
                                           ElevatedButton(
@@ -542,40 +772,83 @@ class _InstituteAppointmentListScreenState
                                                 ? 'lblViewImagineCenterReports'
                                                 : 'lblViewLabReports')),
                                           ),
-                                        if (showClaim) ...[
+                                        if (showClaim)
                                           OutlinedButton(
-                                            onPressed: () async {
-                                              final done =
-                                                  await Navigator.of(context)
-                                                      .push<bool>(
-                                                MaterialPageRoute(
-                                                  builder: (_) => BankListScreen(
-                                                    refundBundle: {
-                                                      'id': id,
-                                                      'slot_id': slotId,
-                                                      'type': pType,
-                                                      'status': status,
-                                                    },
-                                                  ),
-                                                ),
-                                              );
-                                              if (done == true) {
-                                                _loadAppointments(
-                                                    isFirstLoad: true);
-                                              }
+                                            onPressed: () {
+                                              setState(() {
+                                                if (claimOpen) {
+                                                  _openClaimIds.remove(id);
+                                                } else {
+                                                  _openClaimIds.add(id);
+                                                }
+                                              });
                                             },
-                                            child:
-                                                Text(s.get('lblRefundToBank')),
+                                            child: Text(s.get('lblClaimRefund')),
                                           ),
-                                          ElevatedButton(
-                                            onPressed: () =>
-                                                _refundToWallet(id, status),
-                                            child: Text(
-                                                s.get('lblRefundToWallet')),
-                                          ),
-                                        ],
                                       ],
                                     ),
+                                    if (showClaim && claimOpen) ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton(
+                                              onPressed: () async {
+                                                final done =
+                                                    await Navigator.of(context)
+                                                        .push<bool>(
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        BankListScreen(
+                                                      refundBundle: {
+                                                        'id': id,
+                                                        'slot_id': slotId,
+                                                        'type': pType,
+                                                        'status': status,
+                                                      },
+                                                    ),
+                                                  ),
+                                                );
+                                                if (done == true) {
+                                                  _loadAppointments(
+                                                      isFirstLoad: true);
+                                                }
+                                              },
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get('lblRefundToBank')),
+                                                  Text(
+                                                    s.get('lblWithin7Days'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: ElevatedButton(
+                                              onPressed: () =>
+                                                  _refundToWallet(id, status),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get(
+                                                      'lblRefundToWallet')),
+                                                  Text(
+                                                    s.get('lblInstantRefund'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

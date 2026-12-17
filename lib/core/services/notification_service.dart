@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,8 @@ import 'chime_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  await AppPreferences.instance.init();
+  await NotificationService._persistAndNotifyFromBackground(message);
 }
 
 /// Exact port of Android `CustomMessagingService.java` + `Doctor_List.showAlertPopup`.
@@ -21,6 +24,20 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const String channelId = 'notification_channel';
+  static const String _pendingAlertPrefsKey = 'pending_alert_popup_payload';
+
+  static const Set<String> _profTypes = {
+    'DA:Confirmed', 'DA:Joined', 'DA:Cancelled', 'DA:Missed', 'IDA:Confirmed', 'DA:Completed',
+    'PA:Confirmed', 'PA:Joined', 'PA:Cancelled', 'PA:Missed', 'IPA:Confirmed', 'PA:Completed',
+    'NA:Confirmed', 'NA:Joined', 'NA:Cancelled', 'NA:Missed', 'INA:Confirmed', 'NA:Completed',
+    'IDA:Joined', 'IPA:Joined', 'INA:Joined',
+  };
+
+  static const Set<String> _instTypes = {
+    'LA:Confirmed', 'LA:Cancelled', 'LA:Missed', 'LA:Completed',
+    'IMG:Confirmed', 'IMG:Cancelled', 'IMG:Missed', 'IMG:Completed',
+  };
+
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -28,6 +45,7 @@ class NotificationService {
   void Function(String route, {Map<String, dynamic>? args})? onNavigate;
 
   bool _initialized = false;
+  String? _pendingRoute;
 
   Future<void> init({
     required GlobalKey<NavigatorState> navKey,
@@ -46,17 +64,28 @@ class NotificationService {
       const darwinInit = DarwinInitializationSettings();
       await _localNotifications.initialize(
         const InitializationSettings(android: androidInit, iOS: darwinInit),
-        onDidReceiveNotificationResponse: (details) {
+        onDidReceiveNotificationResponse: (details) async {
+          await AppPreferences.instance.reload();
+          final payload = details.payload;
+          if (payload != null && payload.isNotEmpty) {
+            try {
+              final map = jsonDecode(payload);
+              if (map is Map<String, dynamic>) {
+                await _saveNotificationData(map);
+              }
+            } catch (_) {}
+          }
           _handleNotificationTap();
         },
       );
 
-      const channel = AndroidNotificationChannel(
+      final channel = AndroidNotificationChannel(
         channelId,
         'My Notification Channel',
         description: 'Description of my notification channel',
         importance: Importance.high,
-        sound: RawResourceAndroidNotificationSound('custom_sound_notification'),
+        sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
+        vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
       );
       await _localNotifications
           .resolvePlatformSpecificImplementation<
@@ -70,17 +99,168 @@ class NotificationService {
       );
 
       FirebaseMessaging.onMessage.listen(_onForegroundMessage);
-      FirebaseMessaging.onMessageOpenedApp.listen((msg) {
-        _saveNotificationData(msg.data);
+      FirebaseMessaging.onMessageOpenedApp.listen((msg) async {
+        await AppPreferences.instance.reload();
+        await _saveNotificationData(msg.data);
+        _queueOrHandleAlert(msg.data);
         _handleNotificationTap();
       });
 
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) {
-        _saveNotificationData(initial.data);
+        await AppPreferences.instance.reload();
+        await _saveNotificationData(initial.data);
+        _queueOrHandleAlert(initial.data);
+        _pendingRoute = routeForType(initial.data['type']?.toString() ?? '');
+      } else {
+        final launch =
+            await _localNotifications.getNotificationAppLaunchDetails();
+        if (launch != null && launch.didNotificationLaunchApp) {
+          await AppPreferences.instance.reload();
+          final payload = launch.notificationResponse?.payload;
+          if (payload != null && payload.isNotEmpty) {
+            try {
+              final map = jsonDecode(payload);
+              if (map is Map<String, dynamic>) {
+                await _saveNotificationData(map);
+                _queueOrHandleAlert(map);
+              }
+            } catch (_) {}
+          }
+          _pendingRoute =
+              routeForType(AppPreferences.instance.firebaseNotificationType);
+        }
       }
     } catch (e) {
       debugPrint('Firebase init skipped/failed: $e');
+    }
+  }
+
+  /// Consume any cold-start route waiting from a terminated notification tap.
+  String? consumePendingRoute() {
+    final route = _pendingRoute;
+    _pendingRoute = null;
+    if (route == 'professional_appointments') return 'ProfessionalAppointmentList';
+    if (route == 'institute_appointments') return 'InstituteAppointmentList';
+    if (route == 'home_care_visits') return 'HomeCareVisitList';
+    if (route == 'alert_list') return 'AlertList';
+    return null;
+  }
+
+  /// Shows any alert popup queued from a background/terminated Alert notification tap.
+  Future<void> consumePendingAlertIfAny() async {
+    await AppPreferences.instance.reload();
+    final raw = AppPreferences.instance.getString(_pendingAlertPrefsKey);
+    if (raw.isEmpty) return;
+    await AppPreferences.instance.remove(_pendingAlertPrefsKey);
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      showAlertPopup(
+        map['title']?.toString() ?? '',
+        map['msg']?.toString() ?? '',
+        map['web_link']?.toString() ?? '',
+        int.tryParse(map['urgency_level']?.toString() ?? '1') ?? 1,
+        map['created_timestamp']?.toString() ?? '',
+      );
+    } catch (_) {}
+  }
+
+  static String getDialogTitle(String notificationType) {
+    switch (notificationType) {
+      case 'DA:Confirmed':
+        return "One of your Doctor's Appointment got Confirmed.";
+      case 'DA:Cancelled':
+        return "One of your Doctor's Appointment got Cancelled.";
+      case 'DA:Missed':
+        return "One of your Doctor's Appointment got Missed.";
+      case 'DA:Completed':
+        return "One of your Doctor's Appointment got Completed.";
+      case 'DA:Joined':
+        return 'Doctor has joined the Scheduled Appointment, please join.';
+      case 'IDA:Confirmed':
+        return "Instant Doctor's Appointment got Confirmed.";
+      case 'PA:Confirmed':
+        return "One of your Physician Assistant's Appointment got Confirmed.";
+      case 'PA:Cancelled':
+        return "One of your Physician Assistant's Appointment got Cancelled.";
+      case 'PA:Missed':
+        return "One of your Physician Assistant's Appointment got Missed.";
+      case 'PA:Completed':
+        return "One of your Physician Assistant's Appointment got Completed.";
+      case 'PA:Joined':
+        return 'Physician Assistant has joined the Scheduled Appointment, please join.';
+      case 'IPA:Confirmed':
+        return "Instant Physician Assistant's Appointment got Confirmed.";
+      case 'NA:Confirmed':
+        return "One of your Nursing Practitioner's Appointment got Confirmed.";
+      case 'NA:Cancelled':
+        return "One of your Nursing Practitioner's Appointment got Cancelled.";
+      case 'NA:Missed':
+        return "One of your Nursing Practitioner's Appointment got Missed.";
+      case 'NA:Completed':
+        return "One of your Nursing Practitioner's Appointment got Completed.";
+      case 'NA:Joined':
+        return 'Nursing Practitioner has joined the Scheduled Appointment, please join.';
+      case 'INA:Confirmed':
+        return "Instant Nursing Practitioner's Appointment got Confirmed.";
+      default:
+        return '';
+    }
+  }
+
+  static Future<void> _persistAndNotifyFromBackground(RemoteMessage message) async {
+    final data = message.data;
+    final type = data['type']?.toString() ?? '';
+    var title = data['title']?.toString() ?? message.notification?.title ?? '';
+    if (title.isEmpty) title = getDialogTitle(type);
+    final body = data['msg']?.toString() ?? message.notification?.body ?? '';
+
+    await AppPreferences.instance.setFirebaseNotificationType(type);
+    await AppPreferences.instance.setFirebaseNotificationTitle(title);
+
+    if (type == 'Alert') {
+      try {
+        final dataObj = jsonDecode(data['data']?.toString() ?? '{}')
+            as Map<String, dynamic>;
+        await AppPreferences.instance.setString(
+          _pendingAlertPrefsKey,
+          jsonEncode({
+            'title': title,
+            'msg': body,
+            'web_link': dataObj['web_link']?.toString() ?? '',
+            'created_timestamp': dataObj['created_timestamp']?.toString() ?? '',
+            'urgency_level': dataObj['urgency_level']?.toString() ?? '1',
+          }),
+        );
+      } catch (_) {}
+    }
+
+    // If backend sent data-only FCM while app is in background/terminated,
+    // Android won't auto-display it — match CustomMessagingService.showNotification().
+    if (message.notification == null && (title.isNotEmpty || body.isNotEmpty)) {
+      final plugin = FlutterLocalNotificationsPlugin();
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await plugin.initialize(
+        const InitializationSettings(android: androidInit),
+      );
+      await plugin.show(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            channelId,
+            'My Notification Channel',
+            importance: Importance.high,
+            priority: Priority.high,
+            onlyAlertOnce: true,
+            vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
+            sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
+            styleInformation: BigTextStyleInformation(body),
+          ),
+        ),
+        payload: jsonEncode(data),
+      );
     }
   }
 
@@ -94,16 +274,55 @@ class NotificationService {
 
   Future<void> _saveNotificationData(Map<String, dynamic> data) async {
     final type = data['type']?.toString() ?? '';
-    final title = data['title']?.toString() ?? '';
+    var title = data['title']?.toString() ?? '';
+    if (title.isEmpty) {
+      title = getDialogTitle(type);
+    }
     await AppPreferences.instance.setFirebaseNotificationType(type);
     await AppPreferences.instance.setFirebaseNotificationTitle(title);
   }
 
+  void _queueOrHandleAlert(Map<String, dynamic> data) {
+    if (data['type']?.toString() != 'Alert') return;
+    try {
+      final dataObj = jsonDecode(data['data']?.toString() ?? '{}')
+          as Map<String, dynamic>;
+      final title = data['title']?.toString() ?? '';
+      final body = data['msg']?.toString() ?? '';
+      final webLink = dataObj['web_link']?.toString() ?? '';
+      final createdTs = dataObj['created_timestamp']?.toString() ?? '';
+      final urgencyLevel =
+          int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
+      if (navigatorKey?.currentContext != null) {
+        showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
+      } else {
+        AppPreferences.instance.setString(
+          _pendingAlertPrefsKey,
+          jsonEncode({
+            'title': title,
+            'msg': body,
+            'web_link': webLink,
+            'created_timestamp': createdTs,
+            'urgency_level': urgencyLevel,
+          }),
+        );
+      }
+    } catch (_) {}
+  }
+
+  static String routeForType(String type) {
+    if (type == 'HV:Scheduled') return 'home_care_visits';
+    if (_instTypes.contains(type)) return 'institute_appointments';
+    if (type == 'Alert') return 'alert_list';
+    return 'professional_appointments';
+  }
+
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     final data = message.data;
-    final title = data['title']?.toString() ?? message.notification?.title ?? '';
-    final body = data['msg']?.toString() ?? message.notification?.body ?? '';
     final type = data['type']?.toString() ?? '';
+    var title = data['title']?.toString() ?? message.notification?.title ?? '';
+    if (title.isEmpty) title = getDialogTitle(type);
+    final body = data['msg']?.toString() ?? message.notification?.body ?? '';
 
     await _saveNotificationData(data);
 
@@ -115,75 +334,76 @@ class NotificationService {
         final createdTs = dataObj['created_timestamp']?.toString() ?? '';
         final urgencyLevel =
             int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
-        _showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
+        if (navigatorKey?.currentContext != null) {
+          showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
+        } else {
+          await showLocalNotification(title, body, payload: jsonEncode(data));
+        }
       } catch (_) {}
       return;
     }
 
-    const profTypes = {
-      'DA:Confirmed', 'DA:Joined', 'DA:Cancelled', 'DA:Missed', 'IDA:Confirmed', 'DA:Completed',
-      'PA:Confirmed', 'PA:Joined', 'PA:Cancelled', 'PA:Missed', 'IPA:Confirmed', 'PA:Completed',
-      'NA:Confirmed', 'NA:Joined', 'NA:Cancelled', 'NA:Missed', 'INA:Confirmed', 'NA:Completed',
-      'IDA:Joined', 'IPA:Joined', 'INA:Joined',
-    };
-
-    const instTypes = {
-      'LA:Confirmed', 'LA:Cancelled', 'LA:Missed', 'LA:Completed',
-      'IMG:Confirmed', 'IMG:Cancelled', 'IMG:Missed', 'IMG:Completed',
-    };
-
-    if (profTypes.contains(type)) {
-      if (ChimeService.instance.isInCall &&
-          (type == 'DA:Completed' ||
-              type == 'DA:Cancelled' ||
-              type == 'DA:Missed')) {
-        await ChimeService.instance.showCallEndDialog(body);
-        return;
+    if (_profTypes.contains(type)) {
+      if (type == 'DA:Completed' ||
+          type == 'DA:Cancelled' ||
+          type == 'DA:Missed') {
+        final handled = await ChimeService.instance.showCallEndDialog(body);
+        if (handled) return;
       }
       if (onNavigate != null) {
         onNavigate!('professional_appointments');
       } else {
-        await showLocalNotification(title, body);
+        await showLocalNotification(title, body, payload: jsonEncode(data));
       }
-    } else if (instTypes.contains(type)) {
+    } else if (_instTypes.contains(type)) {
       if (onNavigate != null) {
         onNavigate!('institute_appointments');
       } else {
-        await showLocalNotification(title, body);
+        await showLocalNotification(title, body, payload: jsonEncode(data));
       }
     } else {
-      await showLocalNotification(title, body);
+      await showLocalNotification(title, body, payload: jsonEncode(data));
     }
   }
 
   void _handleNotificationTap() {
     final type = AppPreferences.instance.firebaseNotificationType;
-    if (type == 'HV:Scheduled') {
-      onNavigate?.call('home_care_visits');
+    final route = routeForType(type);
+    if (onNavigate != null) {
+      onNavigate!(route);
+      consumePendingAlertIfAny();
     } else {
-      onNavigate?.call('professional_appointments');
+      _pendingRoute = route;
     }
   }
 
-  Future<void> showLocalNotification(String title, String body) async {
+  Future<void> showLocalNotification(
+    String title,
+    String body, {
+    String? payload,
+  }) async {
     await _localNotifications.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
       title,
       body,
-      const NotificationDetails(
+      NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
           'My Notification Channel',
           importance: Importance.high,
           priority: Priority.high,
-          sound: RawResourceAndroidNotificationSound('custom_sound_notification'),
+          onlyAlertOnce: true,
+          vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
+          sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
+          styleInformation: BigTextStyleInformation(body),
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: const DarwinNotificationDetails(),
       ),
+      payload: payload,
     );
   }
 
-  void _showAlertPopup(
+  void showAlertPopup(
     String title,
     String message,
     String webLink,
@@ -288,7 +508,7 @@ class NotificationService {
                           mode: LaunchMode.externalApplication,
                         );
                       },
-                      child: Text(s.get('lblViewDetails')),
+                      child: Text(s.get('lblOpenLink')),
                     ),
                   ],
                 ],

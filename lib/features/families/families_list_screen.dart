@@ -95,6 +95,10 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
     final nationalIdCtrl = TextEditingController();
     String selectedRel = '';
     String selectedCorr = '';
+    final corrOptions = _relations
+        .map((r) => r['corresponding']!)
+        .toSet()
+        .toList();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -114,24 +118,51 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                s.get('lblLinkNewFamilyMember'),
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.get('lblLinkNewFamilyMember'),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              const Text(
+                'Step 1',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.lightBlue),
+              ),
+              const SizedBox(height: 6),
               TextField(
                 controller: nationalIdCtrl,
                 decoration: InputDecoration(
-                  labelText: s.get('lblNationalID'),
+                  labelText: s.get('lblNationalityIdOrMobileNumber'),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
               ),
               const SizedBox(height: 12),
+              const Text(
+                'Step 2',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.lightBlue),
+              ),
+              const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: selectedRel.isEmpty ? null : selectedRel,
-                hint: const Text('Select Relation'),
+                hint: Text(s.get('lblRelation')),
                 items: _relations
                     .map((r) => DropdownMenuItem(
                           value: r['relation'],
@@ -148,19 +179,19 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                   });
                 },
               ),
-              if (selectedCorr.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text('Corresponding Relation: $selectedCorr',
-                    style: const TextStyle(color: AppColors.greyDark)),
-              ],
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: corrOptions.contains(selectedCorr) ? selectedCorr : null,
+                hint: const Text('Corresponding Relation'),
+                items: corrOptions
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setS(() => selectedCorr = v ?? ''),
+              ),
               const SizedBox(height: 16),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkBlue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                onPressed: () async {
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () async {
                   if (selectedRel.trim().isEmpty) {
                     showToast(ctx, 'Select Relation');
                     return;
@@ -188,7 +219,23 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                     showToast(context, e.message);
                   }
                 },
-                child: Text(s.get('lblLink')),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    s.get('lblSendRequest'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -209,12 +256,19 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
           EvmAppHeader(
             title: s.get('lblFamilyLinking'),
             onMenu: widget.onMenuPressed,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.person_add, color: Colors.white),
-                onPressed: _openAddFamilySheet,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/familty_list_image.png',
+                width: double.infinity,
+                height: 110,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
-            ],
+            ),
           ),
           Expanded(
             child: RefreshIndicator(
@@ -261,7 +315,7 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                                         'docType': 'ProfilePic',
                                       },
                                       placeholderAsset:
-                                          'assets/images/doctor_profile.png',
+                                          'assets/images/doctor_selection_inactive.png',
                                       width: 52,
                                       height: 52,
                                       circular: true,
@@ -280,7 +334,7 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                                             ),
                                           ),
                                           Text(
-                                            '${f['patient_relation'] ?? ''} • ${f['patient_national_id'] ?? ''}',
+                                            '${s.get('lblRelation')} : ${f['patient_relation'] ?? ''}',
                                             style: const TextStyle(
                                                 fontSize: 12,
                                                 color: AppColors.greyDark),
@@ -302,9 +356,41 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                                             Row(
                                               children: [
                                                 TextButton(
-                                                  onPressed: () => _callAction(
-                                                      ApiEndpoints.approveFamily,
-                                                      id),
+                                                  onPressed: () async {
+                                                    final ok =
+                                                        await showDialog<bool>(
+                                                      context: context,
+                                                      builder: (ctx) =>
+                                                          AlertDialog(
+                                                        content: Text(
+                                                            '${s.get('lblAccept')} ${f['patient'] ?? ''}?'),
+                                                        actions: [
+                                                          TextButton(
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                        ctx)
+                                                                    .pop(false),
+                                                            child: Text(
+                                                                s.get('lblNo')),
+                                                          ),
+                                                          TextButton(
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                        ctx)
+                                                                    .pop(true),
+                                                            child: Text(s.get(
+                                                                'lblYes')),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    );
+                                                    if (ok == true) {
+                                                      _callAction(
+                                                          ApiEndpoints
+                                                              .approveFamily,
+                                                          id);
+                                                    }
+                                                  },
                                                   child:
                                                       Text(s.get('lblAccept')),
                                                 ),
@@ -312,9 +398,41 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                                                   style: TextButton.styleFrom(
                                                       foregroundColor:
                                                           AppColors.red),
-                                                  onPressed: () => _callAction(
-                                                      ApiEndpoints.rejectFamily,
-                                                      id),
+                                                  onPressed: () async {
+                                                    final ok =
+                                                        await showDialog<bool>(
+                                                      context: context,
+                                                      builder: (ctx) =>
+                                                          AlertDialog(
+                                                        content: Text(
+                                                            '${s.get('lblReject')} ${f['patient'] ?? ''}?'),
+                                                        actions: [
+                                                          TextButton(
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                        ctx)
+                                                                    .pop(false),
+                                                            child: Text(
+                                                                s.get('lblNo')),
+                                                          ),
+                                                          TextButton(
+                                                            onPressed: () =>
+                                                                Navigator.of(
+                                                                        ctx)
+                                                                    .pop(true),
+                                                            child: Text(s.get(
+                                                                'lblYes')),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    );
+                                                    if (ok == true) {
+                                                      _callAction(
+                                                          ApiEndpoints
+                                                              .rejectFamily,
+                                                          id);
+                                                    }
+                                                  },
                                                   child:
                                                       Text(s.get('lblReject')),
                                                 ),
@@ -358,6 +476,32 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                             );
                           },
                         ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _openAddFamilySheet,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  s.get('lblLinkNewFamilyMember'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
             ),
           ),
         ],

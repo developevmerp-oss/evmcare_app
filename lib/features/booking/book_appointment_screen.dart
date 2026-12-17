@@ -36,7 +36,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   late int _providerTypeId;
   late int _videoInPersonType;
   late String _bookingDate;
-  DateTime _selectedDay = DateTime.now();
+  DateTime _selectedDay = DateTimeUtils.currentEatNow();
 
   List<Map<String, dynamic>> _slots = [];
   List<Map<String, dynamic>> _institutes = [];
@@ -98,25 +98,20 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
 
   Future<void> _loadSlots() async {
     setState(() => _loadingSlots = true);
-    final int bodyProviderType;
-    if (_type == 1 || _type == 2 || _type == 3) {
-      bodyProviderType = _type;
-    } else if (_type == 7) {
-      bodyProviderType = 7;
-    } else {
-      bodyProviderType = _providerTypeId;
-    }
-
     final body = <String, dynamic>{
       'provider_id': _providerId,
       'slot_date': _bookingDate,
-      'provider_type': bodyProviderType,
       'locked': 0,
     };
-    if (_type == 7) {
+    if (_type == 1 || _type == 2 || _type == 3) {
+      body['provider_type'] = _type;
+    } else if (_type == 7) {
       body['type'] = 1;
-    } else if (_type == 4) {
-      body['type'] = _videoInPersonType;
+    } else {
+      body['provider_type'] = _providerTypeId;
+      if (_type == 4) {
+        body['type'] = _videoInPersonType;
+      }
     }
 
     try {
@@ -182,11 +177,12 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     }
 
     final instAddr = matchedInstitute == null
-        ? ''
+        ? 'N/A'
         : [
             matchedInstitute['street'],
             matchedInstitute['city'],
             matchedInstitute['region'],
+            'Ethiopia',
           ]
             .where((e) =>
                 e != null && e.toString().isNotEmpty && e.toString() != 'null')
@@ -199,10 +195,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           builder: (_) => HomeCareBookingScreen(
             detailsBundle: {
               ...h,
-              'id': slot['id'],
-              'package_id': _providerId,
+              'id': _providerId,
+              'package_id': slot['id'],
               'isComeFromSlotListPage': true,
-              'slot_datetime': slot['slot_datetime'],
+              'slot_datetime': timeStr,
               'slot_datetimeBoth': slot['slot_datetime'],
             },
             onNavigateDestination: widget.onNavigateDestination,
@@ -240,6 +236,83 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     );
   }
 
+  void _showWorksAtSheet(BuildContext context) {
+    final s = AppStrings.of(context);
+    final d = widget.detailsBundle ?? {};
+    final docName = d['name']?.toString() ??
+        '${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'.trim();
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$docName ${s.get('lblWorksAt')}',
+              style: const TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _institutes.length,
+                separatorBuilder: (_, __) => const Divider(height: 12),
+                itemBuilder: (_, idx) {
+                  final inst = _institutes[idx];
+                  final st =
+                      int.tryParse(inst['start_time']?.toString() ?? '0') ?? 0;
+                  final et =
+                      int.tryParse(inst['end_time']?.toString() ?? '0') ?? 0;
+                  final addr = [
+                    inst['street'],
+                    inst['city'],
+                    inst['region'],
+                    'Ethiopia',
+                  ]
+                      .where((e) =>
+                          e != null &&
+                          e.toString().isNotEmpty &&
+                          e.toString() != 'null')
+                      .join(', ');
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        inst['institute_name']?.toString() ?? '',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkBlue),
+                      ),
+                      if (addr.isNotEmpty)
+                        Text(addr,
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.greyDark)),
+                      Text(
+                        '${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}',
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.lightBlue),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -247,9 +320,36 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
         widget.homeCareDetailsBundle ??
         widget.appointmentDetailsBundle ??
         {};
-    final displayName = d['name']?.toString() ??
+    final rawName = d['name']?.toString() ??
         d['DoctorName']?.toString() ??
         '${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'.trim();
+    final prefix = _providerTypeId == 1
+        ? 'Dr. '
+        : (_providerTypeId == 2
+            ? 'P.A. '
+            : (_providerTypeId == 3 ? 'N.P. ' : ''));
+    final displayName = _type == 7 || rawName.startsWith(prefix)
+        ? rawName
+        : '$prefix$rawName';
+    final natId = int.tryParse(
+            (d['nationality_id'] ?? d['country_id'])?.toString() ?? '1') ??
+        1;
+    final curr = DateTimeUtils.currencyForCountryId(natId);
+    final fee = d['consulting_fees'] ??
+        d['video_consultation_fees'] ??
+        d['in_person_consultation_fees'] ??
+        d['fees'];
+    final exp = d['years_of_experience']?.toString() ?? '';
+    final gender = d['gender']?.toString() ?? '';
+    final addr = _type == 7
+        ? [d['street'], d['city'], d['region'], 'Ethiopia']
+            .where((e) =>
+                e != null && e.toString().isNotEmpty && e.toString() != 'null')
+            .join(', ')
+        : [d['city'], d['region'], d['country']]
+            .where((e) =>
+                e != null && e.toString().isNotEmpty && e.toString() != 'null')
+            .join(', ');
 
     final earlyMorning = <Map<String, dynamic>>[];
     final morning = <Map<String, dynamic>>[];
@@ -272,7 +372,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       }
     }
 
-    final today = DateTime.now();
+    final today = DateTimeUtils.currentEatNow();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -283,52 +383,167 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             onBack: () => Navigator.of(context).pop(),
           ),
           Card(
-            margin: const EdgeInsets.all(12),
+            margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             color: Colors.white,
-            child: ListTile(
-              title: Text(
-                displayName,
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
-              ),
-              subtitle: Text(
-                (d['speciality'] ?? d['qualification'] ?? '').toString(),
-              ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppColors.greyBorder),
             ),
-          ),
-          if (_type == 4)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: RadioListTile<int>(
-                      value: 1,
-                      groupValue: _videoInPersonType,
-                      title: Text(s.get('lblVideoConsultation')),
-                      onChanged: (v) {
-                        setState(() => _videoInPersonType = v ?? 1);
-                        _loadSlots();
-                      },
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Column(
+                        children: [
+                          AuthNetworkImage(
+                            endpoint: _type == 7
+                                ? ApiEndpoints.homeCareProfilePic
+                                : (_providerTypeId == 2
+                                    ? ApiEndpoints.physicianProfilePic
+                                    : (_providerTypeId == 3
+                                        ? ApiEndpoints.nursingProfilePic
+                                        : ApiEndpoints.doctorProfilePic)),
+                            queryParams: {
+                              'userId': _providerId,
+                              'docType':
+                                  _type == 7 ? 'InstitutePic' : 'ProfilePic',
+                            },
+                            placeholderAsset: _type == 7
+                                ? 'assets/images/homecare_default_profile_image.png'
+                                : (_providerTypeId == 2
+                                    ? 'assets/images/physician_profile.png'
+                                    : (_providerTypeId == 3
+                                        ? 'assets/images/nursing_profile.png'
+                                        : 'assets/images/doctor_profile.png')),
+                            width: 68,
+                            height: 68,
+                            circular: _type != 7,
+                          ),
+                          if (gender.isNotEmpty &&
+                              gender != 'null' &&
+                              _type == 4) ...[
+                            const SizedBox(height: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.darkBlue,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                gender == '1' ? s.get('lblMale') : (gender == '2' ? s.get('lblFemale') : gender),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayName,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            if ((d['speciality'] ?? d['qualification'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                [
+                                  d['qualification'],
+                                  d['speciality'] ?? d['speciality_name'],
+                                ]
+                                    .where((e) =>
+                                        e != null &&
+                                        e.toString().isNotEmpty &&
+                                        e.toString() != 'null')
+                                    .join(' - '),
+                                style: const TextStyle(
+                                    fontSize: 12, color: AppColors.lightBlue),
+                              ),
+                            if (exp.isNotEmpty && exp != 'null')
+                              Text(
+                                '$exp ${s.get('lblExYearDesc')}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppColors.greyDark),
+                              ),
+                            if (fee != null &&
+                                fee.toString().isNotEmpty &&
+                                fee.toString() != 'null' &&
+                                _type != 7)
+                              Text(
+                                '${s.get('lblConsultationFees')}: $curr ${DateTimeUtils.formatAmount(fee)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.darkBlue,
+                                ),
+                              ),
+                            if (addr.isNotEmpty)
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on,
+                                      size: 13, color: AppColors.red),
+                                  const SizedBox(width: 2),
+                                  Expanded(
+                                    child: Text(
+                                      addr,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.greyDark),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (_type == 7 &&
+                                (d['public_contact_no']?.toString() ?? '')
+                                    .isNotEmpty)
+                              Text(
+                                d['public_contact_no'].toString(),
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppColors.greyDark),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: RadioListTile<int>(
-                      value: 2,
-                      groupValue: _videoInPersonType,
-                      title: Text(s.get('lblInPerson')),
-                      onChanged: (v) {
-                        setState(() => _videoInPersonType = v ?? 2);
-                        _loadSlots();
-                      },
+                  if (_institutes.isNotEmpty && _type == 4) ...[
+                    const Divider(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${s.get('lblWorksAt')}: ${_institutes.first['institute_name'] ?? ''}${_institutes.length > 1 ? ' +${_institutes.length - 1}' : ''}',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkBlue),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _showWorksAtSheet(context),
+                          child: Text(s.get('lblViewMore')),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
+          ),
           SizedBox(
             height: 78,
             child: ListView.builder(
@@ -388,6 +603,78 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               },
             ),
           ),
+          if (_type == 4)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(25),
+                  border: Border.all(color: AppColors.blueLightStroke),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() => _videoInPersonType = 1);
+                          _loadSlots();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _videoInPersonType == 1
+                                ? AppColors.darkBlue
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            s.get('lblVideoConsultation'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _videoInPersonType == 1
+                                  ? Colors.white
+                                  : AppColors.darkBlue,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() => _videoInPersonType = 2);
+                          _loadSlots();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _videoInPersonType == 2
+                                ? AppColors.darkBlue
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            s.get('lblInPerson'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _videoInPersonType == 2
+                                  ? Colors.white
+                                  : AppColors.darkBlue,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: _loadingSlots

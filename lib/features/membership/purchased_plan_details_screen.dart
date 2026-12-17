@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:html/parser.dart' as html_parser;
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -109,11 +108,14 @@ class _PurchasedPlanDetailsScreenState
     final pendingAppts = int.tryParse(
             b['no_of_appointments_pending']?.toString() ?? '0') ??
         0;
-    final desc = html_parser
-            .parse(b['description']?.toString() ?? '')
-            .body
-            ?.text ??
-        '';
+    final allLabsUsed = _labTests.isNotEmpty &&
+        _labTests.every((t) =>
+            (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
+            (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
+    final allImagingUsed = _imagingTests.isNotEmpty &&
+        _imagingTests.every((t) =>
+            (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
+            (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -139,40 +141,64 @@ class _PurchasedPlanDetailsScreenState
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                                 color: AppColors.primary)),
-                        Text('Order: ${b['order_id'] ?? ''}'),
+                        Text('UID: ${b['uid'] ?? b['id'] ?? ''}'),
+                        Text('Order ID: ${b['order_id'] ?? ''}'),
                         Text(
                             'Date: ${b['date'] ?? ''} | Valid Till: ${b['expiry'] ?? ''}'),
                         Text('ETB ${b['amount'] ?? 0}'),
-                        if (desc.isNotEmpty) ...[
-                          const Divider(),
-                          Text(desc),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '${s.get('lblTotalAvailableInstantConsultation')} : $pendingAppts',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (pendingAppts > 0) ...[
+                          const SizedBox(height: 10),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.darkBlue,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            onPressed: () {
+                              widget.onNavigateDestination(
+                                'InstantConsultation',
+                                args: {
+                                  'purchasedPlanLabId': _purchasedId,
+                                  'membership_plan_id': _membershipPlanId,
+                                  'amount': b['amount'] ?? 45,
+                                },
+                              );
+                            },
+                            child: Text(s.get('lblBookInstantConsultation')),
+                          ),
                         ],
                       ],
                     ),
                   ),
                 ),
-                if (pendingAppts > 0) ...[
-                  const SizedBox(height: 10),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.darkBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: () {
-                      widget.onNavigateDestination(
-                        'InstantConsultation',
-                        args: {
-                          'purchasedPlanLabId': _purchasedId,
-                          'membership_plan_id': _membershipPlanId,
-                          'amount': b['amount'] ?? 45,
-                        },
-                      );
-                    },
+                if (allLabsUsed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
                     child: Text(
-                        '${s.get('lblBookInstantConsultation')} ($pendingAppts)'),
+                      s.get('lblLabTestsAreAlreadyUsed'),
+                      style: const TextStyle(
+                          color: AppColors.red, fontWeight: FontWeight.bold),
+                    ),
                   ),
-                ],
                 if (_labTests.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _buildTestSection(
@@ -194,6 +220,15 @@ class _PurchasedPlanDetailsScreenState
                     onCity: (c) => setState(() => _selectedCityLab = c),
                   ),
                 ],
+                if (allImagingUsed)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(
+                      'Imaging Scans are already used',
+                      style: TextStyle(
+                          color: AppColors.red, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 if (_imagingTests.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _buildTestSection(

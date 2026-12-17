@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:evmcare_flutter/core/l10n/app_localizations.dart';
 import 'package:evmcare_flutter/core/l10n/strings_data.dart';
+import 'package:evmcare_flutter/core/services/notification_service.dart';
 import 'package:evmcare_flutter/core/services/payment_service.dart';
 import 'package:evmcare_flutter/core/storage/app_preferences.dart';
 import 'package:evmcare_flutter/core/utils/date_time_utils.dart';
@@ -125,6 +126,62 @@ void main() {
       expect(find.text(kEnStrings['lblLogin']!), findsOneWidget);
       expect(find.text(kEnStrings['lblForgotPassword']!), findsOneWidget);
       expect(find.text(kEnStrings['lblNewPatientRegistration']!), findsOneWidget);
+    });
+  });
+
+  group('NotificationService', () {
+    test('routes every notification type matching Android CustomMessagingService', () {
+      expect(NotificationService.routeForType('HV:Scheduled'), 'home_care_visits');
+      expect(NotificationService.routeForType('Alert'), 'alert_list');
+      for (final instType in [
+        'LA:Confirmed',
+        'LA:Cancelled',
+        'LA:Missed',
+        'LA:Completed',
+        'IMG:Confirmed',
+        'IMG:Cancelled',
+        'IMG:Missed',
+        'IMG:Completed',
+      ]) {
+        expect(
+          NotificationService.routeForType(instType),
+          'institute_appointments',
+          reason: instType,
+        );
+      }
+      for (final profType in [
+        'DA:Confirmed',
+        'DA:Cancelled',
+        'DA:Missed',
+        'DA:Completed',
+        'PA:Confirmed',
+        'NA:Confirmed',
+        'IDA:Confirmed',
+        'IPA:Confirmed',
+        'INA:Confirmed',
+      ]) {
+        expect(
+          NotificationService.routeForType(profType),
+          'professional_appointments',
+          reason: profType,
+        );
+      }
+    });
+
+    test('resolves exact dialog fallback titles', () {
+      expect(
+        NotificationService.getDialogTitle('DA:Confirmed'),
+        "One of your Doctor's Appointment got Confirmed.",
+      );
+      expect(
+        NotificationService.getDialogTitle('PA:Missed'),
+        "One of your Physician Assistant's Appointment got Missed.",
+      );
+      expect(
+        NotificationService.getDialogTitle('INA:Confirmed'),
+        "Instant Nursing Practitioner's Appointment got Confirmed.",
+      );
+      expect(NotificationService.getDialogTitle('LA:Cancelled'), '');
     });
   });
 }

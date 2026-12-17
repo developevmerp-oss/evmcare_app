@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
@@ -53,12 +54,14 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late String _currentRoute;
   Map<String, dynamic>? _currentArgs;
+  int _navEpoch = 0;
   DateTime? _lastBackPressed;
 
   @override
   void initState() {
     super.initState();
-    _currentRoute = widget.initialDestination;
+    final pendingRoute = NotificationService.instance.consumePendingRoute();
+    _currentRoute = pendingRoute ?? widget.initialDestination;
     _currentArgs = widget.initialArgs;
     NotificationService.instance.onNavigate = (route, {args}) {
       if (!mounted) return;
@@ -68,13 +71,23 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
         _navigate('InstituteAppointmentList', args: args);
       } else if (route == 'home_care_visits') {
         _navigate('HomeCareVisitList', args: args);
+      } else if (route == 'alert_list') {
+        _navigate('AlertList', args: args);
       }
     };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        NotificationService.instance.consumePendingAlertIfAny();
+      }
+    });
   }
 
   void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
 
   void _navigate(String destination, {Map<String, dynamic>? args}) {
+    if (mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
     if (destination == 'DoctorList') {
       AppPreferences.instance.remove('doctor_data');
     } else if (destination == 'ProfessionalAppointmentList' &&
@@ -86,6 +99,7 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
     setState(() {
       _currentRoute = destination;
       _currentArgs = args;
+      _navEpoch++;
     });
   }
 
@@ -312,13 +326,17 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
           return;
         }
         if (_currentRoute != 'DashboardNew') {
-          _navigate('DashboardNew');
+          if (_currentRoute == 'InstantConsultation' && _currentArgs != null) {
+            _navigate('MembershipPlanPurchasedList');
+          } else {
+            _navigate('DashboardNew');
+          }
           return;
         }
         final now = DateTime.now();
         if (_lastBackPressed != null &&
             now.difference(_lastBackPressed!) < const Duration(seconds: 2)) {
-          Navigator.of(context).maybePop();
+          SystemNavigator.pop();
         } else {
           _lastBackPressed = now;
           showToast(context, s.get('lblPressBackAgainToExit'));
@@ -335,13 +353,20 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      AuthNetworkImage(
-                        endpoint: ApiEndpoints.getPatientProfile,
-                        queryParams: const {'docType': 'ProfilePic'},
-                        placeholderAsset: 'assets/images/user_image.png',
-                        width: 84,
-                        height: 84,
-                        circular: true,
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: AuthNetworkImage(
+                          endpoint: ApiEndpoints.getPatientProfile,
+                          queryParams: const {'docType': 'ProfilePic'},
+                          placeholderAsset: 'assets/images/user_image.png',
+                          width: 96,
+                          height: 96,
+                          circular: true,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -355,11 +380,11 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                       if (email.isNotEmpty && email != 'null')
                         Text(email,
                             style: const TextStyle(
-                                color: Colors.white70, fontSize: 12)),
+                                color: Colors.white, fontSize: 12)),
                       if (mobile.isNotEmpty)
                         Text(mobile,
                             style: const TextStyle(
-                                color: Colors.white70, fontSize: 12)),
+                                color: Colors.white, fontSize: 12)),
                       const Divider(color: Colors.white24, height: 20),
                     ],
                   ),
@@ -382,29 +407,40 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                       }),
                       _drawerItem(Icons.biotech, s.get('InstituteAppointment'),
                           'InstituteAppointmentList'),
-                      _drawerItem(Icons.search, 'Search Professionals',
+                      _drawerItem(
+                          Icons.search,
+                          s.get('lblSearchProfessionals'),
                           'ProfessionalList'),
-                      _drawerItem(Icons.science,
-                          s.get('lblLaboratoryListTitle'), 'LaboratoryFilter'),
+                      _drawerItem(
+                          Icons.science,
+                          s.get('lblDashboardLaboratoryCenters'),
+                          'LaboratoryFilter'),
                       _drawerItem(
                           Icons.medical_information,
-                          s.get('lblImagineCenterListTitle'),
+                          s.get('lblDashboardImagingCenters'),
                           'ImagineCenterFilter'),
-                      _drawerItem(Icons.home_work, 'Home Cares', 'HomeCareList'),
-                      _drawerItem(Icons.local_hospital, 'Hospitals/Clinics',
-                          'HospitalList'),
-                      _drawerItem(Icons.local_pharmacy,
-                          s.get('lblSearchPharmacy'), 'FindPharmacy'),
-                      _drawerItem(Icons.directions_walk,
-                          'Scheduled Home Visits', 'HomeCareVisitList'),
-                      _drawerItem(Icons.inventory_2, 'My Homecare Packages',
-                          'PackageBookingHomeCareList'),
-                      _drawerItem(Icons.event, 'Events', 'EventList'),
+                      _drawerItem(Icons.home_work, s.get('lblHomeCares'),
+                          'HomeCareList'),
+                      _drawerItem(Icons.local_hospital,
+                          s.get('lblHospitalsClinics'), 'HospitalList'),
                       _drawerItem(
-                          Icons.notifications_active, 'Alerts', 'AlertList'),
+                          Icons.local_pharmacy,
+                          s.get('lblDashboardPharmacyStores'),
+                          'FindPharmacy'),
+                      _drawerItem(
+                          Icons.directions_walk,
+                          s.get('lblScheduledHomeVisits'),
+                          'HomeCareVisitList'),
+                      _drawerItem(
+                          Icons.inventory_2,
+                          s.get('lblMyHomecarePackages'),
+                          'PackageBookingHomeCareList'),
+                      _drawerItem(Icons.event, s.get('lblEvents'), 'EventList'),
+                      _drawerItem(Icons.notifications_active,
+                          s.get('lblAlerts'), 'AlertList'),
                       const Divider(color: Colors.white24),
                       _drawerItem(Icons.family_restroom,
-                          s.get('lblSearchFamilies'), 'FamiliesList'),
+                          s.get('lblFamilyLinking'), 'FamiliesList'),
                       _drawerItem(Icons.account_balance_wallet,
                           s.get('lblSearchWallet'), 'EVMWalletList'),
                       _drawerItem(
@@ -413,7 +449,7 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                           'MembershipPlanList'),
                       _drawerItem(
                           Icons.verified,
-                          s.get('lblPurchasedPlanListTitle'),
+                          s.get('lblMyMembershipPlan'),
                           'MembershipPlanPurchasedList'),
                       _drawerItem(
                           Icons.folder_shared,
@@ -425,9 +461,7 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                       const Divider(color: Colors.white24),
                       _drawerItem(Icons.language, s.get('TitleChooseLan'),
                           'ChooseLanguage'),
-                      _drawerItem(
-                          Icons.support_agent,
-                          s.get('lblSupportTicketListTitle'),
+                      _drawerItem(Icons.support_agent, s.get('lblSupport'),
                           'SupportTicketList'),
                       _drawerItem(
                           Icons.settings, s.get('lblSetting'), 'Settings'),
@@ -447,7 +481,10 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
             ),
           ),
         ),
-        body: _buildBody(),
+        body: KeyedSubtree(
+          key: ValueKey('$_currentRoute-$_navEpoch'),
+          child: _buildBody(),
+        ),
       ),
     );
   }

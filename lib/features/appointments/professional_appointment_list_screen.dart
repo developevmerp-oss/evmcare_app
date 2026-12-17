@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/chime_service.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
@@ -36,6 +37,7 @@ class _ProfessionalAppointmentListScreenState
     extends State<ProfessionalAppointmentListScreen> {
   final List<Map<String, dynamic>> _items = [];
   final Map<int, int> _timers = {};
+  final Set<int> _openClaimIds = {};
   Timer? _ticker;
 
   int _status = 0; // 0=Scheduled, 1=Completed/Cancelled, -1=Missed
@@ -54,10 +56,77 @@ class _ProfessionalAppointmentListScreenState
   @override
   void initState() {
     super.initState();
-    AppPreferences.instance.remove('FirebaseNotificationType');
-    AppPreferences.instance.remove('FirebaseNotificationTitle');
-    final savedFam = AppPreferences.instance.showFamilyBookings;
+    final prefs = AppPreferences.instance;
+    final savedFam = prefs.showFamilyBookings;
     if (savedFam == '1') _showFamilyBookings = '1';
+
+    final notifType = prefs.firebaseNotificationType;
+    var notifTitle = prefs.firebaseNotificationTitle;
+    if (notifTitle.isEmpty && notifType.isNotEmpty) {
+      notifTitle = NotificationService.getDialogTitle(notifType);
+    }
+
+    if (notifType.isNotEmpty) {
+      if (notifType.contains('Confirmed') || notifType.contains('Joined')) {
+        _status = 0;
+        _approved = 2;
+        _closed = 2;
+        _followUpNeeded = 0;
+      } else if (notifType.contains('Cancelled')) {
+        _status = 1;
+        _approved = 0;
+        _closed = 2;
+        _followUpNeeded = 0;
+      } else if (notifType.contains('Completed')) {
+        _status = 1;
+        _approved = 1;
+        _closed = 2;
+        _followUpNeeded = 0;
+      } else if (notifType.contains('Missed')) {
+        _status = -1;
+        _approved = 2;
+        _closed = 2;
+        _followUpNeeded = 0;
+      }
+      if (notifTitle.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showNotificationDialog(notifTitle);
+        });
+      } else {
+        prefs.remove('FirebaseNotificationType');
+        prefs.remove('FirebaseNotificationTitle');
+      }
+    } else {
+      final savedTab = prefs.getInt('SelectedRadioButtonId', -1);
+      if (savedTab == 1) {
+        _status = 1;
+        _approved = 1;
+        _closed = 2;
+      } else if (savedTab == 2) {
+        _status = 1;
+        _approved = 0;
+        _closed = 2;
+      } else if (savedTab == 3) {
+        _status = -1;
+        _approved = 2;
+        _closed = 2;
+      } else if (savedTab == 4) {
+        _status = 1;
+        _approved = 1;
+        _followUpNeeded = 1;
+      }
+      final savedTypeInt = prefs.getInt('SelectedTypeInt', 0);
+      if (savedTypeInt == 1) {
+        _filterProviderType = '1';
+      } else if (savedTypeInt == 2) {
+        _filterProviderType = '2';
+      } else if (savedTypeInt == 3) {
+        _filterProviderType = '3';
+      } else {
+        _filterProviderType = '1,2,3,6';
+      }
+    }
+
     _loadStats();
     _loadAppointments(isFirstLoad: true);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -77,6 +146,28 @@ class _ProfessionalAppointmentListScreenState
       });
       if (reload) _loadAppointments(isFirstLoad: true);
     });
+  }
+
+  void _showNotificationDialog(String message) {
+    final s = AppStrings.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              AppPreferences.instance.remove('FirebaseNotificationType');
+              AppPreferences.instance.remove('FirebaseNotificationTitle');
+              _loadStats();
+              _loadAppointments(isFirstLoad: true);
+            },
+            child: Text(s.get('lblYes')),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -122,9 +213,12 @@ class _ProfessionalAppointmentListScreenState
       final start = _filterBundle!['filter_slot_date_start']?.toString() ?? '';
       final end = _filterBundle!['filter_slot_date_end']?.toString() ?? '';
       final name = _filterBundle!['NameOfAll']?.toString() ?? '';
+      final selAppts =
+          _filterBundle!['selected_appointments']?.toString() ?? '';
       if (start.isNotEmpty) body['filter_start_date'] = start;
       if (end.isNotEmpty) body['filter_end_date'] = end;
       if (name.isNotEmpty) body['filter_provider_name'] = name;
+      if (selAppts.isNotEmpty) body['selected_appointments'] = selAppts;
     }
 
     try {
@@ -169,7 +263,9 @@ class _ProfessionalAppointmentListScreenState
           context: context,
           sessionMetadata:
               Map<String, dynamic>.from(res['obj']['sessionMetadata'] as Map),
-          doctorName: appt['provider_name']?.toString() ?? '',
+          doctorName:
+              '${appt['provider_type_initial'] ?? ''} ${appt['provider_name'] ?? ''}'
+                  .trim(),
         );
       }
     } catch (e) {
@@ -229,8 +325,13 @@ class _ProfessionalAppointmentListScreenState
     if (!mounted) return;
     LoadingDialog.hide(context);
 
-    String? selectedReason =
-        reasons.isNotEmpty ? reasons.first['text']?.toString() : null;
+    String selectedReason = s.get('lblSelectReason');
+    final reasonItems = <String>[
+      s.get('lblSelectReason'),
+      ...reasons
+          .map((r) => r['text']?.toString() ?? '')
+          .where((t) => t.isNotEmpty),
+    ];
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -246,13 +347,14 @@ class _ProfessionalAppointmentListScreenState
                 DropdownButtonFormField<String>(
                   value: selectedReason,
                   isExpanded: true,
-                  items: reasons
+                  items: reasonItems
                       .map((r) => DropdownMenuItem(
-                            value: r['text']?.toString() ?? '',
-                            child: Text(r['text']?.toString() ?? ''),
+                            value: r,
+                            child: Text(r),
                           ))
                       .toList(),
-                  onChanged: (v) => setS(() => selectedReason = v),
+                  onChanged: (v) =>
+                      setS(() => selectedReason = v ?? s.get('lblSelectReason')),
                 ),
             ],
           ),
@@ -278,7 +380,7 @@ class _ProfessionalAppointmentListScreenState
         body: {
           'id': appt['id'],
           'slot_id': appt['slot_id'],
-          'reason_for_cancellation': selectedReason ?? '',
+          'reason_for_cancellation': selectedReason,
         },
       );
       if (!mounted) return;
@@ -397,11 +499,15 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('schedule'),
                         selected: _status == 0 && _followUpNeeded == 0,
                         onTap: () {
+                          AppPreferences.instance
+                              .setInt('SelectedRadioButtonId', 0);
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
                           setState(() {
                             _status = 0;
                             _approved = 2;
                             _closed = 2;
                             _followUpNeeded = 0;
+                            _filterProviderType = '1,2,3,6';
                           });
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -412,11 +518,15 @@ class _ProfessionalAppointmentListScreenState
                             _approved == 1 &&
                             _followUpNeeded == 0,
                         onTap: () {
+                          AppPreferences.instance
+                              .setInt('SelectedRadioButtonId', 1);
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
                           setState(() {
                             _status = 1;
                             _approved = 1;
                             _closed = 2;
                             _followUpNeeded = 0;
+                            _filterProviderType = '1,2,3,6';
                           });
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -425,11 +535,15 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('cancelled'),
                         selected: _status == 1 && _approved == 0,
                         onTap: () {
+                          AppPreferences.instance
+                              .setInt('SelectedRadioButtonId', 2);
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
                           setState(() {
                             _status = 1;
                             _approved = 0;
                             _closed = 2;
                             _followUpNeeded = 0;
+                            _filterProviderType = '1,2,3,6';
                           });
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -438,20 +552,28 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('lblMissed'),
                         selected: _status == -1,
                         onTap: () {
+                          AppPreferences.instance
+                              .setInt('SelectedRadioButtonId', 3);
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
                           setState(() {
                             _status = -1;
                             _approved = 2;
                             _closed = 2;
                             _followUpNeeded = 0;
+                            _filterProviderType = '1,2,3,6';
                           });
                           _loadAppointments(isFirstLoad: true);
                         },
                       ),
                       if (_followUpCount != 0)
                         _StatusPill(
-                          label: s.get('lblFollowUpAppointments'),
+                          label:
+                              '${s.get('lblRequestedFollowUps')} ( $_followUpCount )',
                           selected: _followUpNeeded == 1,
                           onTap: () {
+                            AppPreferences.instance
+                                .setInt('SelectedRadioButtonId', 4);
+                            AppPreferences.instance.setInt('SelectedTypeInt', 0);
                             setState(() {
                               _status = 1;
                               _approved = 1;
@@ -472,7 +594,12 @@ class _ProfessionalAppointmentListScreenState
                         label: Text(s.get('lblMyBookings')),
                         selected: _showFamilyBookings == '0',
                         onSelected: (_) {
-                          setState(() => _showFamilyBookings = '0');
+                          AppPreferences.instance.setShowFamilyBookings('0');
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
+                          setState(() {
+                            _showFamilyBookings = '0';
+                            _filterProviderType = '1,2,3,6';
+                          });
                           _loadAppointments(isFirstLoad: true);
                         },
                       ),
@@ -483,7 +610,12 @@ class _ProfessionalAppointmentListScreenState
                         label: Text(s.get('lblFamilyBooking')),
                         selected: _showFamilyBookings == '1',
                         onSelected: (_) {
-                          setState(() => _showFamilyBookings = '1');
+                          AppPreferences.instance.setShowFamilyBookings('1');
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
+                          setState(() {
+                            _showFamilyBookings = '1';
+                            _filterProviderType = '1,2,3,6';
+                          });
                           _loadAppointments(isFirstLoad: true);
                         },
                       ),
@@ -499,6 +631,7 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('lblAll'),
                         selected: _filterProviderType == '1,2,3,6',
                         onTap: () {
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
                           setState(() => _filterProviderType = '1,2,3,6');
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -507,6 +640,7 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('lblDoctors'),
                         selected: _filterProviderType == '1',
                         onTap: () {
+                          AppPreferences.instance.setInt('SelectedTypeInt', 1);
                           setState(() => _filterProviderType = '1');
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -515,6 +649,7 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('lblDashboardPhysicianAssistance'),
                         selected: _filterProviderType == '2',
                         onTap: () {
+                          AppPreferences.instance.setInt('SelectedTypeInt', 2);
                           setState(() => _filterProviderType = '2');
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -523,6 +658,7 @@ class _ProfessionalAppointmentListScreenState
                         label: s.get('lblDashboardNursingPractioners'),
                         selected: _filterProviderType == '3',
                         onTap: () {
+                          AppPreferences.instance.setInt('SelectedTypeInt', 3);
                           setState(() => _filterProviderType = '3');
                           _loadAppointments(isFirstLoad: true);
                         },
@@ -806,6 +942,40 @@ class _ProfessionalAppointmentListScreenState
                                 item['linked_institute_geo_location']
                                         ?.toString() ??
                                     '';
+                            final linkedInstName =
+                                item['linked_institute_name']?.toString() ?? '';
+                            final linkedInstAddr =
+                                item['linked_institute_full_address']
+                                        ?.toString() ??
+                                    '';
+                            final cancelReason =
+                                item['reason_for_cancellation']?.toString() ??
+                                    '';
+                            final patientName =
+                                item['patient_name']?.toString() ?? '';
+                            final providerCity =
+                                item['provider_city']?.toString() ?? '';
+                            final providerRegion =
+                                item['provider_region']?.toString() ?? '';
+                            final providerCountry =
+                                item['provider_country']?.toString() ?? '';
+                            final providerAddr = [
+                              providerCity,
+                              providerRegion,
+                              providerCountry,
+                            ]
+                                .where((e) => e.isNotEmpty && e != 'null')
+                                .join(', ');
+                            final qualSpec = [
+                              item['provider_qualification'],
+                              item['provider_speciality'],
+                            ]
+                                .where((e) =>
+                                    e != null &&
+                                    e.toString().isNotEmpty &&
+                                    e.toString() != 'null')
+                                .join(' - ');
+                            final claimOpen = _openClaimIds.contains(id);
 
                             return Card(
                               color: Colors.white,
@@ -817,40 +987,149 @@ class _ProfessionalAppointmentListScreenState
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        AuthNetworkImage(
-                                          endpoint: _picEndpoint(pType),
-                                          queryParams: {
-                                            'userId': providerId,
-                                            'docType': pType == 6
-                                                ? 'InstitutePic'
-                                                : 'ProfilePic',
-                                          },
-                                          placeholderAsset: pType == 6
-                                              ? 'assets/images/homecare_default_profile_image.png'
-                                              : 'assets/images/doctor_profile.png',
-                                          width: 56,
-                                          height: 56,
-                                          circular: pType != 6,
+                                    if (pType == 6)
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Stack(
+                                          children: [
+                                            AuthNetworkImage(
+                                              endpoint: _picEndpoint(pType),
+                                              queryParams: {
+                                                'userId': providerId,
+                                                'docType': 'InstitutePic',
+                                              },
+                                              placeholderAsset:
+                                                  'assets/images/homecare_default_profile_image.png',
+                                              width: double.infinity,
+                                              height: 120,
+                                            ),
+                                            Positioned(
+                                              top: 8,
+                                              left: 8,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.green,
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                child: Text(
+                                                  s.get(
+                                                      'lblFreeVideoConsultation'),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 12),
+                                      ),
+                                    if (pType == 6) const SizedBox(height: 10),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (pType != 6) ...[
+                                          AuthNetworkImage(
+                                            endpoint: _picEndpoint(pType),
+                                            queryParams: {
+                                              'userId': providerId,
+                                              'docType': 'ProfilePic',
+                                            },
+                                            placeholderAsset: pType == 2
+                                                ? 'assets/images/physician_profile.png'
+                                                : pType == 3
+                                                    ? 'assets/images/nursing_profile.png'
+                                                    : 'assets/images/doctor_profile.png',
+                                            width: 56,
+                                            height: 56,
+                                            circular: true,
+                                          ),
+                                          const SizedBox(width: 12),
+                                        ],
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
-                                                    .trim(),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
-                                                ),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      providerId == 0
+                                                          ? '${s.get('lblAwaiting')} $providerTypeTitle ${s.get('lblAllocation')}'
+                                                          : '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
+                                                              .trim(),
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 15,
+                                                        color:
+                                                            AppColors.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (remSec > 0 &&
+                                                      status == 0 &&
+                                                      (approved == 0 ||
+                                                          approved == 1))
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 3),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                            0xFFE3F2FD),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10),
+                                                      ),
+                                                      child: Text(
+                                                        '$mm:$ss',
+                                                        style: const TextStyle(
+                                                          color:
+                                                              AppColors.darkBlue,
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
+                                              if (providerId != 0 &&
+                                                  qualSpec.isNotEmpty)
+                                                Text(
+                                                  qualSpec,
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color:
+                                                          AppColors.lightBlue),
+                                                ),
+                                              if (providerId != 0 &&
+                                                  (item['provider_experience']
+                                                              ?.toString() ??
+                                                          '')
+                                                      .isNotEmpty &&
+                                                  item['provider_experience']
+                                                          .toString() !=
+                                                      'null')
+                                                Text(
+                                                  '${item['provider_experience']} ${s.get('lblExYearDesc')}',
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          AppColors.greyDark),
+                                                ),
                                               Text(
-                                                '$consultLabel • $curr ${DateTimeUtils.formatAmount(item['total_amount'])}',
+                                                '$consultLabel • ${type == 2 ? s.get('lblInPersonAppointment') : s.get('lblVideoConsultation')} • ${providerId == 0 ? s.get('lblETB') : curr} ${DateTimeUtils.formatAmount(item['total_amount'])}',
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),
@@ -861,14 +1140,40 @@ class _ProfessionalAppointmentListScreenState
                                                     fontSize: 12,
                                                     color: AppColors.greyDark),
                                               ),
-                                              if ((item['patient_name']
-                                                          ?.toString() ??
-                                                      '')
-                                                  .isNotEmpty)
+                                              if (providerAddr.isNotEmpty &&
+                                                  providerId != 0)
                                                 Text(
-                                                  'Patient: ${item['patient_name']}',
+                                                  providerAddr,
                                                   style: const TextStyle(
-                                                      fontSize: 11),
+                                                      fontSize: 11,
+                                                      color:
+                                                          AppColors.greyDark),
+                                                ),
+                                              if (type == 2 &&
+                                                  linkedInstName.isNotEmpty &&
+                                                  linkedInstName != 'null')
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          top: 3),
+                                                  child: Text(
+                                                    '$linkedInstName${linkedInstAddr.isNotEmpty && linkedInstAddr != 'null' ? '\n$linkedInstAddr' : ''}',
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      color: AppColors.primary,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (patientName.isNotEmpty &&
+                                                  patientName != 'null')
+                                                Text(
+                                                  '${_showFamilyBookings == '1' ? s.get('lblBookedFor') : s.get('lblBookedBy')}: $patientName',
+                                                  style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600),
                                                 ),
                                             ],
                                           ),
@@ -893,6 +1198,17 @@ class _ProfessionalAppointmentListScreenState
                                           ),
                                       ],
                                     ),
+                                    if (cancelReason.isNotEmpty &&
+                                        cancelReason != 'null')
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          '${s.get('lblReason')}: $cancelReason',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.greyDark),
+                                        ),
+                                      ),
                                     if (statusBadge != null) ...[
                                       const SizedBox(height: 6),
                                       Container(
@@ -991,7 +1307,7 @@ class _ProfessionalAppointmentListScreenState
                                                       'region': item[
                                                           'provider_region'],
                                                       'home_care_date':
-                                                          item['slot_date'],
+                                                          formattedDate,
                                                       'qualification': item[
                                                           'provider_qualification'],
                                                       'speciality': item[
@@ -1009,7 +1325,8 @@ class _ProfessionalAppointmentListScreenState
                                         if (showMissed)
                                           OutlinedButton(
                                             onPressed: () => _markMissed(item),
-                                            child: Text(s.get('lblMarkAsMissed')),
+                                            child: Text(
+                                                '${s.get('lblMarkAsMissedBy')} $providerTypeTitle'),
                                           ),
                                         if (showCancel)
                                           TextButton(
@@ -1017,7 +1334,7 @@ class _ProfessionalAppointmentListScreenState
                                                 foregroundColor: AppColors.red),
                                             onPressed: () =>
                                                 _cancelAppointment(item),
-                                            child: Text(s.get('lblCancel')),
+                                            child: Text(s.get('lblCancelAppointment')),
                                           ),
                                         if (showDetails)
                                           ElevatedButton(
@@ -1037,6 +1354,9 @@ class _ProfessionalAppointmentListScreenState
                                                       'follow_up_appointment_no':
                                                           followUpNo,
                                                       'type': pType,
+                                                      'country_id':
+                                                          item['country_id'] ??
+                                                              natId,
                                                       'region_id':
                                                           item['region_id'],
                                                       'city_id': item['city_id'],
@@ -1049,7 +1369,11 @@ class _ProfessionalAppointmentListScreenState
                                                           'provider_qualification'],
                                                       'experience': item[
                                                           'provider_experience'],
-                                                      'slot_date': formattedDate,
+                                                      'slot_date':
+                                                          item['slot_date'],
+                                                      'date_time': formattedDate,
+                                                      'home_care_date':
+                                                          formattedDate,
                                                       'Time': timeRange,
                                                       'fees':
                                                           item['total_amount'],
@@ -1073,40 +1397,83 @@ class _ProfessionalAppointmentListScreenState
                                             child:
                                                 Text(s.get('lblViewDetails')),
                                           ),
-                                        if (showClaim) ...[
+                                        if (showClaim)
                                           OutlinedButton(
-                                            onPressed: () async {
-                                              final done =
-                                                  await Navigator.of(context)
-                                                      .push<bool>(
-                                                MaterialPageRoute(
-                                                  builder: (_) => BankListScreen(
-                                                    refundBundle: {
-                                                      'id': id,
-                                                      'slot_id': slotId,
-                                                      'type': pType,
-                                                      'status': status,
-                                                    },
-                                                  ),
-                                                ),
-                                              );
-                                              if (done == true) {
-                                                _loadAppointments(
-                                                    isFirstLoad: true);
-                                              }
+                                            onPressed: () {
+                                              setState(() {
+                                                if (claimOpen) {
+                                                  _openClaimIds.remove(id);
+                                                } else {
+                                                  _openClaimIds.add(id);
+                                                }
+                                              });
                                             },
-                                            child:
-                                                Text(s.get('lblRefundToBank')),
+                                            child: Text(s.get('lblClaimRefund')),
                                           ),
-                                          ElevatedButton(
-                                            onPressed: () =>
-                                                _refundToWallet(id, status),
-                                            child: Text(
-                                                s.get('lblRefundToWallet')),
-                                          ),
-                                        ],
                                       ],
                                     ),
+                                    if (showClaim && claimOpen) ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton(
+                                              onPressed: () async {
+                                                final done =
+                                                    await Navigator.of(context)
+                                                        .push<bool>(
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        BankListScreen(
+                                                      refundBundle: {
+                                                        'id': id,
+                                                        'slot_id': slotId,
+                                                        'type': pType,
+                                                        'status': status,
+                                                      },
+                                                    ),
+                                                  ),
+                                                );
+                                                if (done == true) {
+                                                  _loadAppointments(
+                                                      isFirstLoad: true);
+                                                }
+                                              },
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get('lblRefundToBank')),
+                                                  Text(
+                                                    s.get('lblWithin7Days'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: ElevatedButton(
+                                              onPressed: () =>
+                                                  _refundToWallet(id, status),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(s.get(
+                                                      'lblRefundToWallet')),
+                                                  Text(
+                                                    s.get('lblInstantRefund'),
+                                                    style: const TextStyle(
+                                                        fontSize: 10),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

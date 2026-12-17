@@ -31,22 +31,21 @@ class BookAppointmentOptionScreen extends StatefulWidget {
 
 class _BookAppointmentOptionScreenState
     extends State<BookAppointmentOptionScreen> {
-  final _descCtrl = TextEditingController();
-
   late int _slotId;
   late int _type;
   late int _providerTypeId;
   late int _countryId;
   late int _nationalityId;
   late int _videoInPersonType;
-  late int _fee;
+  late double _fee;
   late int _fromAppointmentId;
   late int _isFollowUpBooking;
 
-  int _walletAmount = 0;
+  double _walletAmount = 0;
   int _walletId = 0;
+  String _walletCountryName = '';
   bool _useWallet = false;
-  int _finalPayableAmount = 0;
+  double _finalPayableAmount = 0;
   int _paymentSelectionMethod = 1;
 
   bool _forFamily = false;
@@ -75,10 +74,8 @@ class _BookAppointmentOptionScreenState
         1;
     _videoInPersonType =
         int.tryParse(b['videoInPersonType']?.toString() ?? '1') ?? 1;
-    _fee = int.tryParse(
-            (b['consulting_fees'] ?? b['fees'] ?? '0')
-                .toString()
-                .replaceAll('.0', '')) ??
+    _fee = double.tryParse(
+            (b['consulting_fees'] ?? b['fees'] ?? '0').toString()) ??
         0;
     _fromAppointmentId =
         int.tryParse(b['from_appointment_id']?.toString() ?? '0') ?? 0;
@@ -90,10 +87,17 @@ class _BookAppointmentOptionScreenState
     _loadInitialData();
   }
 
-  @override
-  void dispose() {
-    _descCtrl.dispose();
-    super.dispose();
+  String _formatMoney(double value) {
+    if (value == value.floorToDouble()) {
+      return value.toInt().toString();
+    }
+    return value.toStringAsFixed(2);
+  }
+
+  String _providerPrefix(int pType) {
+    if (pType == 2) return 'P.A. ';
+    if (pType == 3) return 'N.P. ';
+    return 'Dr. ';
   }
 
   Future<void> _loadInitialData() async {
@@ -115,8 +119,10 @@ class _BookAppointmentOptionScreenState
       if (!mounted) return;
       if (res is Map) {
         setState(() {
-          _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
+          _walletAmount =
+              double.tryParse(res['amount']?.toString() ?? '0') ?? 0;
           _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
+          _walletCountryName = res['country']?.toString() ?? '';
           _recomputePayable();
         });
       }
@@ -250,7 +256,6 @@ class _BookAppointmentOptionScreenState
           'is_follow_up_booking': _isFollowUpBooking,
           if (_fromAppointmentId != 0) 'from_appointment_id': _fromAppointmentId,
           'reason_for_booking': _selectedReasonText,
-          'reason_for_booking_detail': _descCtrl.text.trim(),
           'provider_type': effectiveProviderType,
           if (_useWallet) 'wallet_id': _walletId,
           'patient_id':
@@ -283,12 +288,14 @@ class _BookAppointmentOptionScreenState
         final bookingId = int.tryParse(obj['id']?.toString() ?? '0') ?? 0;
         final orderId = obj['order_id']?.toString() ?? '0';
         final txAmount =
-            int.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
 
         if (txAmount == 0) {
           final b = widget.detailsBundle;
-          final name = b['DoctorName']?.toString() ??
+          final rawName = b['DoctorName']?.toString() ??
               '${b['first_name'] ?? ''} ${b['last_name'] ?? ''}'.trim();
+          final prefixedName =
+              '${_providerPrefix(effectiveProviderType)}$rawName'.trim();
           final slotDt = DateTimeUtils.formatAppointmentDateTime(
               b['slot_datetime']?.toString());
 
@@ -303,7 +310,7 @@ class _BookAppointmentOptionScreenState
                   'appointment_date': slotDt,
                   'is_family_booking': _forFamily ? 1 : 0,
                   'type': effectiveProviderType,
-                  'provider_name': name,
+                  'provider_name': prefixedName,
                   'selected_booking_type': _videoInPersonType,
                 },
                 onNavigateDestination: widget.onNavigateDestination,
@@ -367,7 +374,7 @@ class _BookAppointmentOptionScreenState
             }
           } else if (_paymentSelectionMethod == 3) {
             final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount);
+                .presentStripePaymentSheet(amountDollars: txAmount.round());
             if (piId != null && mounted) {
               LoadingDialog.show(context, s.get('lblPleaseWait'));
               await PaymentService.instance.updateStripePayment(
@@ -428,11 +435,23 @@ class _BookAppointmentOptionScreenState
     final curr = DateTimeUtils.currencyForCountryId(_nationalityId);
     final slotDt = DateTimeUtils.formatAppointmentDateTime(
         b['slot_datetime']?.toString());
+    final effectiveProviderType =
+        (_type == 1 || _type == 2 || _type == 3) ? _type : _providerTypeId;
+    final rawName = b['DoctorName']?.toString() ??
+        '${b['first_name'] ?? ''} ${b['last_name'] ?? ''}'.trim();
     final payTypeLabel = (_useWallet && _finalPayableAmount == 0)
         ? s.get('lblWallet')
         : (_paymentSelectionMethod == 1
             ? s.get('lblSantimPay')
             : s.get('lblStripe'));
+    final walletCountryLabel = _walletCountryName.isNotEmpty
+        ? '$_walletCountryName ${s.get('lblWallet')}'
+        : s.get('lblWallet');
+    final usedWalletAmount =
+        _useWallet ? (_fee - _finalPayableAmount).clamp(0.0, _fee) : 0.0;
+    final showAppointmentLocation = _type == 4 &&
+        _videoInPersonType == 2 &&
+        (b['institute_name']?.toString() ?? '').isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -448,40 +467,85 @@ class _BookAppointmentOptionScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            b['DoctorName']?.toString() ??
-                                '${b['first_name'] ?? ''} ${b['last_name'] ?? ''}'
-                                    .trim(),
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: AppColors.primary,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.blueLightStroke),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      children: [
+                        Container(width: 3, height: 64, color: AppColors.red),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${_providerPrefix(effectiveProviderType)}$rawName',
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                                if (slotDt.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text('${s.get('lblAppointment')}: $slotDt'),
+                                ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${s.get('lblBookingType')}: ${_videoInPersonType == 2 ? s.get('lblInPersonAppointment') : s.get('lblVideoConsultation')}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.lightBlue,
+                                  ),
+                                ),
+                                if (showAppointmentLocation) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    s.get('lblAppointmentLocation'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  Text('${b['institute_name']}'),
+                                  if ((b['institute_address']?.toString() ?? '')
+                                      .isNotEmpty)
+                                    Text(
+                                      b['institute_address'].toString(),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.greyDark),
+                                    ),
+                                ],
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF8E1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    s.get('lblApprovedAppointmentRefund'),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.red,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (slotDt.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text('${s.get('lblAppointment')}: $slotDt'),
-                          ],
-                          if ((b['institute_name']?.toString() ?? '')
-                              .isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text('${b['institute_name']}'),
-                            Text(
-                              b['institute_address']?.toString() ?? '',
-                              style: const TextStyle(
-                                  fontSize: 12, color: AppColors.greyDark),
-                            ),
-                          ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -496,8 +560,10 @@ class _BookAppointmentOptionScreenState
                                 value: false,
                                 groupValue: _forFamily,
                                 title: Text(s.get('lblMyself')),
-                                onChanged: (v) =>
-                                    setState(() => _forFamily = false),
+                                onChanged: (v) => setState(() {
+                                  _forFamily = false;
+                                  _selectedFamilyPatientId = 0;
+                                }),
                               ),
                             ),
                             Expanded(
@@ -517,23 +583,38 @@ class _BookAppointmentOptionScreenState
                           Padding(
                             padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                             child: DropdownButtonFormField<int>(
-                              value: _selectedFamilyPatientId,
+                              value: _families.any((f) =>
+                                      int.tryParse(
+                                          f['patient_id']?.toString() ?? '0') ==
+                                      _selectedFamilyPatientId)
+                                  ? _selectedFamilyPatientId
+                                  : 0,
                               isExpanded: true,
-                              items: [
-                                DropdownMenuItem(
-                                    value: 0,
-                                    child: Text(s.get('lblSelectFamilyMember'))),
-                                ..._families.map((f) {
-                                  final pid = int.tryParse(
-                                          f['patient_id']?.toString() ?? '0') ??
-                                      0;
-                                  return DropdownMenuItem(
-                                    value: pid,
-                                    child: Text(
-                                        '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
-                                  );
-                                }),
-                              ],
+                              items: _families.isEmpty
+                                  ? [
+                                      DropdownMenuItem(
+                                        value: 0,
+                                        enabled: false,
+                                        child: Text(s.get('lblNoFamilyMember')),
+                                      ),
+                                    ]
+                                  : [
+                                      DropdownMenuItem(
+                                          value: 0,
+                                          child: Text(
+                                              s.get('lblSelectFamilyMember'))),
+                                      ..._families.map((f) {
+                                        final pid = int.tryParse(
+                                                f['patient_id']?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        return DropdownMenuItem(
+                                          value: pid,
+                                          child: Text(
+                                              '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
+                                        );
+                                      }),
+                                    ],
                               onChanged: (v) => setState(
                                   () => _selectedFamilyPatientId = v ?? 0),
                             ),
@@ -584,16 +665,6 @@ class _BookAppointmentOptionScreenState
                               });
                             },
                           ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _descCtrl,
-                            maxLines: 3,
-                            decoration: InputDecoration(
-                              labelText: s.get('lblDescription'),
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -604,8 +675,10 @@ class _BookAppointmentOptionScreenState
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
                             value: _useWallet,
                             onChanged: _walletAmount > 0
                                 ? (v) {
@@ -615,21 +688,52 @@ class _BookAppointmentOptionScreenState
                                     });
                                   }
                                 : null,
-                            title: Text(
-                                '${s.get('lblUseWalletAmount')} ($curr $_walletAmount)'),
+                            title: Text(walletCountryLabel,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            subtitle: Text('$curr ${_formatMoney(_walletAmount)}'),
                           ),
                           ListTile(
+                            contentPadding: EdgeInsets.zero,
                             title: Text(s.get('lblPayUsing')),
-                            trailing: Text(
-                              payTypeLabel,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.darkBlue,
-                              ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  payTypeLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.darkBlue,
+                                  ),
+                                ),
+                                if (!(_useWallet && _finalPayableAmount == 0))
+                                  const Icon(Icons.keyboard_arrow_up,
+                                      color: AppColors.darkBlue),
+                              ],
                             ),
                             onTap: _selectPaymentMethod,
                           ),
                           const Divider(),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(s.get('lblConsultationFee')),
+                              Text('$curr ${_formatMoney(_fee)}'),
+                            ],
+                          ),
+                          if (_useWallet) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(s.get('lblWalletAmount')),
+                                Text('- $curr ${_formatMoney(usedWalletAmount)}',
+                                    style:
+                                        const TextStyle(color: AppColors.green)),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 6),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -639,7 +743,7 @@ class _BookAppointmentOptionScreenState
                                     fontWeight: FontWeight.bold, fontSize: 15),
                               ),
                               Text(
-                                '$curr $_finalPayableAmount',
+                                '$curr ${_formatMoney(_finalPayableAmount)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
@@ -663,7 +767,7 @@ class _BookAppointmentOptionScreenState
                     child: Text(
                       _finalPayableAmount == 0
                           ? s.get('lblBookNow')
-                          : s.get('lblPayNow'),
+                          : '${curr} ${_formatMoney(_finalPayableAmount)}  ${s.get('lblPayNow')}',
                     ),
                   ),
                 ],

@@ -9,6 +9,7 @@ import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'diagnostic_book_slot_screen.dart';
 import 'diagnostic_filter_screen.dart';
+import 'diagnostic_test_selection_screen.dart';
 
 /// Exact port of `Fragment_Laboratory_List` and `Fragment_Imagine_Center`.
 class DiagnosticCenterListScreen extends StatefulWidget {
@@ -48,6 +49,8 @@ class _DiagnosticCenterListScreenState
   final Map<int, List<Map<String, dynamic>>> _centerTestsCache = {};
   final Set<int> _expandedCenters = {};
 
+  late List<int> _activeKeys;
+  late List<String> _activeValues;
   int _selectedRadius = 0;
   bool _loading = true;
   bool _hasMore = false;
@@ -55,11 +58,13 @@ class _DiagnosticCenterListScreenState
   bool _testsExpanded = false;
 
   String get _prefix => widget.isImaging ? 'imaging' : 'laboratory';
-  String get _keysCsv => (widget.selectedKeys ?? []).join(',');
+  String get _keysCsv => _activeKeys.join(',');
 
   @override
   void initState() {
     super.initState();
+    _activeKeys = List<int>.from(widget.selectedKeys ?? []);
+    _activeValues = List<String>.from(widget.selectedValues ?? []);
     _selectedRadius =
         AppPreferences.instance.getInt('${_prefix}_selected_radius', 0);
     _loadCenters(isFirstLoad: true);
@@ -172,10 +177,46 @@ class _DiagnosticCenterListScreenState
     }
   }
 
+  Future<void> _openFilters() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DiagnosticFilterScreen(
+          isImaging: widget.isImaging,
+          initialKeys: _activeKeys,
+          initialValues: _activeValues,
+          onMenuPressed: widget.onMenuPressed,
+          onBack: () => Navigator.of(context).pop(false),
+          onNavigateDestination: widget.onNavigateDestination,
+        ),
+      ),
+    );
+    if (changed == true) {
+      setState(() {
+        _selectedRadius =
+            AppPreferences.instance.getInt('${_prefix}_selected_radius', 0);
+      });
+      _loadCenters(isFirstLoad: true);
+    }
+  }
+
+  Future<void> _resetAllFilters() async {
+    _searchCtrl.clear();
+    setState(() {
+      _selectedRadius = 0;
+      _activeKeys = [];
+      _activeValues = [];
+    });
+    final prefs = AppPreferences.instance;
+    await prefs.setInt('${_prefix}_filter_selected_region_id', 0);
+    await prefs.setInt('${_prefix}_filter_selected_city_id', 0);
+    await prefs.remove('${_prefix}_selected_radius');
+    _loadCenters(isFirstLoad: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final selectedNames = widget.selectedValues ?? [];
+    final selectedNames = _activeValues;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -190,26 +231,7 @@ class _DiagnosticCenterListScreenState
             actions: [
               IconButton(
                 icon: const Icon(Icons.filter_alt, color: Colors.white),
-                onPressed: () async {
-                  final changed = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => DiagnosticFilterScreen(
-                        isImaging: widget.isImaging,
-                        initialKeys: widget.selectedKeys,
-                        initialValues: widget.selectedValues,
-                        onMenuPressed: widget.onMenuPressed,
-                        onNavigateDestination: widget.onNavigateDestination,
-                      ),
-                    ),
-                  );
-                  if (changed == true) {
-                    setState(() {
-                      _selectedRadius = AppPreferences.instance
-                          .getInt('${_prefix}_selected_radius', 0);
-                    });
-                    _loadCenters(isFirstLoad: true);
-                  }
-                },
+                onPressed: _openFilters,
               ),
             ],
           ),
@@ -221,17 +243,41 @@ class _DiagnosticCenterListScreenState
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: AppColors.blueLightStroke,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
-                      'Membership Plan: MP-${widget.purchasedPlanLabId}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.fromAppointmentDetail
+                              ? (widget.isImaging
+                                  ? s.get(
+                                      'lblSearchingImagingForImageScansAppointmentDetails')
+                                  : s.get(
+                                      'lblSearchingLabForImageScansFromAppointmentDetails'))
+                              : (widget.isImaging
+                                  ? s.get('lblSearchingImagingForImageScans')
+                                  : s.get('lblSearchingLabForImageScans')),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        OutlinedButton(
+                          onPressed: _resetAllFilters,
+                          child: Text(
+                            widget.isImaging
+                                ? s.get('lblRemoveAndSearchImagingCenterNormally')
+                                : s.get('lblRemoveAndSearchImageScansNormally'),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 if (selectedNames.isNotEmpty)
@@ -241,12 +287,38 @@ class _DiagnosticCenterListScreenState
                       initiallyExpanded: _testsExpanded,
                       onExpansionChanged: (v) =>
                           setState(() => _testsExpanded = v),
-                      title: Text(
-                        'Selected Tests (${selectedNames.length})',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${widget.isImaging ? s.get('lblSelectedImageScans') : s.get('lblShowSelectedTests')} (${selectedNames.length})',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (!widget.isFromPurchasedPlan &&
+                              !widget.fromAppointmentDetail)
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        DiagnosticTestSelectionScreen(
+                                      isImaging: widget.isImaging,
+                                      initialKeys: _activeKeys,
+                                      initialValues: _activeValues,
+                                      onMenuPressed: widget.onMenuPressed,
+                                      onNavigateDestination:
+                                          widget.onNavigateDestination,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Text(s.get('lblChange')),
+                            ),
+                        ],
                       ),
                       children: [
                         Padding(
@@ -268,6 +340,45 @@ class _DiagnosticCenterListScreenState
                 const SizedBox(height: 6),
                 Row(
                   children: [
+                    Text(
+                      '${s.get('lblSearchWithin')}: ',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Expanded(
+                      child: DropdownButton<int>(
+                        isExpanded: true,
+                        value: _selectedRadius,
+                        items: const [
+                          DropdownMenuItem(value: 0, child: Text('Select Radius')),
+                          DropdownMenuItem(value: 1, child: Text('1 Km')),
+                          DropdownMenuItem(value: 2, child: Text('2 Km')),
+                          DropdownMenuItem(value: 3, child: Text('3 Km')),
+                          DropdownMenuItem(value: 4, child: Text('4 Km')),
+                          DropdownMenuItem(value: 5, child: Text('5 Km')),
+                        ],
+                        onChanged: (v) async {
+                          _selectedRadius = v ?? 0;
+                          await AppPreferences.instance.setInt(
+                              '${_prefix}_selected_radius', _selectedRadius);
+                          _loadCenters(isFirstLoad: true);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.tune, size: 16),
+                      label: Text(s.get('lblFilters')),
+                      onPressed: _openFilters,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
                     Expanded(
                       child: TextField(
                         controller: _searchCtrl,
@@ -281,24 +392,6 @@ class _DiagnosticCenterListScreenState
                         ),
                         onSubmitted: (_) => _loadCenters(isFirstLoad: true),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    DropdownButton<int>(
-                      value: _selectedRadius,
-                      items: const [
-                        DropdownMenuItem(value: 0, child: Text('Radius')),
-                        DropdownMenuItem(value: 1, child: Text('1 Km')),
-                        DropdownMenuItem(value: 2, child: Text('2 Km')),
-                        DropdownMenuItem(value: 3, child: Text('3 Km')),
-                        DropdownMenuItem(value: 4, child: Text('4 Km')),
-                        DropdownMenuItem(value: 5, child: Text('5 Km')),
-                      ],
-                      onChanged: (v) async {
-                        _selectedRadius = v ?? 0;
-                        await AppPreferences.instance.setInt(
-                            '${_prefix}_selected_radius', _selectedRadius);
-                        _loadCenters(isFirstLoad: true);
-                      },
                     ),
                     IconButton(
                       icon: const Icon(Icons.search, color: AppColors.darkBlue),
@@ -318,7 +411,18 @@ class _DiagnosticCenterListScreenState
                       ? ListView(
                           children: [
                             const SizedBox(height: 100),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
+                            Center(
+                              child: Column(
+                                children: [
+                                  Text(s.get('lblNoDataFound')),
+                                  const SizedBox(height: 10),
+                                  ElevatedButton(
+                                    onPressed: _resetAllFilters,
+                                    child: Text(s.get('lblResetFilter')),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                         )
                       : ListView.builder(
@@ -403,8 +507,22 @@ class _DiagnosticCenterListScreenState
                                                     fontSize: 12,
                                                     color: AppColors.greyDark),
                                               ),
+                                              if ((item['public_contact_no']
+                                                          ?.toString() ??
+                                                      '')
+                                                  .isNotEmpty &&
+                                                  item['public_contact_no']
+                                                          .toString() !=
+                                                      'null')
+                                                Text(
+                                                  item['public_contact_no']
+                                                      .toString(),
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.lightBlue),
+                                                ),
                                               Text(
-                                                '${item['slot_count'] ?? 0} Slots Available | ${item['completion_ratio'] ?? 0}%',
+                                                '${item['slot_count'] ?? 0} ${s.get('lblSlotsAvailable')} | ${item['completion_ratio'] ?? 0}%',
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.green,
@@ -422,11 +540,16 @@ class _DiagnosticCenterListScreenState
                                         icon: Icon(expanded
                                             ? Icons.expand_less
                                             : Icons.expand_more),
-                                        label: Text(s.get('lblShowSelectedTests')),
+                                        label: Text(
+                                          widget.isImaging
+                                              ? s.get(
+                                                  'lblShowSelectedImageScansPrice')
+                                              : s.get('lblShowSelectedTestsPrice'),
+                                        ),
                                         onPressed: () =>
                                             _toggleTestsForCenter(id),
                                       ),
-                                      if (expanded)
+                                      if (expanded) ...[
                                         ...tests.map((t) {
                                           final p = double.tryParse(
                                                   t['pricing']?.toString() ??
@@ -453,8 +576,9 @@ class _DiagnosticCenterListScreenState
                                               children: [
                                                 Expanded(child: Text(name)),
                                                 Text(
-                                                  'ETB ${payable.toStringAsFixed(2)}',
+                                                  'ETB ${p.toStringAsFixed(0)} - ${disc.toStringAsFixed(0)}% = ETB ${payable.toStringAsFixed(2)}',
                                                   style: const TextStyle(
+                                                      fontSize: 11.5,
                                                       fontWeight:
                                                           FontWeight.w600),
                                                 ),
@@ -462,6 +586,7 @@ class _DiagnosticCenterListScreenState
                                             ),
                                           );
                                         }),
+                                      ],
                                     ],
                                     const SizedBox(height: 8),
                                     Align(

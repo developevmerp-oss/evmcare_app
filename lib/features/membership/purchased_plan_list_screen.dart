@@ -25,7 +25,6 @@ class PurchasedPlanListScreen extends StatefulWidget {
 }
 
 class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
-  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _plans = [];
   bool _loading = true;
 
@@ -33,12 +32,6 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
   void initState() {
     super.initState();
     _loadPlans();
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _loadPlans() async {
@@ -62,13 +55,6 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? _plans
-        : _plans
-            .where(
-                (p) => (p['title']?.toString() ?? '').toLowerCase().contains(q))
-            .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -78,39 +64,23 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
             title: s.get('lblMyMembershipPlan'),
             onMenu: widget.onMenuPressed,
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: s.get('lblSearch'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                fillColor: Colors.white,
-                filled: true,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _loadPlans,
               child: _loading
                   ? const EvmShimmerList(count: 4, height: 120)
-                  : filtered.isEmpty
+                  : _plans.isEmpty
                       ? ListView(
                           children: [
                             const SizedBox(height: 100),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
+                            Center(child: Text(s.get('lblNoDataFound'))),
                           ],
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          itemCount: filtered.length,
+                          padding: const EdgeInsets.all(12),
+                          itemCount: _plans.length,
                           itemBuilder: (_, i) {
-                            final p = filtered[i];
+                            final p = _plans[i];
                             final createdStr =
                                 p['created_timestamp']?.toString() ?? '';
                             final duration = int.tryParse(
@@ -139,7 +109,10 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
                                       color: AppColors.primary),
                                 ),
                                 subtitle: Text(
-                                  'Order: ${p['order_id'] ?? ''}\nDate: $dateOnly | Valid Till: $expiry\nPending Appointments: ${p['no_of_appointments_pending'] ?? 0}',
+                                  'UID: ${p['uid'] ?? p['id'] ?? ''} | Order ID: ${p['order_id'] ?? ''}\n'
+                                  'Amount: ETB ${p['amount'] ?? 0}\n'
+                                  'Date: $dateOnly | Valid Till: $expiry\n'
+                                  'Pending Appointments: ${p['no_of_appointments_pending'] ?? 0}',
                                 ),
                                 trailing: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
@@ -153,6 +126,7 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
                                             PurchasedPlanDetailsScreen(
                                           planBundle: {
                                             'id': p['id'],
+                                            'uid': p['uid'] ?? p['id'],
                                             'membership_plan_id':
                                                 p['membership_plan_id'],
                                             'no_of_appointments_pending':

@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/api_endpoints.dart';
@@ -92,19 +91,6 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
           EvmAppHeader(
             title: s.get('lblSupportTicketListTitle'),
             onMenu: widget.onMenuPressed,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.add, color: Colors.white),
-                onPressed: () async {
-                  final added = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => const GenerateSupportTicketScreen(),
-                    ),
-                  );
-                  if (added == true) _loadTickets();
-                },
-              ),
-            ],
           ),
           Padding(
             padding: const EdgeInsets.all(12),
@@ -144,7 +130,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
                           margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
                             title: Text(
-                              t['title']?.toString() ?? '',
+                              '#${t['id'] ?? ''} • ${t['title'] ?? ''}',
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.primary),
@@ -152,14 +138,28 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
                             subtitle: Text(
                               '${t['reasons_text'] ?? ''}\n$dateOnly',
                             ),
-                            trailing: Text(
-                              statusStr,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: statusStr == 'Open'
-                                    ? AppColors.green
-                                    : AppColors.greyDark,
-                              ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  statusStr,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: statusStr == 'Open'
+                                        ? AppColors.green
+                                        : AppColors.greyDark,
+                                  ),
+                                ),
+                                Text(
+                                  s.get('lblViewDetails'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.lightBlue,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                             onTap: () {
                               Navigator.of(context).push(
@@ -183,6 +183,38 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> {
                     ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () async {
+                final added = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => const GenerateSupportTicketScreen(),
+                  ),
+                );
+                if (added == true) _loadTickets();
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  s.get('lblGenerateSupportTicket'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -203,7 +235,6 @@ class _GenerateSupportTicketScreenState
   final _descCtrl = TextEditingController();
   List<Map<String, dynamic>> _reasons = [];
   int _selectedReasonId = 0;
-  String? _fileName;
 
   @override
   void initState() {
@@ -331,28 +362,6 @@ class _GenerateSupportTicketScreenState
                         decoration: const InputDecoration(
                             border: OutlineInputBorder()),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.attach_file),
-                              label: Text(_fileName ?? s.get('lblAttachFile')),
-                              onPressed: () async {
-                                final r = await FilePicker.platform.pickFiles();
-                                if (r != null) {
-                                  setState(() => _fileName = r.files.single.name);
-                                }
-                              },
-                            ),
-                          ),
-                          if (_fileName != null)
-                            IconButton(
-                              icon: const Icon(Icons.close),
-                              onPressed: () => setState(() => _fileName = null),
-                            ),
-                        ],
-                      ),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
@@ -422,6 +431,9 @@ class _SupportTicketDetailsScreenState
         _messages = list;
         _loading = false;
       });
+      if (list.isEmpty && mounted) {
+        showToast(context, AppStrings.of(context).get('lblNoResponseFromAdminTeam'));
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -460,7 +472,7 @@ class _SupportTicketDetailsScreenState
       body: Column(
         children: [
           EvmAppHeader(
-            title: b['title']?.toString() ?? 'Support Ticket',
+            title: '#${b['id'] ?? ''} • ${b['title'] ?? 'Support Ticket'}',
             onBack: () => Navigator.of(context).pop(),
           ),
           Card(
@@ -505,6 +517,14 @@ class _SupportTicketDetailsScreenState
                       final m = _messages[i];
                       final isPatient =
                           (m['created_by_id']?.toString() ?? 'null') == 'null';
+                      final rawTs = m['created_timestamp']?.toString() ?? '';
+                      var formattedTs = rawTs.split(' ').first;
+                      try {
+                        final dt = DateFormat('MM/dd/yyyy HH:mm:ss', 'en_US')
+                            .parse(rawTs);
+                        formattedTs =
+                            DateFormat('MM/dd/yyyy', 'en_US').format(dt);
+                      } catch (_) {}
                       return Align(
                         alignment: isPatient
                             ? Alignment.centerRight
@@ -518,11 +538,30 @@ class _SupportTicketDetailsScreenState
                                 : AppColors.darkBlue,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
-                            m['text']?.toString() ?? '',
-                            style: TextStyle(
-                              color: isPatient ? Colors.black : Colors.white,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m['text']?.toString() ?? '',
+                                style: TextStyle(
+                                  color:
+                                      isPatient ? Colors.black : Colors.white,
+                                ),
+                              ),
+                              if (formattedTs.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    formattedTs,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: isPatient
+                                          ? AppColors.greyDark
+                                          : Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       );

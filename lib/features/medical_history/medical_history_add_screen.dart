@@ -113,6 +113,7 @@ class _MedicalHistoryAddScreenState extends State<MedicalHistoryAddScreen> {
       }
       if (!mounted) return;
       LoadingDialog.hide(context);
+      showToast(context, s.get('lblMedicalHistorySavedSuccessfully'));
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -173,17 +174,19 @@ class _MedicalHistoryAddScreenState extends State<MedicalHistoryAddScreen> {
                       TextField(
                         controller: _conditionCtrl,
                         decoration: InputDecoration(
+                          hintText: s.get('lblEnterTitle'),
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                       const SizedBox(height: 14),
-                      RequiredLabel(s.get('lblDescription')),
+                      RequiredLabel(s.get('lblMedicalDescription')),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _descCtrl,
                         maxLines: 3,
                         decoration: InputDecoration(
+                          hintText: s.get('lblEnterDescription'),
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10)),
                         ),

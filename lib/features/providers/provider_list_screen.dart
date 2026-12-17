@@ -263,6 +263,14 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     if (!mounted) return;
     LoadingDialog.hide(context);
 
+    final tabs = <Tab>[
+      Tab(text: s.get('lblCountry')),
+      Tab(text: s.get('lblCity')),
+      if (widget.providerType == 4) Tab(text: s.get('lblSpeciality')),
+      Tab(text: s.get('lblGender')),
+      Tab(text: s.get('lblDate')),
+    ];
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -279,212 +287,243 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       .contains(citySearchCtrl.text.trim().toLowerCase()))
                   .toList();
 
-          return SizedBox(
-            height: MediaQuery.of(context).size.height * 0.78,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    s.get('lblFilters'),
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(s.get('lblSelectCountry'),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: countries.map((c) {
-                              final cid =
-                                  int.tryParse(c['id']?.toString() ?? '0') ?? 0;
-                              return ChoiceChip(
-                                label: Text(c['name']?.toString() ?? ''),
-                                selected: selCountry == cid,
-                                onSelected: (_) async {
-                                  setS(() {
-                                    selCountry = cid;
-                                    selCity = 0;
-                                    cities = [];
-                                  });
-                                  final ciRes = await ApiClient.instance.get(
-                                    ApiEndpoints.countryListByCity,
-                                    paramString: 'country_id=$cid',
-                                  );
-                                  if (ciRes is List) {
-                                    setS(() {
-                                      cities = ciRes
-                                          .map((e) => Map<String, dynamic>.from(
-                                              e as Map))
-                                          .toList();
-                                    });
-                                  }
-                                },
-                              );
-                            }).toList(),
+          return DefaultTabController(
+            length: tabs.length,
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * 0.72,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          s.get('lblFilters'),
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
                           ),
-                          if (cities.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: citySearchCtrl,
-                              decoration: InputDecoration(
-                                hintText: s.get('lblSelectCity'),
-                                prefixIcon: const Icon(Icons.search),
-                                isDense: true,
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                              onChanged: (_) => setS(() {}),
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    TabBar(
+                      isScrollable: true,
+                      labelColor: AppColors.darkBlue,
+                      indicatorColor: AppColors.darkBlue,
+                      tabs: tabs,
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          SingleChildScrollView(
+                            child: Wrap(
                               spacing: 6,
                               runSpacing: 6,
-                              children: filteredCities.map((c) {
+                              children: countries.map((c) {
                                 final cid =
-                                    int.tryParse(c['id']?.toString() ?? '0') ??
-                                        0;
+                                    int.tryParse(c['id']?.toString() ?? '0') ?? 0;
                                 return ChoiceChip(
                                   label: Text(c['name']?.toString() ?? ''),
-                                  selected: selCity == cid,
-                                  onSelected: (_) => setS(() => selCity = cid),
+                                  selected: selCountry == cid,
+                                  onSelected: (_) async {
+                                    setS(() {
+                                      selCountry = cid;
+                                      selCity = 0;
+                                      cities = [];
+                                    });
+                                    final ciRes = await ApiClient.instance.get(
+                                      ApiEndpoints.countryListByCity,
+                                      paramString: 'country_id=$cid',
+                                    );
+                                    if (ciRes is List) {
+                                      setS(() {
+                                        cities = ciRes
+                                            .map((e) =>
+                                                Map<String, dynamic>.from(
+                                                    e as Map))
+                                            .toList();
+                                      });
+                                    }
+                                  },
                                 );
                               }).toList(),
                             ),
-                          ],
-                          if (widget.providerType == 4 &&
-                              _specialities.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Text(s.get('lblSelectSpeciality'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: _specialities.map((sp) {
-                                final sid =
-                                    int.tryParse(sp['id']?.toString() ?? '0') ??
-                                        0;
-                                return ChoiceChip(
-                                  label: Text(sp['name']?.toString() ?? ''),
-                                  selected: selSpec == sid,
-                                  onSelected: (_) => setS(() => selSpec = sid),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          Text(s.get('lblGender'),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          Row(
+                          ),
+                          Column(
                             children: [
-                              Radio<int>(
+                              TextField(
+                                controller: citySearchCtrl,
+                                decoration: InputDecoration(
+                                  hintText: s.get('lblSelectCity'),
+                                  prefixIcon: const Icon(Icons.search),
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                onChanged: (_) => setS(() {}),
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: cities.isEmpty
+                                    ? Center(
+                                        child: Text(s.get('lblSelectCountry')),
+                                      )
+                                    : SingleChildScrollView(
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: filteredCities.map((c) {
+                                            final cid = int.tryParse(
+                                                    c['id']?.toString() ?? '0') ??
+                                                0;
+                                            return ChoiceChip(
+                                              label: Text(
+                                                  c['name']?.toString() ?? ''),
+                                              selected: selCity == cid,
+                                              onSelected: (_) =>
+                                                  setS(() => selCity = cid),
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                          if (widget.providerType == 4)
+                            SingleChildScrollView(
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: _specialities.map((sp) {
+                                  final sid = int.tryParse(
+                                          sp['id']?.toString() ?? '0') ??
+                                      0;
+                                  return ChoiceChip(
+                                    label: Text(sp['name']?.toString() ?? ''),
+                                    selected: selSpec == sid,
+                                    onSelected: (_) =>
+                                        setS(() => selSpec = sid),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          Column(
+                            children: [
+                              RadioListTile<int>(
                                 value: 0,
                                 groupValue: selGender,
+                                title: Text(s.get('lblAny')),
                                 onChanged: (v) =>
                                     setS(() => selGender = v ?? 0),
                               ),
-                              Text(s.get('lblAny')),
-                              Radio<int>(
+                              RadioListTile<int>(
                                 value: 1,
                                 groupValue: selGender,
+                                title: Text(s.get('lblMale')),
                                 onChanged: (v) =>
                                     setS(() => selGender = v ?? 1),
                               ),
-                              Text(s.get('lblMale')),
-                              Radio<int>(
+                              RadioListTile<int>(
                                 value: 2,
                                 groupValue: selGender,
+                                title: Text(s.get('lblFemale')),
                                 onChanged: (v) =>
                                     setS(() => selGender = v ?? 2),
                               ),
-                              Text(s.get('lblFemale')),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          ListTile(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: const BorderSide(color: AppColors.grey),
-                            ),
-                            title: Text(s.get('lblSelectDate')),
-                            trailing: Text(
-                              selDate,
-                              style: const TextStyle(
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                side: const BorderSide(color: AppColors.grey),
+                              ),
+                              title: Text(s.get('lblSelectDate')),
+                              trailing: Text(
+                                selDate,
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.darkBlue),
+                                  color: AppColors.darkBlue,
+                                ),
+                              ),
+                              onTap: () async {
+                                final now = DateTimeUtils.currentEatNow();
+                                final d = await showDatePicker(
+                                  context: ctx,
+                                  initialDate: now,
+                                  firstDate: DateTime(
+                                    now.year,
+                                    now.month,
+                                    now.day,
+                                  ),
+                                  lastDate: DateTime(now.year + 2),
+                                );
+                                if (d != null) {
+                                  setS(
+                                    () => selDate =
+                                        '${d.month}/${d.day}/${d.year}',
+                                  );
+                                }
+                              },
                             ),
-                            onTap: () async {
-                              final now = DateTime.now();
-                              final d = await showDatePicker(
-                                context: ctx,
-                                initialDate: now,
-                                firstDate:
-                                    DateTime(now.year, now.month, now.day),
-                                lastDate: DateTime(now.year + 2),
-                              );
-                              if (d != null) {
-                                setS(() => selDate =
-                                    '${d.month}/${d.day}/${d.year}');
-                              }
-                            },
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            Navigator.of(ctx).pop();
-                            await _resetFilters();
-                          },
-                          child: Text(s.get('lblClearFilter')),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.darkBlue,
-                            foregroundColor: Colors.white,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              Navigator.of(ctx).pop();
+                              await _resetFilters();
+                            },
+                            child: Text(s.get('lblClearFilter')),
                           ),
-                          onPressed: () async {
-                            await AppPreferences.instance.setJsonMap(_prefKey, {
-                              'country_id': selCountry,
-                              'city_id': selCity,
-                              'speciality_id': selSpec,
-                              'Gender': selGender,
-                              'date': selDate,
-                              if (_searchCtrl.text.trim().isNotEmpty)
-                                _nameKey: _searchCtrl.text.trim(),
-                            });
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                            _loadProviders(isFirstLoad: true);
-                          },
-                          child: Text(s.get('lblApplyFilter')),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.darkBlue,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () async {
+                              await AppPreferences.instance
+                                  .setJsonMap(_prefKey, {
+                                'country_id': selCountry,
+                                'city_id': selCity,
+                                'speciality_id': selSpec,
+                                'Gender': selGender,
+                                'date': selDate,
+                                if (_searchCtrl.text.trim().isNotEmpty)
+                                  _nameKey: _searchCtrl.text.trim(),
+                              });
+                              if (mounted) {
+                                setState(() => _selectedSpecialityId = selSpec);
+                              }
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              _loadProviders(isFirstLoad: true);
+                            },
+                            child: Text(s.get('lblApplyFilter')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -494,7 +533,10 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
   }
 
   Future<void> _showInstitutesForProfessional(
-      int providerTypeId, int providerId) async {
+    int providerTypeId,
+    int providerId,
+    String displayName,
+  ) async {
     final s = AppStrings.of(context);
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
@@ -525,15 +567,30 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Institutes',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$displayName ${s.get('lblWorksAt')}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Text(s.get('lblRecordNotFound')),
+                  child: Text(s.get('lblNoDataFound')),
                 )
               else
                 Flexible(
@@ -548,6 +605,15 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       final et = int.tryParse(
                               inst['end_time']?.toString() ?? '0') ??
                           0;
+                      final fee = inst['in_person_consultation_fees'] ??
+                          inst['consulting_fees'] ??
+                          '';
+                      final cid = int.tryParse(
+                              (inst['country_id'] ?? inst['nationality_id'])
+                                      ?.toString() ??
+                                  '1') ??
+                          1;
+                      final curr = DateTimeUtils.currencyForCountryId(cid);
                       final addr = [
                         inst['street'],
                         inst['city'],
@@ -560,9 +626,13 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                               e.toString() != 'null')
                           .join(', ');
                       return ListTile(
-                        title: Text(inst['institute_name']?.toString() ?? ''),
+                        title: Text(
+                          inst['institute_name']?.toString() ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                         subtitle: Text(
-                          '$addr\n${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}',
+                          '$addr\n${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}'
+                          '${fee.toString().isNotEmpty && fee.toString() != 'null' ? '  |  $curr $fee' : ''}',
                         ),
                       );
                     },
@@ -711,7 +781,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                             Center(
                               child: Column(
                                 children: [
-                                  Text(s.get('lblRecordNotFound')),
+                                  Text(s.get('lblNoDataFound')),
                                   const SizedBox(height: 10),
                                   ElevatedButton(
                                     onPressed: _resetFilters,
@@ -753,18 +823,49 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                 widget.providerType;
                             final effectiveType =
                                 widget.providerType == 4 ? pTypeId : widget.providerType;
-                            final natId = int.tryParse(
-                                    item['nationality_id']?.toString() ??
+                            final countryId = int.tryParse(
+                                    (item['country_id'] ??
+                                                item['nationality_id'])
+                                            ?.toString() ??
                                         '1') ??
                                 1;
+                            final natId = int.tryParse(
+                                    item['nationality_id']?.toString() ??
+                                        '$countryId') ??
+                                countryId;
                             final curr =
-                                DateTimeUtils.currencyForCountryId(natId);
+                                DateTimeUtils.currencyForCountryId(countryId);
                             final slotCount = int.tryParse(
                                     (item['slot_count'] ??
                                             item['slot_availability'])
                                         ?.toString() ??
                                         '0') ??
                                 0;
+                            final genderVal =
+                                int.tryParse(item['gender']?.toString() ?? '0') ??
+                                    0;
+                            final genderLabel = genderVal == 1
+                                ? s.get('lblMale')
+                                : (genderVal == 2 ? s.get('lblFemale') : '');
+                            final providerAddr = [
+                              item['street'],
+                              item['city'],
+                              item['region'],
+                              item['country'],
+                            ]
+                                .where((e) =>
+                                    e != null &&
+                                    e.toString().isNotEmpty &&
+                                    e.toString() != 'null')
+                                .join(', ');
+                            final fullDisplayName =
+                                '${_prefix(effectiveType)}${item['first_name'] ?? ''} ${item['last_name'] ?? ''}'
+                                    .trim();
+                            final linkedCount = int.tryParse(
+                                    item['institute_linked_count']
+                                            ?.toString() ??
+                                        '1') ??
+                                1;
 
                             return Card(
                               color: Colors.white,
@@ -794,9 +895,11 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                             'userId': id,
                                             'docType': 'ProfilePic',
                                           },
-                                          placeholderAsset: effectiveType == 3
-                                              ? 'assets/images/nursing_profile.png'
-                                              : 'assets/images/doctor_profile.png',
+                                          placeholderAsset: effectiveType == 2
+                                              ? 'assets/images/physician_profile.png'
+                                              : effectiveType == 3
+                                                  ? 'assets/images/nursing_profile.png'
+                                                  : 'assets/images/doctor_profile.png',
                                           width: 60,
                                           height: 60,
                                           circular: true,
@@ -808,7 +911,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                '${_prefix(effectiveType)}${item['first_name'] ?? ''} ${item['last_name'] ?? ''}',
+                                                fullDisplayName,
                                                 style: const TextStyle(
                                                   fontFamily: 'Montserrat',
                                                   fontSize: 15,
@@ -822,12 +925,73 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),
                                               ),
-                                              Text(
-                                                '${item['years_of_experience'] ?? ''} yrs exp | ${item['completion_ratio'] ?? '0'}%',
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    color: AppColors.greyDark),
+                                              Wrap(
+                                                spacing: 8,
+                                                runSpacing: 4,
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    '${item['years_of_experience'] ?? 0} ${s.get('lblExYearDesc')}',
+                                                    style: const TextStyle(
+                                                        fontSize: 11,
+                                                        color:
+                                                            AppColors.greyDark),
+                                                  ),
+                                                  if (genderLabel.isNotEmpty)
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                            0xFFEAF3FA),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(10),
+                                                      ),
+                                                      child: Text(
+                                                        genderLabel,
+                                                        style: const TextStyle(
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: AppColors
+                                                              .darkBlue,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
+                                              if (providerAddr.isNotEmpty)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          top: 3),
+                                                  child: Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.location_on,
+                                                        size: 13,
+                                                        color:
+                                                            AppColors.greyDark,
+                                                      ),
+                                                      const SizedBox(width: 3),
+                                                      Expanded(
+                                                        child: Text(
+                                                          providerAddr,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11,
+                                                            color: AppColors
+                                                                .greyDark,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         ),
@@ -857,7 +1021,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                   '0') ==
                                               '1')
                                             Text(
-                                              'In-Person: $curr ${item['in_person_consultation_fees'] ?? 0}',
+                                              'In-Person: $curr ${item['in_person_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w600,
                                                 color: AppColors.green,
@@ -871,12 +1035,15 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                         InkWell(
                                           onTap: () =>
                                               _showInstitutesForProfessional(
-                                                  pTypeId, id),
+                                            pTypeId,
+                                            id,
+                                            fullDisplayName,
+                                          ),
                                           child: Padding(
                                             padding:
                                                 const EdgeInsets.only(top: 4),
                                             child: Text(
-                                              'Works At: ${item['institute_name']} (+${(int.tryParse(item['institute_linked_count']?.toString() ?? '1') ?? 1) - 1})',
+                                              'Works At: ${item['institute_name']}${linkedCount > 1 ? ' (+${linkedCount - 1})' : ''}',
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: AppColors.lightBlue,
@@ -888,7 +1055,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                         ),
                                     ] else
                                       Text(
-                                        'Fee: $curr ${item['consulting_fees'] ?? 0}',
+                                        'Fee: $curr ${item['consulting_fees'] ?? item['video_consultation_fees'] ?? 0}',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.darkBlue,
@@ -899,15 +1066,31 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          '$slotCount Slots Available',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: slotCount > 0
-                                                ? AppColors.green
-                                                : AppColors.red,
-                                          ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: slotCount > 0
+                                                    ? AppColors.green
+                                                    : AppColors.red,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              '$slotCount ${s.get('lblSlotsAvailable')}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: slotCount > 0
+                                                    ? AppColors.green
+                                                    : AppColors.red,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                         ElevatedButton(
                                           style: ElevatedButton.styleFrom(

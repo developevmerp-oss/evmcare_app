@@ -232,6 +232,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                         child: OutlinedButton(
                           onPressed: () async {
                             await AppPreferences.instance.remove(_prefKey);
+                            if (mounted) setState(() => _selectedSpecId = 0);
                             if (ctx.mounted) Navigator.of(ctx).pop();
                             _loadHomeCare(isFirstLoad: true);
                           },
@@ -255,6 +256,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                               if (_searchCtrl.text.trim().isNotEmpty)
                                 'doctorName': _searchCtrl.text.trim(),
                             });
+                            if (mounted) setState(() => _selectedSpecId = selSpec);
                             if (ctx.mounted) Navigator.of(ctx).pop();
                             _loadHomeCare(isFirstLoad: true);
                           },
@@ -347,7 +349,11 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
-                  value: _selectedSpecId,
+                  value: _specialities.any((sp) =>
+                          int.tryParse(sp['id']?.toString() ?? '0') ==
+                          _selectedSpecId)
+                      ? _selectedSpecId
+                      : 0,
                   isExpanded: true,
                   decoration: InputDecoration(
                     isDense: true,
@@ -368,7 +374,9 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                         )),
                   ],
                   onChanged: (v) async {
-                    _selectedSpecId = v ?? 0;
+                    final next = v ?? 0;
+                    if (next == 0 && _selectedSpecId == 0) return;
+                    _selectedSpecId = next;
                     final map =
                         AppPreferences.instance.getJsonMap(_prefKey) ?? {};
                     if (_selectedSpecId == 0) {
@@ -397,7 +405,35 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                       ? ListView(
                           children: [
                             const SizedBox(height: 100),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 24),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      AppPreferences.instance
+                                                  .getJsonMap(_prefKey) !=
+                                              null
+                                          ? s.get('lblNoHomecareRegistered')
+                                          : s.get('lblNoDataFound'),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    ElevatedButton(
+                                      onPressed: () async {
+                                        _searchCtrl.clear();
+                                        setState(() => _selectedSpecId = 0);
+                                        await AppPreferences.instance
+                                            .remove(_prefKey);
+                                        _loadHomeCare(isFirstLoad: true);
+                                      },
+                                      child: Text(s.get('lblResetFilter')),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ],
                         )
                       : ListView.builder(
@@ -430,19 +466,32 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                     e.toString() != 'null')
                                 .join(', ');
 
+                            final rawSpecs = item['institute_specialities'];
+                            final specNames = rawSpecs is List
+                                ? rawSpecs
+                                    .map((e) => (e is Map
+                                            ? (e['display_name'] ?? e['name'])
+                                            : e)
+                                        ?.toString() ??
+                                        '')
+                                    .where((t) => t.isNotEmpty)
+                                    .join(', ')
+                                : (rawSpecs?.toString() ?? '');
+
                             return Card(
                               color: Colors.white,
                               margin: const EdgeInsets.only(bottom: 12),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        AuthNetworkImage(
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Stack(
+                                    children: [
+                                      AspectRatio(
+                                        aspectRatio: 1.66,
+                                        child: AuthNetworkImage(
                                           endpoint:
                                               ApiEndpoints.homeCareProfilePic,
                                           queryParams: {
@@ -451,108 +500,178 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                           },
                                           placeholderAsset:
                                               'assets/images/homecare_default_profile_image.png',
-                                          width: 58,
-                                          height: 58,
+                                          width: double.infinity,
+                                          height: double.infinity,
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                      ),
+                                      Positioned(
+                                        top: 10,
+                                        left: 10,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.green,
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
+                                              const Icon(Icons.verified,
+                                                  size: 13, color: Colors.white),
+                                              const SizedBox(width: 4),
                                               Text(
-                                                item['institute_name']
-                                                        ?.toString() ??
-                                                    '',
+                                                s.get('lblProfileVerified'),
                                                 style: const TextStyle(
-                                                  fontFamily: 'Montserrat',
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
+                                                  color: Colors.white,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
-                                              ),
-                                              if ((item['institute_subtype_name']
-                                                          ?.toString() ??
-                                                      '')
-                                                  .isNotEmpty)
-                                                Text(
-                                                  item['institute_subtype_name']
-                                                      .toString(),
-                                                  style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors.lightBlue),
-                                                ),
-                                              Text(
-                                                addr.isEmpty ? '-' : addr,
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    color: AppColors.greyDark),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        IconButton(
-                                          icon: const Icon(Icons.call,
-                                              color: AppColors.green),
-                                          onPressed: () => _dialPhone(
-                                              item['mobile']?.toString() ?? ''),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
+                                      ),
+                                    ],
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          'Home Visits: ${item['completed_home_visits_count'] ?? 0} | Providers: ${item['linked_providers_count'] ?? 0}',
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.darkBlue,
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          onPressed: () {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    HomeCareDetailsScreen(
-                                                  detailsBundle: {
-                                                    'type': 7,
-                                                    'id': id,
-                                                    'country_id':
-                                                        item['country_id'] ?? 1,
-                                                    'completed_home_visits_count':
-                                                        item[
-                                                            'completed_home_visits_count'],
-                                                    'patients_treated_count': item[
-                                                        'patients_treated_count'],
-                                                    'name': item[
-                                                        'institute_name'],
-                                                    'mobile': item['mobile'],
-                                                    'email': item['email'],
-                                                    'speciality': item[
-                                                        'institute_specialities'],
-                                                    'institute_subtype_name': item[
-                                                        'institute_subtype_name'],
-                                                    'address': addr.isEmpty
-                                                        ? '-'
-                                                        : addr,
-                                                  },
-                                                  onNavigateDestination: widget
-                                                      .onNavigateDestination,
-                                                ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    item['institute_name']
+                                                            ?.toString() ??
+                                                        '',
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 16,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                  ),
+                                                  if ((item['institute_subtype_name']
+                                                                  ?.toString() ??
+                                                              '')
+                                                          .isNotEmpty &&
+                                                      item['institute_subtype_name']
+                                                              .toString() !=
+                                                          'null')
+                                                    Text(
+                                                      item['institute_subtype_name']
+                                                          .toString(),
+                                                      style: const TextStyle(
+                                                          fontSize: 12,
+                                                          color: AppColors
+                                                              .lightBlue),
+                                                    ),
+                                                  if (specNames.isNotEmpty &&
+                                                      specNames != 'null')
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              top: 2),
+                                                      child: Text(
+                                                        specNames,
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          color:
+                                                              AppColors.darkBlue,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    addr.isEmpty ? '-' : addr,
+                                                    style: const TextStyle(
+                                                        fontSize: 11.5,
+                                                        color:
+                                                            AppColors.greyDark),
+                                                  ),
+                                                ],
                                               ),
-                                            );
-                                          },
-                                          child:
-                                              Text(s.get('lblViewDetails')),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.call,
+                                                  color: AppColors.green),
+                                              onPressed: () => _dialPhone(
+                                                  item['mobile']?.toString() ??
+                                                      ''),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          '${s.get('lblMedicalProfessionals')}: ${item['linked_providers_count'] ?? 0}  |  ${s.get('lblCompletedVisits')}: ${item['completed_home_visits_count'] ?? 0}',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  AppColors.darkBlue,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            onPressed: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      HomeCareDetailsScreen(
+                                                    detailsBundle: {
+                                                      'type': 7,
+                                                      'id': id,
+                                                      'country_id':
+                                                          item['country_id'] ??
+                                                              1,
+                                                      'completed_home_visits_count':
+                                                          item[
+                                                              'completed_home_visits_count'],
+                                                      'patients_treated_count':
+                                                          item[
+                                                              'patients_treated_count'],
+                                                      'name': item[
+                                                          'institute_name'],
+                                                      'mobile': item['mobile'],
+                                                      'email': item['email'],
+                                                      'speciality': item[
+                                                          'institute_specialities'],
+                                                      'institute_subtype_name':
+                                                          item[
+                                                              'institute_subtype_name'],
+                                                      'address': addr.isEmpty
+                                                          ? '-'
+                                                          : addr,
+                                                    },
+                                                    onNavigateDestination: widget
+                                                        .onNavigateDestination,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            child:
+                                                Text(s.get('lblViewDetails')),
+                                          ),
                                         ),
                                       ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             );
                           },

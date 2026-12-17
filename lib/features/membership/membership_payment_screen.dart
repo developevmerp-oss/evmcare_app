@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/widgets/circular_loader.dart';
@@ -38,6 +39,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   int _walletAmount = 0;
   int _walletId = 0;
   int _countryId = 1;
+  String _walletCountryName = '';
   bool _useWallet = false;
   int _finalPayable = 0;
   int _paymentSelectionMethod = 1;
@@ -74,6 +76,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
           _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
           _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
           _countryId = int.tryParse(res['country_id']?.toString() ?? '1') ?? 1;
+          _walletCountryName = res['country']?.toString() ?? '';
           _paymentSelectionMethod = _countryId == 1 ? 1 : 3;
           _recompute();
         });
@@ -84,6 +87,52 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   void _recompute() {
     _finalPayable =
         _useWallet ? (_amount - _walletAmount).clamp(0, _amount) : _amount;
+  }
+
+  Future<void> _selectPaymentMethod() async {
+    if (_useWallet && _finalPayable == 0) return;
+    final s = AppStrings.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              s.get('lblSelectPaymentMethod'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            if (_countryId == 1)
+              ListTile(
+                title: Text(s.get('lblSantimPay')),
+                trailing: _paymentSelectionMethod == 1
+                    ? const Icon(Icons.check_circle, color: AppColors.green)
+                    : null,
+                onTap: () {
+                  setState(() => _paymentSelectionMethod = 1);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            if (_countryId == 62 || _countryId == 63 || _countryId == 64)
+              ListTile(
+                title: Text(s.get('lblStripe')),
+                trailing: _paymentSelectionMethod == 3
+                    ? const Icon(Icons.check_circle, color: AppColors.green)
+                    : null,
+                onTap: () {
+                  setState(() => _paymentSelectionMethod = 3);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _payNow() async {
@@ -149,8 +198,9 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
             int.tryParse(genRes['response_code']?.toString() ?? '0') == 200) {
           final genObj = Map<String, dynamic>.from(genRes['obj'] as Map);
           final txId = int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
+          final genOrderId = genObj['order_id']?.toString() ?? '';
           if (_paymentSelectionMethod == 1) {
-            Navigator.of(context).push(
+            Navigator.of(context).pushReplacement(
               MaterialPageRoute(
                 builder: (_) => PaymentWebViewScreen(
                   webIrrId: txId,
@@ -162,11 +212,40 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
             );
           } else if (_paymentSelectionMethod == 2) {
             final tRes = await ApiClient.instance
-                .post(ApiEndpoints.telebirrInitiate, body: {});
+                .post(ApiEndpoints.telebirrInitiate, body: {'id': txId});
             final code =
                 (tRes is Map ? tRes['receive_code']?.toString() : null) ?? '';
             if (code.isNotEmpty) {
               await TelebirrService.instance.startPayment(receiveCode: code);
+            }
+          } else if (_paymentSelectionMethod == 3) {
+            final piId = await PaymentService.instance
+                .presentStripePaymentSheet(amountDollars: txAmount);
+            if (piId != null && mounted) {
+              LoadingDialog.show(context, s.get('lblPleaseWait'));
+              await PaymentService.instance.updateStripePayment(
+                paymentTransactionId: txId,
+                orderId: genOrderId,
+                traceNumber: piId,
+              );
+              if (!mounted) return;
+              LoadingDialog.hide(context);
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => BookingStatusScreen(
+                    bookingBundle: {
+                      'is_amount_0': true,
+                      'callUpdate': true,
+                      'order_id': genOrderId,
+                      'status': 'success',
+                      'appointment_date': _validTill,
+                      'type': 6,
+                      'provider_name': _title,
+                    },
+                    onNavigateDestination: widget.onNavigateDestination,
+                  ),
+                ),
+              );
             }
           }
         }
@@ -199,6 +278,17 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final curr = _countryId == 1 ? s.get('lblETB') : s.get('lblUSD');
+    final usedWallet =
+        _useWallet ? (_amount - _finalPayable).clamp(0, _amount) : 0;
+    final payTypeLabel = (_useWallet && _finalPayable == 0)
+        ? s.get('lblWallet')
+        : (_paymentSelectionMethod == 1
+            ? s.get('lblSantimPay')
+            : s.get('lblStripe'));
+    final walletLabel = _walletCountryName.isNotEmpty
+        ? '$_walletCountryName ${s.get('lblWallet')}'
+        : s.get('lblWallet');
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -237,8 +327,10 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
                           value: _useWallet,
                           onChanged: _walletAmount > 0
                               ? (v) => setState(() {
@@ -246,10 +338,52 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
                                     _recompute();
                                   })
                               : null,
-                          title: Text(
-                              '${s.get('lblUseWalletAmount')} ($curr $_walletAmount)'),
+                          title: Text(walletLabel,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('$curr $_walletAmount'),
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(s.get('lblPayUsing')),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                payTypeLabel,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.darkBlue,
+                                ),
+                              ),
+                              if (!(_useWallet && _finalPayable == 0))
+                                const Icon(Icons.keyboard_arrow_up,
+                                    color: AppColors.darkBlue),
+                            ],
+                          ),
+                          onTap: _selectPaymentMethod,
                         ),
                         const Divider(),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(s.get('lblMembershipFee')),
+                            Text('$curr $_amount'),
+                          ],
+                        ),
+                        if (_useWallet) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(s.get('lblWalletAmount')),
+                              Text('- $curr $usedWallet',
+                                  style:
+                                      const TextStyle(color: AppColors.green)),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 6),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -277,7 +411,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
                   onPressed: _payNow,
                   child: Text(_finalPayable == 0
                       ? s.get('lblBookNow')
-                      : s.get('lblPayNow')),
+                      : '$curr $_finalPayable  ${s.get('lblPayNow')}'),
                 ),
               ],
             ),

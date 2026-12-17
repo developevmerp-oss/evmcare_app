@@ -5,7 +5,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
-import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'wallet_add_screen.dart';
 import 'wallet_transactions_screen.dart';
@@ -45,7 +44,14 @@ class _WalletListScreenState extends State<WalletListScreen> {
       );
       if (!mounted) return;
       final list = res is List
-          ? res.map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          ? res
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .where((w) {
+                final cid =
+                    int.tryParse(w['country_id']?.toString() ?? '0') ?? 0;
+                return cid == 1 || cid == 62 || cid == 63;
+              })
+              .toList()
           : <Map<String, dynamic>>[];
       setState(() {
         _wallets = list;
@@ -80,9 +86,9 @@ class _WalletListScreenState extends State<WalletListScreen> {
                       viewportFraction: 1.0,
                     ),
                     items: const [
-                      'assets/images/slider_1.png',
-                      'assets/images/slider_2.png',
-                      'assets/images/slider_3.png',
+                      'assets/images/wallet_slider_1.png',
+                      'assets/images/wallet_slider_2.png',
+                      'assets/images/wallet_slider_3.png',
                     ].map((asset) {
                       return ClipRRect(
                         borderRadius: BorderRadius.circular(14),
@@ -104,17 +110,29 @@ class _WalletListScreenState extends State<WalletListScreen> {
                   const SizedBox(height: 12),
                   Card(
                     color: Colors.white,
-                    child: ExpansionTile(
+                    child: ListTile(
+                      leading: const Icon(Icons.info_outline,
+                          color: AppColors.darkBlue),
                       title: Text(
-                        s.get('lblWalletRefundInfo'),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        s.get('lblHowToUseWallet'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary),
                       ),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(s.get('lblWalletPopUp')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(s.get('lblHowToUseWallet')),
+                          content: Text(s.get('lblWalletPopUp')),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: Text(s.get('lblOk')),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -134,13 +152,13 @@ class _WalletListScreenState extends State<WalletListScreen> {
                           int.tryParse(w['patient_id']?.toString() ?? '0') ?? 0;
                       final cid =
                           int.tryParse(w['country_id']?.toString() ?? '1') ?? 1;
-                      final curr = DateTimeUtils.currencyForCountryId(cid);
+                      final curr = cid == 1 ? s.get('lblETB') : 'USD';
                       return Card(
                         color: Colors.white,
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
                           title: Text(
-                            w['country']?.toString() ?? '',
+                            '${w['country'] ?? ''} ${s.get('lblWallet')}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
@@ -162,7 +180,7 @@ class _WalletListScreenState extends State<WalletListScreen> {
                                 ),
                               );
                             },
-                            child: Text(s.get('lblViewDetails')),
+                            child: Text(s.get('lblViewTransactions')),
                           ),
                         ),
                       );

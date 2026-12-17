@@ -71,6 +71,7 @@ class ChimeService {
       final res = await _channel.invokeMethod<bool>('showCallEndDialog', {
         'message': message ?? 'Doctor has completed the appointment.',
       });
+      if (res == true) isInCall = false;
       return res ?? false;
     } catch (_) {
       return false;

@@ -124,24 +124,29 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                 if (_loading)
                   const EvmShimmerList(count: 3, height: 80)
                 else if (_docs.isEmpty)
-                  Center(child: Text(s.get('lblRecordNotFound')))
+                  Center(child: Text(s.get('lblNoDocumentsNotesSubmitted')))
                 else
                   ..._docs.map((d) {
                     final docId =
                         int.tryParse(d['document_id']?.toString() ?? '0') ?? 0;
-                    final ts = DateTimeUtils.formatAppointmentDateTime(
-                        d['created_timestamp']?.toString());
+                    final fileName = d['file_name']?.toString() ?? 'null';
+                    final canDownload =
+                        docId != 0 && fileName.isNotEmpty && fileName != 'null';
+                    final ts = DateTimeUtils.utcToEatFormatted(
+                        d['created_timestamp']?.toString(),
+                        outputPattern: 'MM/dd/yyyy');
                     return Card(
                       color: Colors.white,
                       child: ListTile(
                         title: Text(d['title']?.toString() ?? ''),
                         subtitle: Text(
-                          '${d['description'] ?? ''}\n${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} • $ts',
+                          '${d['description'] ?? ''}\n${s.get('lblBy')}: ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} • $ts',
                         ),
-                        trailing: docId != 0
-                            ? IconButton(
+                        trailing: canDownload
+                            ? TextButton.icon(
                                 icon: const Icon(Icons.download,
-                                    color: AppColors.darkBlue),
+                                    color: AppColors.darkBlue, size: 18),
+                                label: Text(s.get('lblView')),
                                 onPressed: () => _downloadDoc(docId),
                               )
                             : null,

@@ -136,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen> {
             children: [
               Image.asset(
                 'assets/images/evm_logo_new.png',
-                width: 220,
+                width: 190,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(
                   Icons.local_hospital,
@@ -144,7 +144,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   color: AppColors.darkBlue,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               const Text(
                 'Healing Virtually, Caring Globally',
                 textAlign: TextAlign.center,

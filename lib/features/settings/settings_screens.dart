@@ -41,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 _SettingsTile(
                   icon: Icons.person_outline,
-                  title: s.get('lblProfile'),
+                  title: s.get('lblPersonalInfo'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) =>
@@ -242,17 +242,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               _kv('Middle Name',
                                   p['grand_father_name']?.toString()),
                               _kv('Mother Name', p['mother_name']?.toString()),
+                              _kv(
+                                  'Religion',
+                                  p['religion_id']?.toString() == 'null'
+                                      ? ''
+                                      : p['religion_id']?.toString()),
                               if (nat != 'null' && nat.isNotEmpty)
                                 _kv('Nationality', nat),
                               _kv('Marital Status', maritalStr),
                               _kv(
                                   s.get('lblAddress'),
                                   [
-                                    p['house_no'],
                                     p['street'],
                                     p['city'],
                                     p['region'],
                                     p['country'],
+                                    p['pincode'],
                                   ]
                                       .where((e) =>
                                           e != null &&
@@ -361,7 +366,11 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
 
     _dob = p['dob']?.toString() ?? '';
     _genderIdx = int.tryParse(p['gender']?.toString() ?? '0') ?? 0;
-    _religionId = int.tryParse(p['religion_id']?.toString() ?? '1') ?? 1;
+    final rawRel = p['religion_id']?.toString() ?? '';
+    final relIdx = _religions.indexOf(rawRel);
+    _religionId = relIdx >= 0
+        ? relIdx + 1
+        : (int.tryParse(rawRel) ?? 1).clamp(1, _religions.length);
     final ms = int.tryParse(p['marital_status']?.toString() ?? '1') ?? 1;
     _maritalIdx = (ms - 1).clamp(0, 1);
     _regionId = int.tryParse(p['region_id']?.toString() ?? '0') ?? 0;
@@ -458,7 +467,9 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
       setIfPresent('gender', _croppedImage == null ? _genderIdx : _genderIdx + 1);
       setIfPresent('grand_father_name', _middleCtrl.text.trim());
       setIfPresent('mother_name', _motherCtrl.text.trim());
-      setIfPresent('religion_id', _religionId);
+      setIfPresent(
+          'religion_id',
+          _religions[(_religionId - 1).clamp(0, _religions.length - 1)]);
       setIfPresent('marital_status', _maritalIdx + 1);
       if (_houseCtrl.text.trim().isNotEmpty) {
         setIfPresent('house_no', int.tryParse(_houseCtrl.text.trim()) ?? 0);
@@ -983,11 +994,20 @@ class _EmergencyInfoUpdateScreenState extends State<EmergencyInfoUpdateScreen> {
 
   Future<void> _save() async {
     final s = AppStrings.of(context);
-    if (_firstCtrl.text.trim().isEmpty ||
-        _lastCtrl.text.trim().isEmpty ||
-        _emailCtrl.text.trim().isEmpty ||
-        _mobileCtrl.text.trim().isEmpty) {
-      showToast(context, s.get('lblPleaseFillAllTheFields'));
+    if (_firstCtrl.text.trim().isEmpty) {
+      showToast(context, s.get('lblPleaseEnterFirstName'));
+      return;
+    }
+    if (_lastCtrl.text.trim().isEmpty) {
+      showToast(context, s.get('lblPleaseEnterLastName'));
+      return;
+    }
+    if (_emailCtrl.text.trim().isEmpty) {
+      showToast(context, s.get('lblPleaseEnterEmail'));
+      return;
+    }
+    if (_mobileCtrl.text.trim().isEmpty) {
+      showToast(context, s.get('lblPleaseEnterMobile'));
       return;
     }
 
@@ -1054,12 +1074,12 @@ class _EmergencyInfoUpdateScreenState extends State<EmergencyInfoUpdateScreen> {
                     children: [
                       TextField(
                           controller: _firstCtrl,
-                          decoration:
-                              InputDecoration(labelText: s.get('lblFirstName'))),
+                          decoration: InputDecoration(
+                              labelText: s.get('lblPersonFirstName'))),
                       TextField(
                           controller: _lastCtrl,
-                          decoration:
-                              InputDecoration(labelText: s.get('lblLastName'))),
+                          decoration: InputDecoration(
+                              labelText: s.get('lblPersonLastName'))),
                       TextField(
                           controller: _emailCtrl,
                           decoration:
@@ -1185,7 +1205,7 @@ class _EmergencyInfoUpdateScreenState extends State<EmergencyInfoUpdateScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         onPressed: _save,
-                        child: Text(s.get('lblSaveProfile')),
+                        child: Text(s.get('lblSaveEmergencyInfo')),
                       ),
                     ],
                   ),
@@ -1211,6 +1231,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _oldCtrl = TextEditingController();
   final _newCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  bool _obscureOld = true;
+  bool _obscureNew = true;
+  bool _obscureConf = true;
 
   static final RegExp _passwordRegex = RegExp(
     r'^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!*])(?=\S+$).{8,}$',
@@ -1226,12 +1249,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   Future<void> _submit() async {
     final s = AppStrings.of(context);
-    final oldP = _oldCtrl.text.trim();
-    final newP = _newCtrl.text.trim();
-    final confP = _confirmCtrl.text.trim();
+    final oldP = _oldCtrl.text;
+    final newP = _newCtrl.text;
+    final confP = _confirmCtrl.text;
 
     if (oldP.isEmpty) {
       showToast(context, s.get('edtCurrentPassword'));
+      return;
+    }
+    if (newP.isEmpty) {
+      showToast(context, s.get('edtNewPassword'));
+      return;
+    }
+    if (confP.isEmpty) {
+      showToast(context, s.get('edtConfirmPassword'));
       return;
     }
     if (!_passwordRegex.hasMatch(newP)) {
@@ -1243,7 +1274,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
     if (confP != newP) {
-      showToast(context, s.get('lblPasswordAndReTypePasswordDoesNotMatch'));
+      showToast(context, s.get('samePassword'));
       return;
     }
 
@@ -1254,6 +1285,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         body: {'oldPassword': oldP, 'newPassword': confP},
       );
       if (!mounted) return;
+      if (res is Map && res.containsKey('obj')) {
+        showToast(context, res['obj'].toString());
+      }
       if (res is Map && res['response_code']?.toString() == '200') {
         await ApiClient.instance.post(ApiEndpoints.logout, body: {});
         try {
@@ -1264,7 +1298,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         await AppPreferences.instance.clearAll();
         if (!mounted) return;
         LoadingDialog.hide(context);
-        showToast(context, res['obj']?.toString() ?? '');
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const LoginScreen()),
           (_) => false,
@@ -1301,23 +1334,47 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   children: [
                     TextField(
                       controller: _oldCtrl,
-                      obscureText: true,
-                      decoration:
-                          InputDecoration(labelText: s.get('lblOldPassword')),
+                      obscureText: _obscureOld,
+                      decoration: InputDecoration(
+                        labelText: s.get('lblOldPassword'),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscureOld
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _obscureOld = !_obscureOld),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _newCtrl,
-                      obscureText: true,
-                      decoration:
-                          InputDecoration(labelText: s.get('lblNewPassword')),
+                      obscureText: _obscureNew,
+                      decoration: InputDecoration(
+                        labelText: s.get('lblNewPassword'),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscureNew
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _obscureNew = !_obscureNew),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _confirmCtrl,
-                      obscureText: true,
+                      obscureText: _obscureConf,
                       decoration: InputDecoration(
-                          labelText: s.get('lblConfirmPassword')),
+                        labelText: s.get('lblConfirmPassword'),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscureConf
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _obscureConf = !_obscureConf),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -1363,38 +1420,108 @@ class AboutUsScreen extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.zero,
               children: [
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.get('lblAboutUs'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 8),
-                        Text(s.get('Aboutus')),
-                        const Divider(height: 24),
-                        ListTile(
-                          leading: const Icon(Icons.email,
-                              color: AppColors.darkBlue),
-                          title: const Text('info@ethiovirtualmed.com'),
-                          onTap: () => launchUrl(Uri.parse(
-                              'mailto:info@ethiovirtualmed.com?subject=Subject&body=Body')),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.language,
-                              color: AppColors.darkBlue),
-                          title: const Text('https://evmcare.com/'),
-                          onTap: () => launchUrl(
-                            Uri.parse('https://evmcare.com/'),
-                            mode: LaunchMode.externalApplication,
+                SizedBox(
+                  height: 220,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        height: 145,
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                          ),
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(36),
+                            bottomRight: Radius.circular(36),
                           ),
                         ),
-                      ],
+                      ),
+                      Positioned(
+                        top: 30,
+                        left: 28,
+                        right: 28,
+                        child: Container(
+                          height: 145,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black12,
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Image.asset(
+                            'assets/images/evm_logo_new.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                      const Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: Text(
+                          'Healing Virtually, Caring Globally',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 15,
+                            color: AppColors.black,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Card(
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s.get('lblAboutUs'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16)),
+                          const SizedBox(height: 8),
+                          Text(s.get('Aboutus')),
+                          const Divider(height: 24),
+                          ListTile(
+                            leading: const Icon(Icons.phone,
+                                color: AppColors.darkBlue),
+                            title: Text(s.get('lblSupportNo')),
+                            onTap: () => launchUrl(
+                              Uri.parse('tel:${s.get('lblSupportNo')}'),
+                            ),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.email,
+                                color: AppColors.darkBlue),
+                            title: Text(s.get('lblEmailAboutUs')),
+                            onTap: () => launchUrl(Uri.parse(
+                                'mailto:info@ethiovirtualmed.com?subject=Subject&body=Body')),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.language,
+                                color: AppColors.darkBlue),
+                            title: const Text('https://evmcare.com/'),
+                            onTap: () => launchUrl(
+                              Uri.parse('https://evmcare.com/'),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

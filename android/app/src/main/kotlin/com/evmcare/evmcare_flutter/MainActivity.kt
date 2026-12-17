@@ -37,7 +37,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "showCallEndDialog" -> {
                         val message = call.argument<String>("message")
                         val active = ChimeVideoCallActivity.instance
-                        if (active != null) {
+                        if (active != null && !active.isFinishing) {
                             active.showCallEndDialog(message)
                             result.success(true)
                         } else {

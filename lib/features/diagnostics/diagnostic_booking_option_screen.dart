@@ -174,6 +174,37 @@ class _DiagnosticBookingOptionScreenState
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
+      if (_purchasedPlanLabId != 0) {
+        final genRes = await ApiClient.instance.post(
+          ApiEndpoints.paymentTransactionGenerate,
+          body: {
+            'item_name': _isImaging
+                ? 'Imaging Center Appointment'
+                : 'Laboratory Appointment',
+            'item_type': 5,
+            'membership_plan_purchased_id': _purchasedPlanLabId,
+            'membership_plan_id': _membershipPlanId,
+            'test_category_ids': _testCategoryIds,
+            'currency_code': 'USD',
+            'slot_id': _slotId,
+            'provider_id': _providerId,
+            'patient_id':
+                _forFamily ? _selectedFamilyPatientId : AppPreferences.instance.id,
+          },
+        );
+        if (!mounted) return;
+        LoadingDialog.hide(context);
+        if (genRes is Map &&
+            int.tryParse(genRes['response_code']?.toString() ?? '0') == 200) {
+          final obj = genRes['obj'];
+          final status = obj is Map ? (obj['status']?.toString() ?? '') : '';
+          if (status == 'ACCEPT' || obj is Map) {
+            widget.onNavigateDestination('InstituteAppointmentList');
+          }
+        }
+        return;
+      }
+
       final res = await ApiClient.instance.post(
         ApiEndpoints.slotsBooking,
         body: {
@@ -465,58 +496,115 @@ class _DiagnosticBookingOptionScreenState
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        children: [
-                          CheckboxListTile(
-                            value: _useWallet,
-                            onChanged: _walletAmount > 0 && _purchasedPlanLabId == 0
-                                ? (v) {
-                                    setState(() {
-                                      _useWallet = v ?? false;
-                                      _recomputePayable();
-                                    });
-                                  }
-                                : null,
-                            title: Text(
-                                '${s.get('lblUseWalletAmount')} (ETB $_walletAmount)'),
-                          ),
-                          ListTile(
-                            title: Text(s.get('lblPayUsing')),
-                            trailing: Text(
-                              _finalPayable == 0
-                                  ? s.get('lblWallet')
-                                  : s.get('lblSantimPay'),
+                  if (_purchasedPlanLabId == 0) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      color: Colors.white,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Ethiopia ${s.get('lblWallet')}',
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.darkBlue),
+                                  color: AppColors.primary),
                             ),
-                          ),
-                          const Divider(),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(s.get('lblTotalPayable'),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: _useWallet,
+                              onChanged: _walletAmount > 0
+                                  ? (v) {
+                                      setState(() {
+                                        _useWallet = v ?? false;
+                                        _recomputePayable();
+                                      });
+                                    }
+                                  : null,
+                              title: Text(s.get('lblUseWalletAmount')),
+                              secondary: Text('ETB $_walletAmount',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.bold)),
-                              Text(
-                                'ETB $_finalPayable',
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.darkBlue)),
+                            ),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('${s.get('lblPayUsing')} ^'),
+                              trailing: Text(
+                                _finalPayable == 0
+                                    ? s.get('lblWallet')
+                                    : (_paymentSelectionMethod == 1
+                                        ? s.get('lblSantimPay')
+                                        : 'WeBirr'),
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: AppColors.green,
-                                ),
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.darkBlue),
+                              ),
+                              onTap: _finalPayable == 0
+                                  ? null
+                                  : () async {
+                                      await showModalBottomSheet<void>(
+                                        context: context,
+                                        builder: (ctx) => Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            ListTile(
+                                              title: Text(s.get('lblSantimPay')),
+                                              onTap: () {
+                                                setState(() =>
+                                                    _paymentSelectionMethod =
+                                                        1);
+                                                Navigator.of(ctx).pop();
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                            ),
+                            const Divider(),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(s.get('lblConsultationFee')),
+                                Text('ETB ${_totalPrice.round()}'),
+                              ],
+                            ),
+                            if (_useWallet) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(s.get('lblWalletAmount')),
+                                  Text(
+                                      '- ETB ${(_totalPrice.round() - _finalPayable).clamp(0, _totalPrice.round())}'),
+                                ],
                               ),
                             ],
-                          ),
-                        ],
+                            const Divider(),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(s.get('lblTotalPayable'),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold)),
+                                Text(
+                                  'ETB $_finalPayable',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: AppColors.green,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 16),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
@@ -525,7 +613,7 @@ class _DiagnosticBookingOptionScreenState
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: _payNow,
-                    child: Text(_finalPayable == 0
+                    child: Text(_purchasedPlanLabId != 0 || _finalPayable == 0
                         ? s.get('lblBookNow')
                         : s.get('lblPayNow')),
                   ),

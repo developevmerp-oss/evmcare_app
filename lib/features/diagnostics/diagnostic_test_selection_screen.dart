@@ -170,7 +170,6 @@ class _DiagnosticTestSelectionScreenState
                             final id =
                                 int.tryParse(t['id']?.toString() ?? '0') ?? 0;
                             final name = t['name']?.toString() ?? '';
-                            final desc = t['description']?.toString() ?? '';
                             final checked = _selectedItems.containsKey(id);
 
                             return Card(
@@ -183,11 +182,6 @@ class _DiagnosticTestSelectionScreenState
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600),
                                 ),
-                                subtitle: desc.isNotEmpty && desc != 'null'
-                                    ? Text(desc,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis)
-                                    : null,
                                 onChanged: (v) {
                                   setState(() {
                                     if (v == true) {
@@ -214,7 +208,11 @@ class _DiagnosticTestSelectionScreenState
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: _apply,
-                child: Text(s.get('lblApplyFilter')),
+                child: Text(
+                  widget.isImaging
+                      ? s.get('lblSearchImagingCenters')
+                      : s.get('lblSearchLaboratoryCenters'),
+                ),
               ),
             ),
           ),

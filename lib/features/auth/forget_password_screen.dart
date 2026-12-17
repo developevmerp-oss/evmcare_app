@@ -40,12 +40,12 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
       LoadingDialog.hide(context);
       if (res is Map && res.containsKey('msg')) {
         showToast(context, res['msg'].toString());
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => ForgetPassword2Screen(mobile: mobile),
+          ),
+        );
       }
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => ForgetPassword2Screen(mobile: mobile),
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -61,55 +61,185 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.white,
       body: Column(
         children: [
-          EvmAppHeader(
-            title: s.get('lblForgotPassword'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _mobileCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblMobile'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 270,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          height: 180,
+                          width: double.infinity,
+                          padding: EdgeInsets.only(
+                              top: MediaQuery.of(context).padding.top + 14),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(40),
+                              bottomRight: Radius.circular(40),
+                            ),
+                          ),
+                          child: Text(
+                            s.get('lblForgetPasswordAllCaps'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.darkBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          child: Image.asset(
+                            'assets/images/plus_1.png',
+                            width: 175,
+                            height: 175,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
                         ),
-                        onPressed: _sendOtp,
-                        child: Text(s.get('lblGenerateVerificationCode')),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(s.get('lblLogin')),
-                      ),
-                    ],
+                        Positioned(
+                          top: 82,
+                          left: 28,
+                          right: 28,
+                          child: Container(
+                            height: 150,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 10,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Image.asset(
+                                'assets/images/evm_logo_new.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Text(
+                            'Healing Virtually, Caring Globally',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 15,
+                              color: AppColors.black,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 36, 24, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const SizedBox(
+                              width: 50,
+                              child: Text(
+                                '+251',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.red,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: _mobileCtrl,
+                                keyboardType: TextInputType.phone,
+                                maxLength: 9,
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  hintText: s.get('lblMobile'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: AppColors.greyBorder),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            onPressed: _sendOtp,
+                            child: Text(s.get('lblGenerateVerificationCode')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 24, top: 8),
+            child: InkWell(
+              onTap: () => Navigator.of(context).pop(),
+              child: Row(
+                children: [
+                  Container(width: 80, height: 7.5, color: AppColors.blue),
+                  Expanded(
+                    child: Text(
+                      s.get('lblGoToLogin'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                  Container(width: 80, height: 7.5, color: AppColors.blue),
+                ],
               ),
             ),
           ),
@@ -168,6 +298,10 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.jsonBody?['msg']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -206,8 +340,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
       LoadingDialog.hide(context);
       if (res is Map && res.containsKey('msg')) {
         showToast(context, res['msg'].toString());
+        Navigator.of(context).pop();
       }
-      Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -223,104 +357,272 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.white,
       body: Column(
         children: [
-          EvmAppHeader(
-            title: s.get('lblForgotPassword'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
-                        initialValue: widget.mobile,
-                        enabled: false,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblMobile'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 270,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          height: 180,
+                          width: double.infinity,
+                          padding: EdgeInsets.only(
+                              top: MediaQuery.of(context).padding.top + 14),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.only(
+                              bottomLeft: Radius.circular(40),
+                              bottomRight: Radius.circular(40),
+                            ),
+                          ),
+                          child: Text(
+                            s.get('lblForgetPasswordAllCaps'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _otpCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblOtp'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          child: Image.asset(
+                            'assets/images/plus_1.png',
+                            width: 175,
+                            height: 175,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _newPassCtrl,
-                        obscureText: _obscure1,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblNewPassword'),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscure1
-                                ? Icons.visibility_off
-                                : Icons.visibility),
-                            onPressed: () =>
-                                setState(() => _obscure1 = !_obscure1),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _confirmPassCtrl,
-                        obscureText: _obscure2,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblConfirmPassword'),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscure2
-                                ? Icons.visibility_off
-                                : Icons.visibility),
-                            onPressed: () =>
-                                setState(() => _obscure2 = !_obscure2),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                        Positioned(
+                          top: 82,
+                          left: 28,
+                          right: 28,
+                          child: Container(
+                            height: 150,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 10,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Image.asset(
+                                'assets/images/evm_logo_new.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _resendOtp,
-                          child: Text(s.get('lblResendOtp')),
+                        const Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Text(
+                            'Healing Virtually, Caring Globally',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 15,
+                              color: AppColors.black,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.darkBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: _resetPassword,
-                        child: Text(s.get('lblSetPasswordAllCaps')),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const SizedBox(
+                              width: 50,
+                              child: Text(
+                                '+251',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.red,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: TextFormField(
+                                initialValue: widget.mobile,
+                                enabled: false,
+                                decoration: InputDecoration(
+                                  hintText: s.get('lblMobile'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _newPassCtrl,
+                                obscureText: _obscure1,
+                                decoration: InputDecoration(
+                                  hintText: s.get('Password'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  suffixIcon: IconButton(
+                                    icon: Icon(_obscure1
+                                        ? Icons.visibility_off
+                                        : Icons.visibility),
+                                    onPressed: () =>
+                                        setState(() => _obscure1 = !_obscure1),
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _confirmPassCtrl,
+                                obscureText: _obscure2,
+                                decoration: InputDecoration(
+                                  hintText: s.get('lblReTypePassword'),
+                                  filled: true,
+                                  fillColor: const Color(0xFFF7F8FA),
+                                  suffixIcon: IconButton(
+                                    icon: Icon(_obscure2
+                                        ? Icons.visibility_off
+                                        : Icons.visibility),
+                                    onPressed: () =>
+                                        setState(() => _obscure2 = !_obscure2),
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('* ',
+                                style: TextStyle(
+                                    color: AppColors.red,
+                                    fontWeight: FontWeight.bold)),
+                            Expanded(
+                              child: Text(
+                                s.get('lblPasswordCriteria'),
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppColors.greyDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _otpCtrl,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            hintText: s.get('lblVerificationCode'),
+                            filled: true,
+                            fillColor: const Color(0xFFF7F8FA),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _resendOtp,
+                            child: Text(
+                              s.get('lblResendVerificationCode'),
+                              style: const TextStyle(color: AppColors.red),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            onPressed: _resetPassword,
+                            child: Text(s.get('lblSetPasswordAllCaps')),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 24, top: 8),
+            child: InkWell(
+              onTap: () => Navigator.of(context).pop(),
+              child: Row(
+                children: [
+                  Container(width: 80, height: 7.5, color: AppColors.blue),
+                  Expanded(
+                    child: Text(
+                      s.get('lblGoToLogin'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                  Container(width: 80, height: 7.5, color: AppColors.blue),
+                ],
               ),
             ),
           ),

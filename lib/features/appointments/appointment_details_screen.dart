@@ -360,31 +360,96 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                       // Provider / Homecare Card
                       Card(
                         color: Colors.white,
-                        child: ListTile(
-                          leading: AuthNetworkImage(
-                            endpoint: _picEndpoint(),
-                            queryParams: {
-                              'userId': _providerId,
-                              'docType':
-                                  _type == 6 ? 'InstitutePic' : 'ProfilePic',
-                            },
-                            placeholderAsset: _type == 6
-                                ? 'assets/images/homecare_default_profile_image.png'
-                                : 'assets/images/doctor_profile.png',
-                            width: 54,
-                            height: 54,
-                            circular: _type != 6,
-                          ),
-                          title: Text(
-                            '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
-                                .trim(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${b['speciality'] ?? ''}\n${b['slot_date'] ?? ''} • $curr ${b['fees'] ?? 0}',
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              AuthNetworkImage(
+                                endpoint: _picEndpoint(),
+                                queryParams: {
+                                  'userId': _providerId,
+                                  'docType': _type == 6
+                                      ? 'InstitutePic'
+                                      : 'ProfilePic',
+                                },
+                                placeholderAsset: _type == 6
+                                    ? 'assets/images/homecare_default_profile_image.png'
+                                    : (_type == 2
+                                        ? 'assets/images/physician_profile.png'
+                                        : (_type == 3
+                                            ? 'assets/images/nursing_profile.png'
+                                            : 'assets/images/doctor_profile.png')),
+                                width: 64,
+                                height: 64,
+                                circular: _type != 6,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
+                                          .trim(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    if (_type != 6 &&
+                                        [b['qualification'], b['speciality']]
+                                            .where((e) =>
+                                                e != null &&
+                                                e.toString().isNotEmpty &&
+                                                e.toString() != 'null')
+                                            .isNotEmpty)
+                                      Text(
+                                        [b['qualification'], b['speciality']]
+                                            .where((e) =>
+                                                e != null &&
+                                                e.toString().isNotEmpty &&
+                                                e.toString() != 'null')
+                                            .join(' - '),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.lightBlue),
+                                      ),
+                                    if (_type != 6 &&
+                                        (b['experience']?.toString() ?? '')
+                                            .isNotEmpty &&
+                                        b['experience'].toString() != 'null')
+                                      Text(
+                                        '${b['experience']} ${s.get('lblExYearDesc')}',
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.greyDark),
+                                      ),
+                                    Text(
+                                      '${b['slot_date'] ?? ''} • $curr ${b['fees'] ?? 0}',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    if ([b['city'], b['region'], b['country']]
+                                        .where((e) =>
+                                            e != null &&
+                                            e.toString().isNotEmpty &&
+                                            e.toString() != 'null')
+                                        .isNotEmpty)
+                                      Text(
+                                        [b['city'], b['region'], b['country']]
+                                            .where((e) =>
+                                                e != null &&
+                                                e.toString().isNotEmpty &&
+                                                e.toString() != 'null')
+                                            .join(', '),
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.greyDark),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -404,14 +469,6 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                       color: AppColors.primary),
                                 ),
                                 Text(_detail!['diagnosis']?.toString() ?? '-'),
-                                const Divider(),
-                                Text(
-                                  s.get('lblPersonalNotes'),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary),
-                                ),
-                                Text(_detail!['notes']?.toString() ?? '-'),
                                 if (!noMedReq && _type != 6) ...[
                                   const Divider(),
                                   Row(
@@ -458,9 +515,9 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                   Text(
                                       '${s.get('lblBooked')}: $_bookedFollowUpDate')
                                 else if (_followUpSlots.isEmpty)
-                                  Text(s.get('lblAppointmentHasMissed'),
+                                  Text(s.get('lblSlotNotAvailable'),
                                       style: const TextStyle(
-                                          color: AppColors.red))
+                                          color: AppColors.greyDark))
                                 else ...[
                                   DropdownButtonFormField<int>(
                                     value: _selectedFollowUpSlotId,
@@ -527,6 +584,17 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                               int.tryParse(
                                                   x['id']?.toString() ?? '0') ==
                                               _selectedFollowUpSlotId);
+                                      final st = int.tryParse(
+                                              match['start_time']?.toString() ??
+                                                  '0') ??
+                                          0;
+                                      final hh =
+                                          (st ~/ 4).toString().padLeft(2, '0');
+                                      final mm = ((st % 4) * 15)
+                                          .toString()
+                                          .padLeft(2, '0');
+                                      final followDatePart =
+                                          followUpEnd.split(' ').first;
                                       Navigator.of(context).push(
                                         MaterialPageRoute(
                                           builder: (_) =>
@@ -538,8 +606,17 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                               'fees': match['consultation_fees'] ??
                                                   '0',
                                               'slot_date':
-                                                  '$followUpEnd $_selectedFollowUpTime',
-                                              'time': followUpEnd,
+                                                  '$followDatePart $hh:$mm:00',
+                                              'slot_datetime':
+                                                  '$followDatePart $hh:$mm:00',
+                                              'time': _selectedFollowUpTime,
+                                              'follow_up_appointment_no': b[
+                                                      'follow_up_appointment_no'] ??
+                                                  1,
+                                              'country_id': b['country_id'] ??
+                                                  b['nationality_id'] ??
+                                                  1,
+                                              'date_time': followDatePart,
                                               'from_appointment_id': apptId,
                                             },
                                             onNavigateDestination:
@@ -557,7 +634,22 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                         ),
                       ],
                       // Pharmacy section
-                      if (_type != 6 && !noMedReq && _pharmacy != null) ...[
+                      if (_type != 6 && (noMedReq || _pharmacy == null)) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: ListTile(
+                            title: Text(s.get('lblPrescription'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary)),
+                            subtitle:
+                                Text(s.get('lblNoPharmacyTestPrescriptionNeeded')),
+                          ),
+                        ),
+                      ] else if (_type != 6 &&
+                          !noMedReq &&
+                          _pharmacy != null) ...[
                         const SizedBox(height: 10),
                         Card(
                           color: Colors.white,
@@ -566,13 +658,64 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  _pharmacy!['store_name']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _pharmacy!['store_name']?.toString() ??
+                                            '',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                    if (pharmStatus >= 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: pharmStatus == 3
+                                              ? AppColors.green
+                                              : AppColors.darkBlue,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          pharmStatus == 0
+                                              ? s.get('lblPending')
+                                              : pharmStatus == 1
+                                                  ? 'Prescription Accepted'
+                                                  : pharmStatus == 2
+                                                      ? 'Ready For Pickup'
+                                                      : 'Delivered',
+                                          style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11),
+                                        ),
+                                      ),
+                                  ],
                                 ),
+                                if ((_pharmacy!['public_contact_no']
+                                            ?.toString() ??
+                                        '')
+                                    .isNotEmpty)
+                                  Text(_pharmacy!['public_contact_no']
+                                      .toString()),
                                 Text(
-                                    '${_pharmacy!['street'] ?? ''}, ${_pharmacy!['city'] ?? ''}'),
+                                  [
+                                    _pharmacy!['shop_no'],
+                                    _pharmacy!['street'],
+                                    _pharmacy!['city'],
+                                    _pharmacy!['region'],
+                                    _pharmacy!['country'],
+                                  ]
+                                      .where((e) =>
+                                          e != null &&
+                                          e.toString().isNotEmpty &&
+                                          e.toString() != 'null')
+                                      .join(', '),
+                                ),
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
@@ -583,7 +726,8 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                         onPressed: () =>
                                             _withdrawPharmacyPrescription(
                                                 apptId),
-                                        child: Text(s.get('lblWithdrawPrescription')),
+                                        child: Text(
+                                            s.get('lblWithdrawPrescription')),
                                       ),
                                     const Spacer(),
                                     TextButton(
@@ -622,7 +766,20 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                         ),
                       ],
                       // Lab Prescriptions
-                      if (_type != 6 &&
+                      if (_type != 6 && (noLabReq || _labPrescriptions.isEmpty)) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: ListTile(
+                            title: Text(s.get('lblLabPrescription'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary)),
+                            subtitle:
+                                Text(s.get('lblNoLabTestPrescriptionNeeded')),
+                          ),
+                        ),
+                      ] else if (_type != 6 &&
                           !noLabReq &&
                           _labPrescriptions.isNotEmpty) ...[
                         const SizedBox(height: 10),
@@ -649,6 +806,20 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                       ],
                       // Imaging Prescriptions
                       if (_type != 6 &&
+                          (noImgReq || _imagingPrescriptions.isEmpty)) ...[
+                        const SizedBox(height: 10),
+                        Card(
+                          color: Colors.white,
+                          child: ListTile(
+                            title: Text(s.get('lblImagingPrescription'),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary)),
+                            subtitle: Text(
+                                s.get('lblNoImagingTestPrescriptionNeeded')),
+                          ),
+                        ),
+                      ] else if (_type != 6 &&
                           !noImgReq &&
                           _imagingPrescriptions.isNotEmpty) ...[
                         const SizedBox(height: 10),

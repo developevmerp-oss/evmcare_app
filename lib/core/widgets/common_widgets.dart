@@ -84,6 +84,7 @@ class AuthNetworkImage extends StatefulWidget {
   final bool circular;
   final String requestType;
   final Uint8List? initialBytes;
+  final BorderRadius? borderRadius;
 
   const AuthNetworkImage({
     super.key,
@@ -96,6 +97,7 @@ class AuthNetworkImage extends StatefulWidget {
     this.circular = false,
     this.requestType = 'Patient',
     this.initialBytes,
+    this.borderRadius,
   });
 
   @override
@@ -173,7 +175,7 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
       return ClipOval(child: img);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: widget.borderRadius ?? BorderRadius.circular(8),
       child: img,
     );
   }

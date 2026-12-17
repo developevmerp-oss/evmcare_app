@@ -170,7 +170,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
           final orderId = genObj['order_id']?.toString() ?? '';
 
           if (_paymentSelectionMethod == 1 || _paymentSelectionMethod == 2) {
-            Navigator.of(context).push(
+            Navigator.of(context).pushReplacement(
               MaterialPageRoute(
                 builder: (_) => PaymentWebViewScreen(
                   webIrrId: paymentTxId,
@@ -262,7 +262,12 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                               groupValue: _forFamily,
                               title: Text(s.get('lblFamilyMember')),
                               onChanged: (_) {
-                                setState(() => _forFamily = true);
+                                setState(() {
+                                  _forFamily = true;
+                                  _selectedFamilyPatientId = 0;
+                                  _selectedWalletId = 0;
+                                  _wallets = [];
+                                });
                                 _loadFamilies();
                               },
                             ),
@@ -289,7 +294,10 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             }),
                           ],
                           onChanged: (v) {
-                            setState(() => _selectedFamilyPatientId = v ?? 0);
+                            setState(() {
+                              _selectedFamilyPatientId = v ?? 0;
+                              _selectedWalletId = 0;
+                            });
                             if (_selectedFamilyPatientId != 0) {
                               _loadWallets(_selectedFamilyPatientId);
                             }
@@ -298,7 +306,11 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                         const SizedBox(height: 12),
                       ],
                       DropdownButtonFormField<int>(
-                        value: _selectedWalletId,
+                        value: _wallets.any((w) =>
+                                int.tryParse(w['id']?.toString() ?? '0') ==
+                                _selectedWalletId)
+                            ? _selectedWalletId
+                            : 0,
                         isExpanded: true,
                         items: [
                           DropdownMenuItem(
@@ -306,10 +318,14 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                           ..._wallets.map((w) {
                             final id =
                                 int.tryParse(w['id']?.toString() ?? '0') ?? 0;
+                            final cid = int.tryParse(
+                                    w['country_id']?.toString() ?? '1') ??
+                                1;
+                            final curr = cid == 1 ? s.get('lblETB') : 'USD';
                             return DropdownMenuItem(
                               value: id,
                               child: Text(
-                                  '${w['country'] ?? ''} (${w['amount'] ?? 0})'),
+                                  '${w['country'] ?? ''} - $curr ${w['amount'] ?? 0}'),
                             );
                           }),
                         ],
@@ -363,7 +379,9 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
                           onPressed: _payNow,
-                          child: Text(s.get('lblPayNow')),
+                          child: Text(
+                            '${_selectedCountryId == 1 ? s.get('lblETB') : 'USD'} ${_amountCtrl.text.trim()}  ${s.get('lblPayNow')}',
+                          ),
                         ),
                       ],
                     ],

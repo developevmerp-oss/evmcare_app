@@ -1,6 +1,18 @@
 // Generated from Android values/strings.xml and values-am/strings.xml
 const Map<String, String> kEnStrings = {
   'app_name': 'EVM Care',
+  'lblAppointmentLocation': 'Appointment Location',
+  'lblBookedviaHealthcarePlan': 'Booked via Healthcare Plan',
+  'lblConsultationFee': 'Consultation Fee',
+  'lblHospitals': 'Hospitals/Clinics',
+  'lblHowToUseWallet': 'How to use Wallet?',
+  'lblInstantRefund': 'Instant Refund',
+  'lblLaboratoryCenter': 'Laboratory Center',
+  'lblReasonForCancellation': 'Reason for Cancellation',
+  'lblSearchSelectedImageScans': 'Search Selected Image Scans',
+  'lblSearchSelectedTests': 'Search Selected Tests',
+  'lblWithin7Days': 'Within 7 Days',
+  'lblYearsOfExperience': 'Years of Experience',
   'title_activity_fullscreen': 'FullscreenActivity',
   'dummy_button': 'Dummy Button',
   'dummy_content': 'DUMMY\nCONTENT',
@@ -938,6 +950,7 @@ const Map<String, String> kEnStrings = {
   'lblHomecarePackage': 'Homecare Package',
   'lblStartDate': 'Start Date',
   'lblSlotDateTime': 'Slot Date-Time',
+  'lblProfessionals': 'Professionals',
   'hello_blank_fragment': 'Hello blank fragment',
   'first_fragment_label': 'First Fragment',
   'second_fragment_label': 'Second Fragment',
@@ -1789,4 +1802,5 @@ const Map<String, String> kAmStrings = {
   'lblHomecarePackage': 'የቤት እንክብካቤ ፓኬጅ',
   'lblStartDate': 'የመጀመሪያ ቀን',
   'lblSlotDateTime': 'የቀጠሮ ቀን - ሰዓት',
+  'lblProfessionals': 'ባለሙያዎች',
 };

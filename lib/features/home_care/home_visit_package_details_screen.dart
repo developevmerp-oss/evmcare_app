@@ -25,10 +25,9 @@ class _HomeVisitPackageDetailsScreenState
   Map<String, dynamic>? _packageDetail;
   Map<String, dynamic>? _instituteDetail;
   List<Map<String, dynamic>> _visits = [];
-  List<Map<String, dynamic>> _notes = [];
   List<Map<String, dynamic>> _docs = [];
 
-  int _selectedTab = 0; // 0=Details, 1=Visits, 2=Notes, 3=Docs
+  int _selectedTab = 0; // 0=Info, 1=Visits, 2=Docs/Notes
 
   int get _listId =>
       int.tryParse(widget.detailsBundle['list_id']?.toString() ?? '0') ?? 0;
@@ -81,22 +80,15 @@ class _HomeVisitPackageDetailsScreenState
         setState(() {
           _visits = (res['obj'] as List)
               .map((e) => Map<String, dynamic>.from(e as Map))
+              .where((v) {
+                final pid =
+                    int.tryParse(v['provider_id']?.toString() ?? '-1') ?? -1;
+                return pid != -1 && pid != 0;
+              })
               .toList();
         });
       }
-    } else if (tab == 2 && _notes.isEmpty) {
-      final res = await ApiClient.instance.post(
-        ApiEndpoints.homeVisitPackageNoteList,
-        body: {},
-      );
-      if (mounted && res is Map && res['obj'] is List) {
-        setState(() {
-          _notes = (res['obj'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        });
-      }
-    } else if (tab == 3 && _docs.isEmpty) {
+    } else if (tab == 2 && _docs.isEmpty) {
       final res = await ApiClient.instance.post(
         ApiEndpoints.homeVisitPackageDocList,
         body: {'institute_package_bookings_id': _listId},
@@ -204,7 +196,7 @@ class _HomeVisitPackageDetailsScreenState
               child: Row(
                 children: [
                   ChoiceChip(
-                    label: Text(s.get('lblViewDetails')),
+                    label: Text(s.get('lblInfo')),
                     selected: _selectedTab == 0,
                     onSelected: (_) => _loadTab(0),
                   ),
@@ -216,15 +208,9 @@ class _HomeVisitPackageDetailsScreenState
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
-                    label: const Text('Notes'),
+                    label: Text(s.get('lblDocsNotes')),
                     selected: _selectedTab == 2,
                     onSelected: (_) => _loadTab(2),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Docs & Notes'),
-                    selected: _selectedTab == 3,
-                    onSelected: (_) => _loadTab(3),
                   ),
                 ],
               ),
@@ -289,78 +275,104 @@ class _HomeVisitPackageDetailsScreenState
                   ],
                 ],
                 if (_selectedTab == 1)
-                  ..._visits.map((v) {
-                    final comp = int.tryParse(
-                            v['completion_status']?.toString() ?? '0') ??
-                        0;
-                    final title =
-                        '${v['provider_type_initial'] ?? ''} ${v['provider_name'] ?? ''}'
-                            .trim();
-                    final dt = DateTimeUtils.formatAppointmentDateTime(
-                        v['slot_datetime']?.toString());
-                    return Card(
-                      color: Colors.white,
-                      child: ListTile(
-                        title: Text(title),
-                        subtitle: Text('${v['provider_speciality'] ?? ''}\n$dt'),
-                        trailing: ElevatedButton(
-                          onPressed: comp == 0
-                              ? null
-                              : () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => HomeVisitDetailsScreen(
-                                        detailsBundle: {
-                                          'isComeFromMainList': false,
-                                          'id': v['id'],
-                                          'list_id': _listId,
-                                          'institute_package_id': _pkgId,
-                                          'institute_id': _instId,
-                                          'title': title,
-                                          'speciality':
-                                              v['provider_speciality'],
-                                          'dateTime': dt,
-                                          'desc': v['agenda'],
-                                        },
-                                      ),
-                                    ),
-                                  );
-                                },
-                          child: Text(comp == 0
-                              ? s.get('lblVisitPending')
-                              : s.get('lblViewDetails')),
-                        ),
+                  if (_visits.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(s.get('lblNoVisitsScheduleCreated')),
                       ),
-                    );
-                  }),
-                if (_selectedTab == 2)
-                  ..._notes.map((n) => Card(
+                    )
+                  else
+                    ..._visits.map((v) {
+                      final comp = int.tryParse(
+                              v['completion_status']?.toString() ?? '0') ??
+                          0;
+                      final title =
+                          '${v['provider_type_initial'] ?? ''} ${v['provider_name'] ?? ''}'
+                              .trim();
+                      final dt = DateTimeUtils.formatAppointmentDateTime(
+                          v['slot_datetime']?.toString());
+                      final qualSpec = [
+                        v['provider_qualification'],
+                        v['provider_speciality'],
+                      ]
+                          .where((e) =>
+                              e != null &&
+                              e.toString().isNotEmpty &&
+                              e.toString() != 'null')
+                          .join(' - ');
+                      return Card(
                         color: Colors.white,
                         child: ListTile(
-                          title: Text(n['title']?.toString() ?? ''),
-                          subtitle: Text(
-                              '${n['note'] ?? ''}\n${n['provider_type_initial'] ?? ''} ${n['provider_name'] ?? ''} • ${n['visit_date'] ?? ''}'),
+                          title: Text(title),
+                          subtitle: Text('$qualSpec\n$dt'),
+                          trailing: ElevatedButton(
+                            onPressed: comp == 0
+                                ? null
+                                : () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => HomeVisitDetailsScreen(
+                                          detailsBundle: {
+                                            'isComeFromMainList': false,
+                                            'id': v['id'],
+                                            'list_id': _listId,
+                                            'institute_package_id': _pkgId,
+                                            'institute_id': _instId,
+                                            'title': title,
+                                            'speciality':
+                                                v['provider_speciality'],
+                                            'dateTime': dt,
+                                            'desc': v['agenda'],
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  },
+                            child: Text(comp == 0
+                                ? s.get('lblVisitPending')
+                                : s.get('lblViewDetails')),
+                          ),
                         ),
-                      )),
-                if (_selectedTab == 3)
-                  ..._docs.map((d) {
-                    final docId =
-                        int.tryParse(d['document_id']?.toString() ?? '0') ?? 0;
-                    return Card(
-                      color: Colors.white,
-                      child: ListTile(
-                        title: Text(d['title']?.toString() ?? ''),
-                        subtitle: Text(d['description']?.toString() ?? ''),
-                        trailing: docId != 0
-                            ? IconButton(
-                                icon: const Icon(Icons.download,
-                                    color: AppColors.darkBlue),
-                                onPressed: () => _downloadDoc(docId),
-                              )
-                            : null,
+                      );
+                    }),
+                if (_selectedTab == 2)
+                  if (_docs.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(s.get('lblNoDocsNotesUploadedYet')),
                       ),
-                    );
-                  }),
+                    )
+                  else
+                    ..._docs.map((d) {
+                      final docId =
+                          int.tryParse(d['document_id']?.toString() ?? '0') ??
+                              0;
+                      final fileName = d['file_name']?.toString() ?? 'null';
+                      final canDownload = docId != 0 &&
+                          fileName.isNotEmpty &&
+                          fileName != 'null';
+                      final ts = DateTimeUtils.utcToEatFormatted(
+                          d['created_timestamp']?.toString(),
+                          outputPattern: 'MM/dd/yyyy');
+                      return Card(
+                        color: Colors.white,
+                        child: ListTile(
+                          title: Text(d['title']?.toString() ?? ''),
+                          subtitle: Text(
+                            '${d['description'] ?? ''}\n${s.get('lblBy')}: ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} • $ts',
+                          ),
+                          trailing: canDownload
+                              ? IconButton(
+                                  icon: const Icon(Icons.download,
+                                      color: AppColors.darkBlue),
+                                  onPressed: () => _downloadDoc(docId),
+                                )
+                              : null,
+                        ),
+                      );
+                    }),
               ],
             ),
           ),

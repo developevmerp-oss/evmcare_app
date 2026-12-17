@@ -5,8 +5,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/common_widgets.dart';
-import 'diagnostic_center_list_screen.dart';
 import 'diagnostic_test_selection_screen.dart';
 
 /// Exact port of `Fragment_Laboratory_Filter` (isImaging=false) and `Fragment_Imagine_Center_Filter` (isImaging=true).
@@ -15,6 +15,7 @@ class DiagnosticFilterScreen extends StatefulWidget {
   final List<int>? initialKeys;
   final List<String>? initialValues;
   final VoidCallback onMenuPressed;
+  final VoidCallback? onBack;
   final void Function(String destination, {Map<String, dynamic>? args})
       onNavigateDestination;
 
@@ -24,6 +25,7 @@ class DiagnosticFilterScreen extends StatefulWidget {
     this.initialKeys,
     this.initialValues,
     required this.onMenuPressed,
+    this.onBack,
     required this.onNavigateDestination,
   });
 
@@ -32,7 +34,6 @@ class DiagnosticFilterScreen extends StatefulWidget {
 }
 
 class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
-  final _nameCtrl = TextEditingController();
   List<Map<String, dynamic>> _regions = [];
   List<Map<String, dynamic>> _cities = [];
 
@@ -48,7 +49,7 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = DateTimeUtils.currentEatNow();
     final todayStr = '${now.month}/${now.day}/${now.year}';
     final prefs = AppPreferences.instance;
     _selectedRegionId = prefs.getInt('${_prefix}_filter_selected_region_id', 0);
@@ -70,12 +71,6 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
 
     _loadRegions();
     _checkLocation();
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _checkLocation() async {
@@ -194,33 +189,9 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
     }
   }
 
-  Future<void> _clearFilter() async {
-    _nameCtrl.clear();
-    setState(() {
-      _selectedRegionId = 0;
-      _selectedCityId = 0;
-      _selectedRadius = 0;
-    });
-    final prefs = AppPreferences.instance;
-    await prefs.setInt('${_prefix}_filter_selected_region_id', 0);
-    await prefs.setInt('${_prefix}_filter_selected_city_id', 0);
-    await prefs.remove('${_prefix}_selected_radius');
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DiagnosticCenterListScreen(
-          isImaging: widget.isImaging,
-          onMenuPressed: widget.onMenuPressed,
-          onNavigateDestination: widget.onNavigateDestination,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final showRadius = widget.initialKeys != null;
     final title = widget.isImaging
         ? s.get('lblImagineCenterListTitle')
         : s.get('lblLaboratoryListTitle');
@@ -232,6 +203,7 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
           EvmAppHeader(
             title: title,
             onMenu: widget.onMenuPressed,
+            onBack: widget.onBack,
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -304,28 +276,26 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedCityId = v ?? 0),
                       ),
-                      if (showRadius) ...[
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
-                          value: _selectedRadius,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblRadius'),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 0, child: Text('Select Radius')),
-                            DropdownMenuItem(value: 1, child: Text('1 Km')),
-                            DropdownMenuItem(value: 2, child: Text('2 Km')),
-                            DropdownMenuItem(value: 3, child: Text('3 Km')),
-                            DropdownMenuItem(value: 4, child: Text('4 Km')),
-                            DropdownMenuItem(value: 5, child: Text('5 Km')),
-                          ],
-                          onChanged: (v) =>
-                              setState(() => _selectedRadius = v ?? 0),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int>(
+                        value: _selectedRadius,
+                        decoration: InputDecoration(
+                          labelText: s.get('lblRadius'),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
-                      ],
+                        items: const [
+                          DropdownMenuItem(
+                              value: 0, child: Text('Select Radius')),
+                          DropdownMenuItem(value: 1, child: Text('1 Km')),
+                          DropdownMenuItem(value: 2, child: Text('2 Km')),
+                          DropdownMenuItem(value: 3, child: Text('3 Km')),
+                          DropdownMenuItem(value: 4, child: Text('4 Km')),
+                          DropdownMenuItem(value: 5, child: Text('5 Km')),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _selectedRadius = v ?? 0),
+                      ),
                       const SizedBox(height: 12),
                       ListTile(
                         shape: RoundedRectangleBorder(
@@ -341,7 +311,7 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                           ),
                         ),
                         onTap: () async {
-                          final now = DateTime.now();
+                          final now = DateTimeUtils.currentEatNow();
                           final picked = await showDatePicker(
                             context: context,
                             initialDate: now,
@@ -357,26 +327,18 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                         },
                       ),
                       const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _clearFilter,
-                              child: Text(s.get('lblClearFilter')),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.darkBlue,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: _applyFilter,
-                              child: Text(s.get('lblApplyFilter')),
-                            ),
-                          ),
-                        ],
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.darkBlue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: _applyFilter,
+                        child: Text(
+                          widget.isImaging
+                              ? s.get('lblSearchAvailableImageScans')
+                              : s.get('lblSearchAvailableTests'),
+                        ),
                       ),
                     ],
                   ),

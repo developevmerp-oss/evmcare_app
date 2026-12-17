@@ -17,22 +17,18 @@ class PharmacyFilterScreen extends StatefulWidget {
 
 class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
   final _nameCtrl = TextEditingController();
-  final _radiusCtrl = TextEditingController();
   List<Map<String, dynamic>> _regions = [];
   List<Map<String, dynamic>> _cities = [];
 
   int _selectedRegionId = 0;
   int _selectedCityId = 0;
   int _selectedRadius = 0;
-  String _selectedDate = '';
   String _latitude = '';
   String _longitude = '';
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _selectedDate = '${now.month}/${now.day}/${now.year}';
     final saved = AppPreferences.instance.getJsonMap('pharmacy_data');
     if (saved != null) {
       _nameCtrl.text = saved['store_name']?.toString() ?? '';
@@ -42,11 +38,6 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
       _selectedRadius =
           int.tryParse(saved['pharmacy_selected_radius']?.toString() ?? '0') ??
               0;
-      final r = saved['radius']?.toString() ?? '';
-      if (r.isNotEmpty) _radiusCtrl.text = r;
-      if ((saved['date']?.toString() ?? '').isNotEmpty) {
-        _selectedDate = saved['date'].toString();
-      }
       _latitude = saved['latitude']?.toString() ?? '';
       _longitude = saved['longitude']?.toString() ?? '';
     }
@@ -57,7 +48,6 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _radiusCtrl.dispose();
     super.dispose();
   }
 
@@ -194,40 +184,24 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                             setState(() => _selectedCityId = v ?? 0),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: _radiusCtrl,
-                        keyboardType: TextInputType.number,
+                      DropdownButtonFormField<int>(
+                        value: _selectedRadius,
                         decoration: InputDecoration(
                           labelText: s.get('lblRadius'),
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10)),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.grey),
-                        ),
-                        title: Text(s.get('lblSelectDate')),
-                        trailing: Text(_selectedDate,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        onTap: () async {
-                          final now = DateTime.now();
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: now,
-                            firstDate: DateTime(now.year, now.month, now.day),
-                            lastDate: DateTime(now.year + 2),
-                          );
-                          if (picked != null && mounted) {
-                            setState(() {
-                              _selectedDate =
-                                  '${picked.month}/${picked.day}/${picked.year}';
-                            });
-                          }
-                        },
+                        items: const [
+                          DropdownMenuItem(
+                              value: 0, child: Text('Select Radius')),
+                          DropdownMenuItem(value: 1, child: Text('1 Km')),
+                          DropdownMenuItem(value: 2, child: Text('2 Km')),
+                          DropdownMenuItem(value: 3, child: Text('3 Km')),
+                          DropdownMenuItem(value: 4, child: Text('4 Km')),
+                          DropdownMenuItem(value: 5, child: Text('5 Km')),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _selectedRadius = v ?? 0),
                       ),
                       const SizedBox(height: 20),
                       Row(
@@ -256,14 +230,9 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                                   'country_id': 1,
                                   'region_id': _selectedRegionId,
                                   'city_id': _selectedCityId,
-                                  'date': _selectedDate,
                                   'pharmacy_selected_radius': _selectedRadius,
                                   'latitude': _latitude,
                                   'longitude': _longitude,
-                                  if (_radiusCtrl.text.trim().isNotEmpty)
-                                    'radius':
-                                        int.tryParse(_radiusCtrl.text.trim()) ??
-                                            0,
                                 });
                                 if (mounted) Navigator.of(context).pop(true);
                               },

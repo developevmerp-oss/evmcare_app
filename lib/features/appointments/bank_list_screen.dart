@@ -24,7 +24,6 @@ class BankListScreen extends StatefulWidget {
 }
 
 class _BankListScreenState extends State<BankListScreen> {
-  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _banks = [];
   int _selectedBankId = 0;
   bool _loading = true;
@@ -33,12 +32,6 @@ class _BankListScreenState extends State<BankListScreen> {
   void initState() {
     super.initState();
     _loadBanks();
-  }
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _loadBanks() async {
@@ -137,13 +130,6 @@ class _BankListScreenState extends State<BankListScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? _banks
-        : _banks
-            .where((b) =>
-                (b['bank_name']?.toString() ?? '').toLowerCase().contains(q))
-            .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -153,32 +139,16 @@ class _BankListScreenState extends State<BankListScreen> {
             title: s.get('lblSelectBank'),
             onBack: () => Navigator.of(context).pop(false),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: s.get('lblSearch'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                fillColor: Colors.white,
-                filled: true,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
           Expanded(
             child: _loading
                 ? const EvmShimmerList(count: 5, height: 80)
-                : filtered.isEmpty
-                    ? Center(child: Text(s.get('lblRecordNotFound')))
+                : _banks.isEmpty
+                    ? Center(child: Text(s.get('lblNoDataFound')))
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        itemCount: filtered.length,
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _banks.length,
                         itemBuilder: (_, i) {
-                          final b = filtered[i];
+                          final b = _banks[i];
                           final id =
                               int.tryParse(b['id']?.toString() ?? '0') ?? 0;
                           final selected = _selectedBankId == id;
@@ -192,8 +162,8 @@ class _BankListScreenState extends State<BankListScreen> {
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold),
                               ),
-                              subtitle:
-                                  Text(b['account_number']?.toString() ?? ''),
+                              subtitle: Text(
+                                  '${s.get('lblAccountNo')} : ${b['account_number'] ?? ''}'),
                               trailing: selected
                                   ? const Icon(Icons.check_circle,
                                       color: AppColors.darkBlue)

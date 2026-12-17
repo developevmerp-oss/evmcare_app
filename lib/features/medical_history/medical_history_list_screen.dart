@@ -76,19 +76,6 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
           EvmAppHeader(
             title: s.get('lblMedicalHistoryListTitle'),
             onMenu: widget.onMenuPressed,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.add, color: Colors.white),
-                onPressed: () async {
-                  final added = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => const MedicalHistoryAddScreen(),
-                    ),
-                  );
-                  if (added == true) _loadHistory();
-                },
-              ),
-            ],
           ),
           Expanded(
             child: RefreshIndicator(
@@ -156,6 +143,39 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
                             );
                           },
                         ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () async {
+                final added = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => const MedicalHistoryAddScreen(),
+                  ),
+                );
+                if (added == true) _loadHistory();
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  s.get('lblAddMedicalHistory'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
             ),
           ),
         ],

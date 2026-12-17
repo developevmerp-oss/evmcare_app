@@ -21,6 +21,7 @@ class PharmacyFindScreen extends StatefulWidget {
 
 class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
   final List<Map<String, dynamic>> _items = [];
+  int _selectedRadius = 0;
   bool _loading = true;
   bool _hasMore = false;
   int _currentPage = 1;
@@ -28,6 +29,10 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
   @override
   void initState() {
     super.initState();
+    final saved = AppPreferences.instance.getJsonMap('pharmacy_data');
+    _selectedRadius =
+        int.tryParse(saved?['pharmacy_selected_radius']?.toString() ?? '0') ??
+            0;
     _loadPharmacies(isFirstLoad: true);
   }
 
@@ -41,9 +46,13 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
     }
 
     final saved = AppPreferences.instance.getJsonMap('pharmacy_data');
-    final now = DateTime.now();
+    final now = DateTimeUtils.currentEatNow();
     final currentDate = '${now.month}/${now.day}/${now.year}';
-    final startTime = DateTimeUtils.currentSlotIndex();
+    final savedDate = saved?['date']?.toString() ?? '';
+    final effectiveDate = savedDate.isEmpty ? currentDate : savedDate;
+    final startTime = (effectiveDate == currentDate)
+        ? DateTimeUtils.currentSlotIndex()
+        : 0;
 
     final body = <String, dynamic>{
       'status': 1,
@@ -51,6 +60,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
       'country_id': 1,
       'page_no': _currentPage,
       'start_time': startTime,
+      'filter_slot_date': effectiveDate,
     };
 
     if (saved != null) {
@@ -68,15 +78,9 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
       }
       final sigRadius = int.tryParse(saved['radius']?.toString() ?? '0') ?? 0;
       if (sigRadius != 0) body['signature_status'] = sigRadius;
-      final selRad =
-          int.tryParse(saved['pharmacy_selected_radius']?.toString() ?? '0') ??
-              0;
-      if (selRad != 0) body['radius'] = selRad;
-      body['filter_slot_date'] = (saved['date']?.toString() ?? '').isEmpty
-          ? currentDate
-          : saved['date'];
-    } else {
-      body['filter_slot_date'] = currentDate;
+      if (_selectedRadius != 0) body['radius'] = _selectedRadius;
+    } else if (_selectedRadius != 0) {
+      body['radius'] = _selectedRadius;
     }
 
     try {
@@ -192,10 +196,84 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                       builder: (_) => const PharmacyFilterScreen(),
                     ),
                   );
-                  if (changed == true) _loadPharmacies(isFirstLoad: true);
+                  if (changed == true) {
+                    final saved =
+                        AppPreferences.instance.getJsonMap('pharmacy_data');
+                    setState(() {
+                      _selectedRadius = int.tryParse(
+                              saved?['pharmacy_selected_radius']?.toString() ??
+                                  '0') ??
+                          0;
+                    });
+                    _loadPharmacies(isFirstLoad: true);
+                  }
                 },
               ),
             ],
+          ),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              children: [
+                Text(
+                  '${s.get('lblSearchWithin')}: ',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+                Expanded(
+                  child: DropdownButton<int>(
+                    isExpanded: true,
+                    value: _selectedRadius,
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('Select Radius')),
+                      DropdownMenuItem(value: 1, child: Text('1 Km')),
+                      DropdownMenuItem(value: 2, child: Text('2 Km')),
+                      DropdownMenuItem(value: 3, child: Text('3 Km')),
+                      DropdownMenuItem(value: 4, child: Text('4 Km')),
+                      DropdownMenuItem(value: 5, child: Text('5 Km')),
+                    ],
+                    onChanged: (v) async {
+                      _selectedRadius = v ?? 0;
+                      final saved =
+                          AppPreferences.instance.getJsonMap('pharmacy_data') ??
+                              {};
+                      saved['pharmacy_selected_radius'] = _selectedRadius;
+                      await AppPreferences.instance
+                          .setJsonMap('pharmacy_data', saved);
+                      _loadPharmacies(isFirstLoad: true);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.tune, size: 16),
+                  label: Text(s.get('lblFilters')),
+                  onPressed: () async {
+                    final changed = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => const PharmacyFilterScreen(),
+                      ),
+                    );
+                    if (changed == true) {
+                      final saved =
+                          AppPreferences.instance.getJsonMap('pharmacy_data');
+                      setState(() {
+                        _selectedRadius = int.tryParse(
+                                saved?['pharmacy_selected_radius']
+                                        ?.toString() ??
+                                    '0') ??
+                            0;
+                      });
+                      _loadPharmacies(isFirstLoad: true);
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           Expanded(
             child: RefreshIndicator(
@@ -313,16 +391,19 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                                                   ),
                                                 ),
                                               ),
-                                              if ((item['public_contact_no']
-                                                          ?.toString() ??
-                                                      '')
-                                                  .isNotEmpty)
-                                                Text(
-                                                  item['public_contact_no']
-                                                      .toString(),
-                                                  style: const TextStyle(
-                                                      fontSize: 12),
-                                                ),
+                                              Text(
+                                                (item['public_contact_no']
+                                                                ?.toString() ??
+                                                            '')
+                                                        .isNotEmpty &&
+                                                    item['public_contact_no']
+                                                            .toString() !=
+                                                        'null'
+                                                    ? 'M : ${item['public_contact_no']}'
+                                                    : 'M : -',
+                                                style: const TextStyle(
+                                                    fontSize: 12),
+                                              ),
                                             ],
                                           ),
                                         ),

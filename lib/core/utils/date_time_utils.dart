@@ -14,11 +14,15 @@ class DateTimeUtils {
     }
   }
 
+  /// Current EAT (`Africa/Nairobi`) `TZDateTime` for calendar & time checks.
+  static tz.TZDateTime currentEatNow() {
+    ensureTimezones();
+    return tz.TZDateTime.now(tz.getLocation('Africa/Nairobi'));
+  }
+
   /// Current date in EAT (`Africa/Nairobi`) formatted as `M/d/yyyy`.
   static String currentEatDateMDY() {
-    ensureTimezones();
-    final nairobi = tz.getLocation('Africa/Nairobi');
-    final nowEat = tz.TZDateTime.now(nairobi);
+    final nowEat = currentEatNow();
     return '${nowEat.month}/${nowEat.day}/${nowEat.year}';
   }
 
@@ -98,14 +102,15 @@ class DateTimeUtils {
     }
   }
 
-  /// Formats ISO UTC date & time for Events (`h:mm a | MMMM dd, yyyy`).
+  /// Formats ISO UTC date & time for Events (`h:mm a | MMMM dd, yyyy`) in local timezone (`Fragment_Event`).
   static String formatEventDateTime(String? dateIso, String? timeIso) {
     if (dateIso == null || timeIso == null) return '';
     try {
       final d = DateTime.parse(dateIso).toUtc();
       final t = DateTime.parse(timeIso).toUtc();
-      final combined = DateTime.utc(d.year, d.month, d.day, t.hour, t.minute);
-      return DateFormat('h:mm a | MMMM dd, yyyy', 'en_US').format(combined);
+      final combinedUtc = DateTime.utc(d.year, d.month, d.day, t.hour, t.minute);
+      return DateFormat('h:mm a | MMMM dd, yyyy', 'en_US')
+          .format(combinedUtc.toLocal());
     } catch (_) {
       return '$dateIso $timeIso';
     }

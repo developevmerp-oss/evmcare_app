@@ -1505,7 +1505,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 crossAxisCount: 3,
                                 crossAxisSpacing: 8,
                                 mainAxisSpacing: 8,
-                                childAspectRatio: 1.7,
+                                childAspectRatio: 1.45,
                               ),
                               itemBuilder: (_, idx) {
                                 final w = _wallets[idx];
@@ -1514,23 +1514,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                                     ) ??
                                     1;
                                 final country = w['country']?.toString() ?? '';
+                                final formattedVal =
+                                    DateTimeUtils.formatAmount(w['amount'] ?? 0);
                                 final amountStr =
                                     cid == 1
-                                        ? '${s.get('lblETB')} ${w['amount'] ?? 0}'
+                                        ? '${s.get('lblETB')} $formattedVal'
                                         : (cid == 62 || cid == 63)
-                                            ? 'USD ${w['amount'] ?? 0}'
-                                            : '${w['amount'] ?? 0}';
+                                            ? 'USD $formattedVal'
+                                            : formattedVal;
                                 return Container(
                                   decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(10),
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(13),
                                     border: Border.all(
-                                      color: AppColors.blueLightStroke,
+                                      color: AppColors.cardStroke,
                                     ),
                                   ),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 6,
+                                    horizontal: 6,
+                                    vertical: 8,
                                   ),
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1567,13 +1569,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                       ),
                     ),
+                  SizedBox(height: MediaQuery.of(context).padding.bottom),
                 ],
               ),
             ),
           ),
           // Pinned Bottom Next Appointment Card matching Android `rl_main_doctor`
           if (!_loadingNext && _nextAppointment != null)
-            _buildNextAppointmentCard(context, _nextAppointment!),
+            SafeArea(
+              top: false,
+              child: _buildNextAppointmentCard(context, _nextAppointment!),
+            ),
         ],
       ),
     );
@@ -1875,11 +1881,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                             : providerType == 3
                                 ? 'assets/images/nursing_profile.png'
                                 : 'assets/images/doctor_profile.png',
-                        width: 82,
-                        height: 82,
+                        width: 95,
+                        height: 100,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
+                      const DashedDividerVertical(height: 92),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2141,7 +2149,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                             onPressed: () => _markAsMissed(appt),
                             child: Text(
                               '${s.get('lblMarkAsMissedBy')} $providerTitle',
-                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12),
                             ),
@@ -2162,7 +2171,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                             onPressed: () => _cancelAppointment(appt),
                             child: Text(
                               s.get('lblCancelAppointment'),
-                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12),
                             ),

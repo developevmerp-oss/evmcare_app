@@ -211,27 +211,30 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24, top: 8),
-            child: InkWell(
-              onTap: () => Navigator.of(context).pop(),
-              child: Row(
-                children: [
-                  Container(width: 80, height: 7.5, color: AppColors.blue),
-                  Expanded(
-                    child: Text(
-                      s.get('lblGoToLogin'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.blue,
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20, top: 8),
+              child: InkWell(
+                onTap: () => Navigator.of(context).pop(),
+                child: Row(
+                  children: [
+                    Container(width: 80, height: 7.5, color: AppColors.blue),
+                    Expanded(
+                      child: Text(
+                        s.get('lblGoToLogin'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(width: 80, height: 7.5, color: AppColors.blue),
-                ],
+                    Container(width: 80, height: 7.5, color: AppColors.blue),
+                  ],
+                ),
               ),
             ),
           ),
@@ -555,27 +558,30 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 24, top: 8),
-            child: InkWell(
-              onTap: () => Navigator.of(context).pop(),
-              child: Row(
-                children: [
-                  Container(width: 80, height: 7.5, color: AppColors.blue),
-                  Expanded(
-                    child: Text(
-                      s.get('lblGoToLogin'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.blue,
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20, top: 8),
+              child: InkWell(
+                onTap: () => Navigator.of(context).pop(),
+                child: Row(
+                  children: [
+                    Container(width: 80, height: 7.5, color: AppColors.blue),
+                    Expanded(
+                      child: Text(
+                        s.get('lblGoToLogin'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(width: 80, height: 7.5, color: AppColors.blue),
-                ],
+                    Container(width: 80, height: 7.5, color: AppColors.blue),
+                  ],
+                ),
               ),
             ),
           ),

@@ -25,7 +25,7 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  static const String channelId = 'notification_channel';
+  static const String channelId = 'evmcare_high_channel';
   static const String _pendingAlertPrefsKey = 'pending_alert_popup_payload';
 
   static const Set<String> _profTypes = {
@@ -63,7 +63,7 @@ class NotificationService {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
       const androidInit =
-          AndroidInitializationSettings('@drawable/ic_baseline_notifications_24');
+          AndroidInitializationSettings('ic_baseline_notifications_24');
       const darwinInit = DarwinInitializationSettings();
       await _localNotifications.initialize(
         const InitializationSettings(android: androidInit, iOS: darwinInit),
@@ -85,9 +85,9 @@ class NotificationService {
 
       final channel = AndroidNotificationChannel(
         channelId,
-        'My Notification Channel',
-        description: 'Description of my notification channel',
-        importance: Importance.high,
+        'EVM Care Notifications',
+        description: 'Appointment and health alerts',
+        importance: Importance.max,
         sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
         vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
       );
@@ -95,12 +95,6 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(channel);
-
-      await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
 
       FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
         if (newToken.isEmpty || AppPreferences.instance.token.isEmpty) return;
@@ -148,6 +142,23 @@ class NotificationService {
     } catch (e) {
       debugPrint('Firebase init skipped/failed: $e');
     }
+  }
+
+  /// Requests OS notification permission safely after the first Activity is attached.
+  Future<void> requestNotificationPermission() async {
+    try {
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {}
+    try {
+      await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    } catch (_) {}
   }
 
   /// Consume any cold-start route waiting from a terminated notification tap.
@@ -257,15 +268,15 @@ class NotificationService {
     if (message.notification == null && (displayTitle.isNotEmpty || body.isNotEmpty)) {
       final plugin = FlutterLocalNotificationsPlugin();
       const androidInit =
-          AndroidInitializationSettings('@drawable/ic_baseline_notifications_24');
+          AndroidInitializationSettings('ic_baseline_notifications_24');
       await plugin.initialize(
         const InitializationSettings(android: androidInit),
       );
       final channel = AndroidNotificationChannel(
         channelId,
-        'My Notification Channel',
-        description: 'Description of my notification channel',
-        importance: Importance.high,
+        'EVM Care Notifications',
+        description: 'Appointment and health alerts',
+        importance: Importance.max,
         sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
         vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
       );
@@ -280,10 +291,12 @@ class NotificationService {
         NotificationDetails(
           android: AndroidNotificationDetails(
             channelId,
-            'My Notification Channel',
-            icon: '@drawable/ic_baseline_notifications_24',
-            importance: Importance.high,
-            priority: Priority.high,
+            'EVM Care Notifications',
+            icon: 'ic_baseline_notifications_24',
+            importance: Importance.max,
+            priority: Priority.max,
+            visibility: NotificationVisibility.public,
+            ticker: displayTitle,
             onlyAlertOnce: true,
             vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
             sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
@@ -424,10 +437,12 @@ class NotificationService {
       NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
-          'My Notification Channel',
-          icon: '@drawable/ic_baseline_notifications_24',
-          importance: Importance.high,
-          priority: Priority.high,
+          'EVM Care Notifications',
+          icon: 'ic_baseline_notifications_24',
+          importance: Importance.max,
+          priority: Priority.max,
+          visibility: NotificationVisibility.public,
+          ticker: title,
           onlyAlertOnce: true,
           vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
           sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),

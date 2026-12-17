@@ -1,6 +1,12 @@
 package com.evmcare.evmcare_flutter
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import com.huawei.ethiopia.pay.sdk.api.core.data.PayInfo
 import com.huawei.ethiopia.pay.sdk.api.core.utils.PaymentManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -12,6 +18,35 @@ class MainActivity : FlutterFragmentActivity() {
     private val telebirrChannel = "com.evmcare.patient/telebirr"
     private val chimeCallRequestCode = 9041
     private var pendingCallResult: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ensureNotificationChannel()
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val soundUri = Uri.parse("android.resource://$packageName/${R.raw.custom_sound_notification}")
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            for (id in listOf("evmcare_high_channel", "notification_channel")) {
+                val ch = NotificationChannel(
+                    id,
+                    "EVM Care Notifications",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Appointment and health alerts"
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(1000, 1000, 1000, 1000, 1000)
+                    setSound(soundUri, audioAttrs)
+                }
+                manager.createNotificationChannel(ch)
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

@@ -80,6 +80,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        NotificationService.instance.requestNotificationPermission();
         NotificationService.instance.consumePendingAlertIfAny();
       }
     });

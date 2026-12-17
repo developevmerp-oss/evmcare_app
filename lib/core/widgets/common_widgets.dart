@@ -275,7 +275,7 @@ class EvmGradientButton extends StatelessWidget {
     this.uppercase = false,
     this.trailing,
     this.leading,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14),
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
   });
 
   @override
@@ -289,7 +289,6 @@ class EvmGradientButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         child: Ink(
           width: width,
-          height: height,
           padding: padding,
           decoration: BoxDecoration(
             gradient: onPressed != null
@@ -303,27 +302,31 @@ class EvmGradientButton extends StatelessWidget {
                   ),
             borderRadius: BorderRadius.circular(borderRadius),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 6)],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height > 12 ? height - 12 : height),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.max,
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 6)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    softWrap: true,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-              ),
-              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            ],
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              ],
+            ),
           ),
         ),
       ),
@@ -873,8 +876,8 @@ class StickyPayBottomBar extends StatelessWidget {
                   onTap: onPayPressed,
                   borderRadius: BorderRadius.circular(8),
                   child: Ink(
-                    height: 45,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFF064E89), Color(0xFF2196BD)],
@@ -885,6 +888,9 @@ class StickyPayBottomBar extends StatelessWidget {
                         ? Center(
                             child: Text(
                               s.get('lblBookNow').toUpperCase(),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontFamily: 'Montserrat',
                                 fontSize: 13,
@@ -896,22 +902,34 @@ class StickyPayBottomBar extends StatelessWidget {
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                '$currency ${DateTimeUtils.formatAmount(finalPayable)}',
-                                style: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '$currency ${DateTimeUtils.formatAmount(finalPayable)}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              Text(
-                                s.get('lblPayNow').toUpperCase(),
-                                style: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  s.get('lblPayNow').toUpperCase(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ],

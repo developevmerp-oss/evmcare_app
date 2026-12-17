@@ -417,24 +417,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ),
                         ],
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '${s.get('lblAlreadyHaveAnAccount')} ',
-                              style: const TextStyle(color: AppColors.blue),
-                            ),
-                            InkWell(
-                              onTap: () => Navigator.of(context).pop(),
-                              child: Text(
-                                s.get('lblSignIn'),
-                                style: const TextStyle(
-                                  color: AppColors.blue,
-                                  fontWeight: FontWeight.bold,
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '${s.get('lblAlreadyHaveAnAccount')} ',
+                                  style: const TextStyle(color: AppColors.blue),
                                 ),
-                              ),
+                                InkWell(
+                                  onTap: () => Navigator.of(context).pop(),
+                                  child: Text(
+                                    s.get('lblSignIn'),
+                                    style: const TextStyle(
+                                      color: AppColors.blue,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),

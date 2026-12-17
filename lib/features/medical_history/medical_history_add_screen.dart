@@ -127,26 +127,34 @@ class _MedicalHistoryAddScreenState extends State<MedicalHistoryAddScreen> {
     final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: widget.editItem != null
-                ? s.get('lblUpdateMedicalHistory')
-                : s.get('lblAddMedicalHistory'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: widget.editItem != null
+                    ? s.get('lblUpdateMedicalHistory')
+                    : s.get('lblAddMedicalHistory'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24, vertical: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      RequiredLabel(s.get('lblMedicalCategory')),
-                      const SizedBox(height: 6),
+                      Text(
+                        s.get('lblMedicalCategory'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       DropdownButtonFormField<int>(
                         value: _categories.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
@@ -154,64 +162,123 @@ class _MedicalHistoryAddScreenState extends State<MedicalHistoryAddScreen> {
                             ? _selectedCategoryId
                             : 0,
                         isExpanded: true,
+                        decoration: evmRoundedInputDecoration(),
                         items: [
                           DropdownMenuItem(
-                              value: 0,
-                              child: Text(s.get('lblPleaseSelectMedicalCategory'))),
-                          ..._categories.map((c) => DropdownMenuItem(
-                                value:
-                                    int.tryParse(c['id']?.toString() ?? '0') ??
-                                        0,
-                                child: Text(c['name']?.toString() ?? ''),
-                              )),
+                            value: 0,
+                            child: Text(s.get('lblPleaseSelectMedicalCategory')),
+                          ),
+                          ..._categories.map(
+                            (c) => DropdownMenuItem(
+                              value:
+                                  int.tryParse(c['id']?.toString() ?? '0') ?? 0,
+                              child: Text(c['name']?.toString() ?? ''),
+                            ),
+                          ),
                         ],
                         onChanged: (v) =>
                             setState(() => _selectedCategoryId = v ?? 0),
                       ),
-                      const SizedBox(height: 14),
-                      RequiredLabel(s.get('lblMedicalCondition')),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 18),
+                      Text(
+                        s.get('lblMedicalCondition'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: _conditionCtrl,
-                        decoration: InputDecoration(
+                        decoration: evmRoundedInputDecoration(
                           hintText: s.get('lblEnterTitle'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      RequiredLabel(s.get('lblMedicalDescription')),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 18),
+                      Text(
+                        s.get('lblMedicalDescription'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       TextField(
                         controller: _descCtrl,
-                        maxLines: 3,
-                        decoration: InputDecoration(
+                        minLines: 2,
+                        maxLines: 6,
+                        decoration: evmRoundedInputDecoration(
                           hintText: s.get('lblEnterDescription'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.upload_file),
-                        label: Text(_fileName ?? s.get('lblUploadFile')),
-                        onPressed: _pickFile,
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.darkBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                      const SizedBox(height: 18),
+                      Text(
+                        s.get('lblUploadFile'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
                         ),
-                        onPressed: _save,
-                        child: Text(s.get('lblSaveMedicalHistory')),
+                      ),
+                      const SizedBox(height: 10),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: _pickFile,
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.blue, width: 1),
+                          ),
+                          child: Row(
+                            children: [
+                              Image.asset(
+                                'assets/images/file.png',
+                                width: 25,
+                                height: 30,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.insert_drive_file,
+                                  color: AppColors.blue,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _fileName ?? s.get('lblUploadFile'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 14,
+                                    color: AppColors.black,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: EvmGradientButton(
+                    text: s.get('lblSaveMedicalHistory'),
+                    height: 48,
+                    borderRadius: 10,
+                    onPressed: _save,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

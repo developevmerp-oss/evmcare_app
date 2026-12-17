@@ -1683,9 +1683,12 @@ class AboutUsScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 18),
-                          EvmGradientButton(
-                            text: s.get('lblBackToSetting'),
-                            onPressed: () => Navigator.of(context).pop(),
+                          SafeArea(
+                            top: false,
+                            child: EvmGradientButton(
+                              text: s.get('lblBackToSetting'),
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
                           ),
                         ],
                       ),

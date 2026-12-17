@@ -109,8 +109,6 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
         final id = int.tryParse(obj['id']?.toString() ?? '0') ?? 0;
         final walletId =
             int.tryParse(obj['wallet_id']?.toString() ?? '0') ?? _selectedWalletId;
-        final txAmount =
-            double.tryParse(obj['amount']?.toString() ?? '0') ?? 0;
 
         final gateway = _paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr';
 

@@ -522,12 +522,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
               borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(14),
-                bottomRight: Radius.circular(14),
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(20),
               ),
             ),
             child: Stack(
@@ -619,12 +619,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 gradient: const LinearGradient(
                                   colors: [
                                     Color(0xFF064E89),
-                                    Color(0xFF2196BD),
+                                    Color(0xFF8D98AD),
                                   ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
                                 ),
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(15),
                               ),
                               padding: const EdgeInsets.fromLTRB(14, 14, 10, 0),
                               child: Stack(
@@ -715,16 +715,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                             child: Container(
                               decoration: BoxDecoration(
-                                color: Colors.white,
                                 gradient: const LinearGradient(
-                                  colors: [Colors.white, Color(0xFFF3F8FC)],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0xFFA3D6EF), Colors.white],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
                                 ),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: AppColors.blueLightStroke,
-                                ),
+                                borderRadius: BorderRadius.circular(15),
                               ),
                               clipBehavior: Clip.antiAlias,
                               padding: const EdgeInsets.fromLTRB(12, 14, 10, 0),
@@ -921,11 +917,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Container(
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF1F3257), Color(0xFF233861)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     padding: const EdgeInsets.fromLTRB(15, 12, 15, 14),
                     child: Column(

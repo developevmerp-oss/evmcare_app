@@ -17,7 +17,7 @@ class ProviderListScreen extends StatefulWidget {
   final int providerType;
   final int hospitalListId;
   final int videoOrPersonSelected; // 0 = all/none, 1 = In-Person, 2 = Video
-  final VoidCallback onMenuPressed;
+  final VoidCallback? onMenuPressed;
   final VoidCallback? onBack;
   final void Function(String destination, {Map<String, dynamic>? args})
       onNavigateDestination;
@@ -27,7 +27,7 @@ class ProviderListScreen extends StatefulWidget {
     required this.providerType,
     this.hospitalListId = 0,
     this.videoOrPersonSelected = 0,
-    required this.onMenuPressed,
+    this.onMenuPressed,
     this.onBack,
     required this.onNavigateDestination,
   });

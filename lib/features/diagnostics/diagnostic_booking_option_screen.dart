@@ -674,24 +674,39 @@ class _DiagnosticBookingOptionScreenState
                       ),
                       if (_forFamily) ...[
                         DropdownButtonFormField<int>(
-                          value: _selectedFamilyPatientId,
+                          value: _families.any((f) =>
+                                  int.tryParse(
+                                      f['patient_id']?.toString() ?? '0') ==
+                                  _selectedFamilyPatientId)
+                              ? _selectedFamilyPatientId
+                              : 0,
                           isExpanded: true,
                           decoration: evmRoundedInputDecoration(),
-                          items: [
-                            DropdownMenuItem(
-                                value: 0,
-                                child: Text(s.get('lblSelectFamilyMember'))),
-                            ..._families.map((f) {
-                              final pid = int.tryParse(
-                                      f['patient_id']?.toString() ?? '0') ??
-                                  0;
-                              return DropdownMenuItem(
-                                value: pid,
-                                child: Text(
-                                    '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
-                              );
-                            }),
-                          ],
+                          items: _families.isEmpty
+                              ? [
+                                  DropdownMenuItem(
+                                    value: 0,
+                                    enabled: false,
+                                    child: Text(s.get('lblNoFamilyMember')),
+                                  ),
+                                ]
+                              : [
+                                  DropdownMenuItem(
+                                      value: 0,
+                                      child: Text(
+                                          s.get('lblSelectFamilyMember'))),
+                                  ..._families.map((f) {
+                                    final pid = int.tryParse(
+                                            f['patient_id']?.toString() ??
+                                                '0') ??
+                                        0;
+                                    return DropdownMenuItem(
+                                      value: pid,
+                                      child: Text(
+                                          '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
+                                    );
+                                  }),
+                                ],
                           onChanged: (v) => setState(
                               () => _selectedFamilyPatientId = v ?? 0),
                         ),

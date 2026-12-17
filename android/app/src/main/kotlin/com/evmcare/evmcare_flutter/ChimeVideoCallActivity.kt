@@ -28,6 +28,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.amazonaws.services.chime.sdk.meetings.audiovideo.AudioVideoFacade
 import com.amazonaws.services.chime.sdk.meetings.audiovideo.AudioVideoObserver
 import com.amazonaws.services.chime.sdk.meetings.audiovideo.video.DefaultVideoRenderView
@@ -217,6 +219,15 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             bottomMargin = dp(20)
         }
         root.addView(controls, controlsParams)
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            (tvDoctorName.layoutParams as FrameLayout.LayoutParams).topMargin = bars.top + dp(16)
+            tvDoctorName.requestLayout()
+            (controls.layoutParams as FrameLayout.LayoutParams).bottomMargin = bars.bottom + dp(20)
+            controls.requestLayout()
+            insets
+        }
 
         setContentView(root)
     }

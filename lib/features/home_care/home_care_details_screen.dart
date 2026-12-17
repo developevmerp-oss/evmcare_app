@@ -364,7 +364,6 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                                   ProviderListScreen(
                                                 providerType: 4,
                                                 hospitalListId: _id,
-                                                onMenuPressed: () {},
                                                 onBack: () =>
                                                     Navigator.of(context).pop(),
                                                 onNavigateDestination: widget

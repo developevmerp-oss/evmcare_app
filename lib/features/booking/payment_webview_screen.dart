@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -188,12 +186,9 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
               ? ApiEndpoints.paymentWebirr
               : ApiEndpoints.paymentStripe);
       final actionUrl = '${ApiEndpoints.baseUrl}$path';
-      final bodyStr = 'id=${Uri.encodeQueryComponent('${widget.webIrrId}')}';
-      _controller.loadRequest(
-        Uri.parse(actionUrl),
-        method: LoadRequestMethod.post,
-        headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: Uint8List.fromList(utf8.encode(bodyStr)),
+      _controller.loadHtmlString(
+        _autoSubmitHtml(actionUrl, {'id': '${widget.webIrrId}'}),
+        baseUrl: ApiEndpoints.baseUrl,
       );
       return;
     }

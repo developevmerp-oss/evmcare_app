@@ -11,6 +11,7 @@ import '../../core/storage/app_preferences.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../alerts/alert_list_screen.dart';
+import '../appointments/grant_medical_access_screen.dart';
 import '../appointments/institute_appointment_list_screen.dart';
 import '../appointments/professional_appointment_list_screen.dart';
 import '../auth/login_screen.dart';
@@ -320,6 +321,11 @@ class _MainDrawerShellState extends State<MainDrawerShell>
         return SettingsScreen(
           onMenuPressed: _openDrawer,
           onProfileUpdated: () => setState(() {}),
+        );
+      case 'GrantAccess':
+        return GrantMedicalAccessScreen(
+          grantAccessBundle: _currentArgs ?? const {},
+          onBack: () => _navigate('DashboardNew'),
         );
       default:
         return DashboardScreen(

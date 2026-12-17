@@ -300,19 +300,20 @@ class _InstituteAppointmentListScreenState
               children: [
                 Image.asset(
                   selected ? activeAsset : inactiveAsset,
-                  width: 26,
-                  height: 26,
+                  width: 44,
+                  height: 34,
+                  fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 3),
                 Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                    color: selected ? AppColors.blue : AppColors.greyDark,
+                    color: selected ? AppColors.lblBlue : AppColors.greyDark,
                   ),
                 ),
               ],

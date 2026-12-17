@@ -686,10 +686,9 @@ class _DiagnosticCenterListScreenState
                                               'city': item['city'],
                                               'region': item['region'],
                                               'country': item['country'],
-                                              'selectedKeysList':
-                                                  widget.selectedKeys ?? [],
+                                              'selectedKeysList': _activeKeys,
                                               'selectedValuesList':
-                                                  widget.selectedValues ?? [],
+                                                  _activeValues,
                                               'test_category_ids': _keysCsv,
                                               'purchasedPlanLabId':
                                                   widget.purchasedPlanLabId,

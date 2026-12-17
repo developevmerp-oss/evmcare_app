@@ -10,7 +10,12 @@ import '../medical_history/medical_history_add_screen.dart';
 /// Exact port of Android `Fragment_Appointment_Grant_Medical_Access.java`.
 class GrantMedicalAccessScreen extends StatefulWidget {
   final Map<String, dynamic> grantAccessBundle;
-  const GrantMedicalAccessScreen({super.key, required this.grantAccessBundle});
+  final VoidCallback? onBack;
+  const GrantMedicalAccessScreen({
+    super.key,
+    required this.grantAccessBundle,
+    this.onBack,
+  });
 
   @override
   State<GrantMedicalAccessScreen> createState() =>
@@ -75,7 +80,11 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
       if (res is Map && res.containsKey('msg')) {
         showToast(context, res['msg'].toString());
       }
-      Navigator.of(context).pop(true);
+      if (widget.onBack != null) {
+        widget.onBack!();
+      } else {
+        Navigator.of(context).pop(true);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -105,7 +114,7 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
             children: [
               EvmAppHeader(
                 title: s.get('lblgrantMedicalRecord'),
-                onBack: () => Navigator.of(context).pop(false),
+                onBack: widget.onBack ?? () => Navigator.of(context).pop(false),
               ),
               EvmCard(
                 margin: const EdgeInsets.all(12),

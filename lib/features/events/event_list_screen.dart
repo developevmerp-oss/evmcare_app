@@ -167,88 +167,66 @@ class _EventListScreenState extends State<EventListScreen> {
                                   }
                                 }
 
-                                return Card(
+                                return EvmCard(
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  color: Colors.white,
-                                  clipBehavior: Clip.antiAlias,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      AuthNetworkImage(
-                                        endpoint: ApiEndpoints.eventPic,
-                                        queryParams: {'fileName': imageFile},
-                                        placeholderAsset:
-                                            'assets/images/default_profile_pic_event.png',
-                                        height: 200,
-                                        width: double.infinity,
-                                      ),
-                                      const Divider(
-                                          height: 1, color: AppColors.grey),
-                                      Padding(
-                                        padding: const EdgeInsets.all(14),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item['title']?.toString() ?? '',
-                                              style: const TextStyle(
-                                                fontFamily: 'Montserrat',
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            if ((item['type_name']
-                                                        ?.toString() ??
-                                                    '')
-                                                .isNotEmpty)
+                                  padding: EdgeInsets.zero,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(13),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        AuthNetworkImage(
+                                          endpoint: ApiEndpoints.eventPic,
+                                          queryParams: {'fileName': imageFile},
+                                          placeholderAsset:
+                                              'assets/images/default_profile_pic_event.png',
+                                          height: 200,
+                                          width: double.infinity,
+                                        ),
+                                        const Divider(
+                                            height: 1,
+                                            color: AppColors.cardStroke),
+                                        Padding(
+                                          padding: const EdgeInsets.all(14),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
                                               Text(
-                                                item['type_name'].toString(),
+                                                item['title']?.toString() ?? '',
                                                 style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppColors.lightBlue,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.blue,
                                                 ),
                                               ),
-                                            const SizedBox(height: 8),
-                                            Row(
-                                              children: [
-                                                Image.asset(
-                                                  'assets/images/ic_calendar_tool.png',
-                                                  width: 20,
-                                                  height: 20,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Text(
-                                                    formattedDt,
-                                                    style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors.greyDark,
-                                                    ),
+                                              const SizedBox(height: 4),
+                                              if ((item['type_name']
+                                                          ?.toString() ??
+                                                      '')
+                                                  .isNotEmpty)
+                                                Text(
+                                                  item['type_name'].toString(),
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.lightBlue,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
-                                              ],
-                                            ),
-                                            if (locationParts.isNotEmpty) ...[
-                                              const SizedBox(height: 6),
+                                              const SizedBox(height: 8),
                                               Row(
                                                 children: [
-                                                  Image.asset(
-                                                    'assets/images/ic_location_blue.png',
-                                                    width: 20,
-                                                    height: 20,
+                                                  const CircleIconBadge(
+                                                    icon: Icons.calendar_today,
+                                                    size: 22,
+                                                    iconSize: 12,
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Expanded(
                                                     child: Text(
-                                                      locationParts,
+                                                      formattedDt,
                                                       style: const TextStyle(
                                                         fontSize: 12,
                                                         color:
@@ -258,37 +236,41 @@ class _EventListScreenState extends State<EventListScreen> {
                                                   ),
                                                 ],
                                               ),
-                                            ],
-                                            const SizedBox(height: 12),
-                                            Container(
-                                              width: double.infinity,
-                                              decoration: BoxDecoration(
-                                                gradient: const LinearGradient(
-                                                  colors: [
-                                                    Color(0xFF064E89),
-                                                    Color(0xFF2196BD)
+                                              if (locationParts.isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Row(
+                                                  children: [
+                                                    const CircleIconBadge(
+                                                      icon: Icons.location_on,
+                                                      size: 22,
+                                                      iconSize: 12,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: Text(
+                                                        locationParts,
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          color: AppColors
+                                                              .greyDark,
+                                                        ),
+                                                      ),
+                                                    ),
                                                   ],
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: ElevatedButton(
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      Colors.transparent,
-                                                  shadowColor:
-                                                      Colors.transparent,
-                                                  foregroundColor: Colors.white,
-                                                ),
+                                              ],
+                                              const SizedBox(height: 12),
+                                              EvmGradientButton(
+                                                text: s.get(
+                                                    'lblViewDetailsCAPS'),
+                                                height: 40,
                                                 onPressed: openDetails,
-                                                child: Text(
-                                                    s.get('lblViewDetailsCAPS')),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 );
                               },

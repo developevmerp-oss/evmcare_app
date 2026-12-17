@@ -263,17 +263,19 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     if (!mounted) return;
     LoadingDialog.hide(context);
 
-    final tabs = <Tab>[
-      Tab(text: s.get('lblCountry')),
-      Tab(text: s.get('lblCity')),
-      if (widget.providerType == 4) Tab(text: s.get('lblSpeciality')),
-      Tab(text: s.get('lblGender')),
-      Tab(text: s.get('lblDate')),
+    final railItems = <String>[
+      s.get('lblCountry'),
+      s.get('lblCity'),
+      if (widget.providerType == 4) s.get('lblSpeciality'),
+      s.get('lblGender'),
+      s.get('lblDate'),
     ];
+    int activeRailIdx = 0;
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -287,219 +289,373 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       .contains(citySearchCtrl.text.trim().toLowerCase()))
                   .toList();
 
-          return DefaultTabController(
-            length: tabs.length,
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.72,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          s.get('lblFilters'),
-                          style: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    TabBar(
-                      isScrollable: true,
-                      labelColor: AppColors.darkBlue,
-                      indicatorColor: AppColors.darkBlue,
-                      tabs: tabs,
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          SingleChildScrollView(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: countries.map((c) {
-                                final cid =
-                                    int.tryParse(c['id']?.toString() ?? '0') ?? 0;
-                                return ChoiceChip(
-                                  label: Text(c['name']?.toString() ?? ''),
-                                  selected: selCountry == cid,
-                                  onSelected: (_) async {
-                                    setS(() {
-                                      selCountry = cid;
-                                      selCity = 0;
-                                      cities = [];
-                                    });
-                                    final ciRes = await ApiClient.instance.get(
-                                      ApiEndpoints.countryListByCity,
-                                      paramString: 'country_id=$cid',
-                                    );
-                                    if (ciRes is List) {
-                                      setS(() {
-                                        cities = ciRes
-                                            .map((e) =>
-                                                Map<String, dynamic>.from(
-                                                    e as Map))
-                                            .toList();
-                                      });
-                                    }
-                                  },
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                          Column(
-                            children: [
-                              TextField(
-                                controller: citySearchCtrl,
-                                decoration: InputDecoration(
-                                  hintText: s.get('lblSelectCity'),
-                                  prefixIcon: const Icon(Icons.search),
-                                  isDense: true,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                onChanged: (_) => setS(() {}),
-                              ),
-                              const SizedBox(height: 8),
-                              Expanded(
-                                child: cities.isEmpty
-                                    ? Center(
-                                        child: Text(s.get('lblSelectCountry')),
-                                      )
-                                    : SingleChildScrollView(
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: filteredCities.map((c) {
-                                            final cid = int.tryParse(
-                                                    c['id']?.toString() ?? '0') ??
-                                                0;
-                                            return ChoiceChip(
-                                              label: Text(
-                                                  c['name']?.toString() ?? ''),
-                                              selected: selCity == cid,
-                                              onSelected: (_) =>
-                                                  setS(() => selCity = cid),
-                                            );
-                                          }).toList(),
-                                        ),
-                                      ),
-                              ),
-                            ],
-                          ),
-                          if (widget.providerType == 4)
-                            SingleChildScrollView(
-                              child: Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: _specialities.map((sp) {
-                                  final sid = int.tryParse(
-                                          sp['id']?.toString() ?? '0') ??
-                                      0;
-                                  return ChoiceChip(
-                                    label: Text(sp['name']?.toString() ?? ''),
-                                    selected: selSpec == sid,
-                                    onSelected: (_) =>
-                                        setS(() => selSpec = sid),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          Column(
-                            children: [
-                              RadioListTile<int>(
-                                value: 0,
-                                groupValue: selGender,
-                                title: Text(s.get('lblAny')),
-                                onChanged: (v) =>
-                                    setS(() => selGender = v ?? 0),
-                              ),
-                              RadioListTile<int>(
-                                value: 1,
-                                groupValue: selGender,
-                                title: Text(s.get('lblMale')),
-                                onChanged: (v) =>
-                                    setS(() => selGender = v ?? 1),
-                              ),
-                              RadioListTile<int>(
-                                value: 2,
-                                groupValue: selGender,
-                                title: Text(s.get('lblFemale')),
-                                onChanged: (v) =>
-                                    setS(() => selGender = v ?? 2),
-                              ),
-                            ],
-                          ),
-                          Align(
-                            alignment: Alignment.topCenter,
-                            child: ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                side: const BorderSide(color: AppColors.grey),
-                              ),
-                              title: Text(s.get('lblSelectDate')),
-                              trailing: Text(
-                                selDate,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.darkBlue,
-                                ),
-                              ),
-                              onTap: () async {
-                                final now = DateTimeUtils.currentEatNow();
-                                final d = await showDatePicker(
-                                  context: ctx,
-                                  initialDate: now,
-                                  firstDate: DateTime(
-                                    now.year,
-                                    now.month,
-                                    now.day,
-                                  ),
-                                  lastDate: DateTime(now.year + 2),
-                                );
-                                if (d != null) {
-                                  setS(
-                                    () => selDate =
-                                        '${d.month}/${d.day}/${d.year}',
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                        ],
+          final activeTitle = railItems[activeRailIdx];
+          Widget rightPane;
+          if (activeTitle == s.get('lblCountry')) {
+            rightPane = GridView.builder(
+              padding: const EdgeInsets.all(8),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 2.3,
+              ),
+              itemCount: countries.length,
+              itemBuilder: (_, idx) {
+                final c = countries[idx];
+                final cid = int.tryParse(c['id']?.toString() ?? '0') ?? 0;
+                final selected = selCountry == cid;
+                return InkWell(
+                  onTap: () async {
+                    setS(() {
+                      selCountry = cid;
+                      selCity = 0;
+                      cities = [];
+                    });
+                    final ciRes = await ApiClient.instance.get(
+                      ApiEndpoints.countryListByCity,
+                      paramString: 'country_id=$cid',
+                    );
+                    if (ciRes is List) {
+                      setS(() {
+                        cities = ciRes
+                            .map((e) => Map<String, dynamic>.from(e as Map))
+                            .toList();
+                      });
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.blue.withValues(alpha: 0.12)
+                          : AppColors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: selected ? AppColors.blue : AppColors.cardStroke,
+                        width: selected ? 1.5 : 1,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
+                    child: Text(
+                      c['name']?.toString() ?? '',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight:
+                            selected ? FontWeight.bold : FontWeight.w500,
+                        color: selected ? AppColors.blue : AppColors.black,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          } else if (activeTitle == s.get('lblCity')) {
+            rightPane = Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: citySearchCtrl,
+                    decoration: evmRoundedInputDecoration(
+                      hint: s.get('lblSelectCity'),
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                    ),
+                    onChanged: (_) => setS(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: cities.isEmpty
+                        ? Center(child: Text(s.get('lblSelectCountry')))
+                        : GridView.builder(
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                              childAspectRatio: 2.8,
+                            ),
+                            itemCount: filteredCities.length,
+                            itemBuilder: (_, idx) {
+                              final c = filteredCities[idx];
+                              final cid =
+                                  int.tryParse(c['id']?.toString() ?? '0') ?? 0;
+                              final selected = selCity == cid;
+                              return InkWell(
+                                onTap: () => setS(() => selCity = cid),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? AppColors.blue.withValues(alpha: 0.12)
+                                        : AppColors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: selected
+                                          ? AppColors.blue
+                                          : AppColors.cardStroke,
+                                      width: selected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    c['name']?.toString() ?? '',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: selected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? AppColors.blue
+                                          : AppColors.black,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          } else if (activeTitle == s.get('lblSpeciality')) {
+            rightPane = ListView.builder(
+              padding: const EdgeInsets.all(8),
+              itemCount: _specialities.length,
+              itemBuilder: (_, idx) {
+                final sp = _specialities[idx];
+                final sid = int.tryParse(sp['id']?.toString() ?? '0') ?? 0;
+                final selected = selSpec == sid;
+                return InkWell(
+                  onTap: () => setS(() => selSpec = sid),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.blue.withValues(alpha: 0.12)
+                          : AppColors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: selected ? AppColors.blue : AppColors.cardStroke,
+                      ),
+                    ),
+                    child: Text(
+                      sp['name']?.toString() ?? '',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight:
+                            selected ? FontWeight.bold : FontWeight.w500,
+                        color: selected ? AppColors.blue : AppColors.black,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          } else if (activeTitle == s.get('lblGender')) {
+            rightPane = Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: RadioListTile<int>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: 0,
+                      groupValue: selGender,
+                      title: Text(s.get('lblAny'),
+                          style: const TextStyle(fontSize: 12)),
+                      onChanged: (v) => setS(() => selGender = v ?? 0),
+                    ),
+                  ),
+                  Expanded(
+                    child: RadioListTile<int>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: 1,
+                      groupValue: selGender,
+                      title: Text(s.get('lblMale'),
+                          style: const TextStyle(fontSize: 12)),
+                      onChanged: (v) => setS(() => selGender = v ?? 1),
+                    ),
+                  ),
+                  Expanded(
+                    child: RadioListTile<int>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: 2,
+                      groupValue: selGender,
+                      title: Text(s.get('lblFemale'),
+                          style: const TextStyle(fontSize: 12)),
+                      onChanged: (v) => setS(() => selGender = v ?? 2),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          } else {
+            rightPane = Padding(
+              padding: const EdgeInsets.all(10),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: AppColors.cardStroke),
+                  ),
+                  title: Text(s.get('lblSelectDate')),
+                  trailing: Text(
+                    selDate,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.blue,
+                    ),
+                  ),
+                  onTap: () async {
+                    final now = DateTimeUtils.currentEatNow();
+                    final d = await showDatePicker(
+                      context: ctx,
+                      initialDate: now,
+                      firstDate: DateTime(now.year, now.month, now.day),
+                      lastDate: DateTime(now.year + 2),
+                    );
+                    if (d != null) {
+                      setS(() => selDate = '${d.month}/${d.day}/${d.year}');
+                    }
+                  },
+                ),
+              ),
+            );
+          }
+
+          return SizedBox(
+            height: MediaQuery.of(context).size.height * 0.72,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        s.get('lblFilters'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.cardStroke),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          color: const Color(0xFFF6F7FA),
+                          child: ListView.builder(
+                            itemCount: railItems.length,
+                            itemBuilder: (_, i) {
+                              final selected = activeRailIdx == i;
+                              return InkWell(
+                                onTap: () => setS(() => activeRailIdx = i),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 14),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? AppColors.white
+                                        : Colors.transparent,
+                                    border: Border(
+                                      left: BorderSide(
+                                        color: selected
+                                            ? AppColors.blue
+                                            : Colors.transparent,
+                                        width: 3,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    railItems[i],
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: selected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? AppColors.blue
+                                          : AppColors.black,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      const VerticalDivider(
+                          width: 1, color: AppColors.cardStroke),
+                      Expanded(flex: 7, child: rightPane),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.cardStroke),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(40),
+                              side: const BorderSide(color: AppColors.blue),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
                             onPressed: () async {
                               Navigator.of(ctx).pop();
                               await _resetFilters();
                             },
-                            child: Text(s.get('lblClearFilter')),
+                            child: Text(
+                              s.get('lblClearFilter'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.blue,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.darkBlue,
-                              foregroundColor: Colors.white,
-                            ),
+                          child: EvmGradientButton(
+                            text: s.get('lblApplyFilter'),
+                            height: 40,
                             onPressed: () async {
                               await AppPreferences.instance
                                   .setJsonMap(_prefKey, {
@@ -517,14 +673,13 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                               if (ctx.mounted) Navigator.of(ctx).pop();
                               _loadProviders(isFirstLoad: true);
                             },
-                            child: Text(s.get('lblApplyFilter')),
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -678,93 +833,152 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
             title: title,
             onMenu: widget.onMenuPressed,
             onBack: widget.onBack,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.tune, color: Colors.white),
-                onPressed: _openFilterBottomSheet,
-              ),
-              if (widget.providerType != 4)
-                IconButton(
-                  icon: const Icon(Icons.filter_alt, color: Colors.white),
-                  onPressed: () async {
-                    final changed = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(
-                        builder: (_) => ProviderFilterScreen(
-                            providerType: widget.providerType),
-                      ),
-                    );
-                    if (changed == true) _loadProviders(isFirstLoad: true);
-                  },
-                ),
-            ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        decoration: InputDecoration(
-                          hintText: s.get('lblSearchByName'),
-                          isDense: true,
-                          fillColor: Colors.white,
-                          filled: true,
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onSubmitted: (_) => _onSearchByName(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkBlue,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: _onSearchByName,
-                      child: const Icon(Icons.search),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<int>(
-                  value: _specialities.any((sp) =>
-                          int.tryParse(sp['id']?.toString() ?? '0') ==
-                          _selectedSpecialityId)
-                      ? _selectedSpecialityId
-                      : 0,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                        value: 0, child: Text(s.get('lblSelectSpeciality'))),
-                    ..._specialities.map((sp) => DropdownMenuItem(
-                          value:
-                              int.tryParse(sp['id']?.toString() ?? '0') ?? 0,
-                          child: Text(sp['name']?.toString() ?? ''),
-                        )),
-                  ],
-                  onChanged: (v) async {
-                    _selectedSpecialityId = v ?? 0;
-                    final existing =
-                        AppPreferences.instance.getJsonMap(_prefKey) ?? {};
-                    if (_selectedSpecialityId == 0) {
-                      existing.remove('speciality_id');
+                InkWell(
+                  onTap: () async {
+                    if (widget.providerType == 4) {
+                      await _openFilterBottomSheet();
                     } else {
-                      existing['speciality_id'] = _selectedSpecialityId;
+                      final changed = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => ProviderFilterScreen(
+                              providerType: widget.providerType),
+                        ),
+                      );
+                      if (changed == true) _loadProviders(isFirstLoad: true);
                     }
-                    await AppPreferences.instance.setJsonMap(_prefKey, existing);
-                    _loadProviders(isFirstLoad: true);
                   },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.cardStroke),
+                    ),
+                    child: const Icon(
+                      Icons.tune,
+                      size: 20,
+                      color: AppColors.blue,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 5,
+                  child: SizedBox(
+                    height: 40,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      style: const TextStyle(fontSize: 12.5),
+                      decoration: InputDecoration(
+                        hintText: s.get('lblSearchByName'),
+                        hintStyle: const TextStyle(fontSize: 12),
+                        filled: true,
+                        fillColor: Colors.white,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        prefixIcon: InkWell(
+                          onTap: _onSearchByName,
+                          child: const Icon(Icons.search,
+                              size: 18, color: AppColors.blue),
+                        ),
+                        prefixIconConstraints:
+                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                        suffixIcon: InkWell(
+                          onTap: _onSearchByName,
+                          child: const Icon(Icons.chevron_right,
+                              size: 18, color: AppColors.greyDark),
+                        ),
+                        suffixIconConstraints:
+                            const BoxConstraints(minWidth: 28, minHeight: 32),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: AppColors.cardStroke),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: AppColors.cardStroke),
+                        ),
+                      ),
+                      onSubmitted: (_) => _onSearchByName(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 5,
+                  child: SizedBox(
+                    height: 40,
+                    child: DropdownButtonFormField<int>(
+                      value: _specialities.any((sp) =>
+                              int.tryParse(sp['id']?.toString() ?? '0') ==
+                              _selectedSpecialityId)
+                          ? _selectedSpecialityId
+                          : 0,
+                      isExpanded: true,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.black,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        fillColor: Colors.white,
+                        filled: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: AppColors.cardStroke),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: AppColors.cardStroke),
+                        ),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 0,
+                          child: Text(
+                            s.get('lblSelectSpeciality'),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ..._specialities.map((sp) => DropdownMenuItem(
+                              value:
+                                  int.tryParse(sp['id']?.toString() ?? '0') ??
+                                      0,
+                              child: Text(
+                                sp['name']?.toString() ?? '',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                      ],
+                      onChanged: (v) async {
+                        _selectedSpecialityId = v ?? 0;
+                        final existing =
+                            AppPreferences.instance.getJsonMap(_prefKey) ?? {};
+                        if (_selectedSpecialityId == 0) {
+                          existing.remove('speciality_id');
+                        } else {
+                          existing['speciality_id'] = _selectedSpecialityId;
+                        }
+                        await AppPreferences.instance
+                            .setJsonMap(_prefKey, existing);
+                        _loadProviders(isFirstLoad: true);
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -867,293 +1081,495 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                         '1') ??
                                 1;
 
-                            return Card(
-                              color: Colors.white,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: const BorderSide(
-                                    color: AppColors.greyBorder),
-                              ),
-                              child: Padding(
+                            void openBooking() {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => BookAppointmentScreen(
+                                    detailsBundle: {
+                                      'list_id': id,
+                                      'type': widget.providerType,
+                                      'provider_type_id': pTypeId,
+                                      'hospital_list_id': widget.hospitalListId,
+                                      'first_name': item['first_name'],
+                                      'last_name': item['last_name'],
+                                      'qualification': item['qualification'],
+                                      'speciality': item['speciality_name'],
+                                      'years_of_experience':
+                                          item['years_of_experience'],
+                                      'consulting_fees':
+                                          item['consulting_fees'],
+                                      'street': item['street'],
+                                      'city': item['city'],
+                                      'region': item['region'],
+                                      'country': item['country'],
+                                      'countryId': countryId,
+                                      'nationalityId': natId,
+                                      'completion_ratio':
+                                          item['completion_ratio'],
+                                      'gender': item['gender'],
+                                      'allow_video_consultation':
+                                          item['allow_video_consultation'],
+                                      'allow_in_person_consultation':
+                                          item['allow_in_person_consultation'],
+                                      'videoOrPersonSelected':
+                                          widget.videoOrPersonSelected,
+                                    },
+                                    onNavigateDestination:
+                                        widget.onNavigateDestination,
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final placeholder = effectiveType == 2
+                                ? 'assets/images/physician_profile.png'
+                                : effectiveType == 3
+                                    ? 'assets/images/nursing_profile.png'
+                                    : 'assets/images/doctor_profile.png';
+
+                            if (widget.providerType == 4) {
+                              return EvmCard(
+                                margin: const EdgeInsets.only(bottom: 12),
                                 padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          width: 3,
-                                          height: 50,
-                                          margin:
-                                              const EdgeInsets.only(right: 10),
-                                          color: AppColors.red,
+                                        Stack(
+                                          clipBehavior: Clip.none,
+                                          alignment: Alignment.bottomCenter,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              child: AuthNetworkImage(
+                                                endpoint:
+                                                    _picEndpoint(effectiveType),
+                                                queryParams: {
+                                                  'userId': id,
+                                                  'docType': 'ProfilePic',
+                                                },
+                                                placeholderAsset: placeholder,
+                                                width: 100,
+                                                height: 100,
+                                                circular: false,
+                                              ),
+                                            ),
+                                            if (genderLabel.isNotEmpty)
+                                              Positioned(
+                                                bottom: -6,
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                    border: Border.all(
+                                                        color: AppColors
+                                                            .cardStroke),
+                                                  ),
+                                                  child: Text(
+                                                    genderLabel,
+                                                    style: const TextStyle(
+                                                      fontSize: 10.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.blue,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
-                                        AuthNetworkImage(
-                                          endpoint: _picEndpoint(effectiveType),
-                                          queryParams: {
-                                            'userId': id,
-                                            'docType': 'ProfilePic',
-                                          },
-                                          placeholderAsset: effectiveType == 2
-                                              ? 'assets/images/physician_profile.png'
-                                              : effectiveType == 3
-                                                  ? 'assets/images/nursing_profile.png'
-                                                  : 'assets/images/doctor_profile.png',
-                                          width: 60,
-                                          height: 60,
-                                          circular: true,
-                                        ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 10),
+                                        const DashedDividerVertical(height: 98),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                fullDisplayName,
-                                                style: const TextStyle(
-                                                  fontFamily: 'Montserrat',
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: AppColors.primary,
-                                                ),
+                                              Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      fullDisplayName,
+                                                      style: const TextStyle(
+                                                        fontFamily:
+                                                            'Montserrat',
+                                                        fontSize: 15,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Container(
+                                                    width: 16,
+                                                    height: 16,
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: slotCount > 0
+                                                          ? AppColors.blue
+                                                          : AppColors.grey,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
+                                              const SizedBox(height: 2),
                                               Text(
                                                 '${item['qualification'] ?? ''} - ${item['speciality_name'] ?? ''}',
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.lightBlue),
                                               ),
-                                              Wrap(
-                                                spacing: 8,
-                                                runSpacing: 4,
-                                                crossAxisAlignment:
-                                                    WrapCrossAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    '${item['years_of_experience'] ?? 0} ${s.get('lblExYearDesc')}',
-                                                    style: const TextStyle(
-                                                        fontSize: 11,
-                                                        color:
-                                                            AppColors.greyDark),
-                                                  ),
-                                                  if (genderLabel.isNotEmpty)
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(
-                                                            0xFFEAF3FA),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(10),
-                                                      ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${item['years_of_experience'] ?? 0} ${s.get('lblExYearDesc')}',
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: AppColors.greyDark),
+                                              ),
+                                              if (providerAddr.isNotEmpty) ...[
+                                                const SizedBox(height: 4),
+                                                Row(
+                                                  children: [
+                                                    const CircleIconBadge(
+                                                      icon: Icons.location_on,
+                                                      size: 20,
+                                                      iconSize: 12,
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Expanded(
                                                       child: Text(
-                                                        genderLabel,
+                                                        providerAddr,
                                                         style: const TextStyle(
-                                                          fontSize: 10.5,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color: AppColors
-                                                              .darkBlue,
+                                                          fontSize: 11,
+                                                          color:
+                                                              AppColors.greyDark,
                                                         ),
                                                       ),
                                                     ),
-                                                ],
-                                              ),
-                                              if (providerAddr.isNotEmpty)
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          top: 3),
-                                                  child: Row(
-                                                    children: [
-                                                      const Icon(
-                                                        Icons.location_on,
-                                                        size: 13,
-                                                        color:
-                                                            AppColors.greyDark,
-                                                      ),
-                                                      const SizedBox(width: 3),
-                                                      Expanded(
-                                                        child: Text(
-                                                          providerAddr,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 11,
-                                                            color: AppColors
-                                                                .greyDark,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                  ],
                                                 ),
+                                              ],
                                             ],
                                           ),
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(height: 12),
+                                    const DashedDividerHorizontal(),
                                     const SizedBox(height: 8),
-                                    if (widget.providerType == 4) ...[
-                                      Row(
+                                    IntrinsicHeight(
+                                      child: Row(
                                         children: [
                                           if ((item['allow_video_consultation']
                                                       ?.toString() ??
                                                   '0') ==
                                               '1')
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                  right: 12),
-                                              child: Text(
-                                                'Video: $curr ${item['video_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.darkBlue,
-                                                ),
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.videocam,
+                                                    size: 22,
+                                                    iconSize: 13,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Video: $curr ${item['video_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
+                                            ),
+                                          if ((item['allow_video_consultation']
+                                                          ?.toString() ??
+                                                      '0') ==
+                                                  '1' &&
+                                              (item['allow_in_person_consultation']
+                                                          ?.toString() ??
+                                                      '0') ==
+                                                  '1')
+                                            const Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                  horizontal: 8),
+                                              child: DashedDividerVertical(
+                                                  height: 24),
                                             ),
                                           if ((item['allow_in_person_consultation']
                                                       ?.toString() ??
                                                   '0') ==
                                               '1')
-                                            Text(
-                                              'In-Person: $curr ${item['in_person_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.green,
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.person,
+                                                    size: 22,
+                                                    iconSize: 13,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'In-Person: $curr ${item['in_person_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                         ],
                                       ),
-                                      if ((item['institute_name']?.toString() ??
-                                              '')
-                                          .isNotEmpty)
-                                        InkWell(
-                                          onTap: () =>
-                                              _showInstitutesForProfessional(
-                                            pTypeId,
-                                            id,
-                                            fullDisplayName,
-                                          ),
-                                          child: Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 4),
-                                            child: Text(
-                                              'Works At: ${item['institute_name']}${linkedCount > 1 ? ' (+${linkedCount - 1})' : ''}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.lightBlue,
-                                                decoration:
-                                                    TextDecoration.underline,
-                                              ),
-                                            ),
-                                          ),
+                                    ),
+                                    if ((item['institute_name']?.toString() ??
+                                            '')
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      InkWell(
+                                        onTap: () =>
+                                            _showInstitutesForProfessional(
+                                          pTypeId,
+                                          id,
+                                          fullDisplayName,
                                         ),
-                                    ] else
-                                      Text(
-                                        'Fee: $curr ${item['consulting_fees'] ?? item['video_consultation_fees'] ?? 0}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.darkBlue,
+                                        child: Text(
+                                          '${item['institute_name']}${linkedCount > 1 ? ' +${linkedCount - 1}' : ''}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.lightBlue,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
                                         ),
                                       ),
-                                    const SizedBox(height: 6),
+                                    ],
+                                    const SizedBox(height: 10),
                                     Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 8,
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: slotCount > 0
-                                                    ? AppColors.green
-                                                    : AppColors.red,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              '$slotCount ${s.get('lblSlotsAvailable')}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: slotCount > 0
-                                                    ? AppColors.green
-                                                    : AppColors.red,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.darkBlue,
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          onPressed: () {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    BookAppointmentScreen(
-                                                  detailsBundle: {
-                                                    'list_id': id,
-                                                    'type':
-                                                        widget.providerType,
-                                                    'provider_type_id': pTypeId,
-                                                    'hospital_list_id':
-                                                        widget.hospitalListId,
-                                                    'first_name':
-                                                        item['first_name'],
-                                                    'last_name':
-                                                        item['last_name'],
-                                                    'qualification':
-                                                        item['qualification'],
-                                                    'speciality':
-                                                        item['speciality_name'],
-                                                    'years_of_experience': item[
-                                                        'years_of_experience'],
-                                                    'consulting_fees':
-                                                        item['consulting_fees'],
-                                                    'street': item['street'],
-                                                    'city': item['city'],
-                                                    'region': item['region'],
-                                                    'country': item['country'],
-                                                    'countryId':
-                                                        item['country_id'],
-                                                    'nationalityId': natId,
-                                                    'completion_ratio': item[
-                                                        'completion_ratio'],
-                                                    'gender': item['gender'],
-                                                    'allow_video_consultation':
-                                                        item[
-                                                            'allow_video_consultation'],
-                                                    'allow_in_person_consultation':
-                                                        item[
-                                                            'allow_in_person_consultation'],
-                                                    'videoOrPersonSelected':
-                                                        widget
-                                                            .videoOrPersonSelected,
-                                                  },
-                                                  onNavigateDestination: widget
-                                                      .onNavigateDestination,
+                                        Expanded(
+                                          flex: 22,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                '$slotCount',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: slotCount > 0
+                                                      ? AppColors.blue
+                                                      : AppColors.red,
                                                 ),
                                               ),
-                                            );
-                                          },
-                                          child:
-                                              Text(s.get('lblBookAppointment')),
+                                              Text(
+                                                s.get('lblSlotsAvailable'),
+                                                textAlign: TextAlign.center,
+                                                maxLines: 2,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: slotCount > 0
+                                                      ? AppColors.blue
+                                                      : AppColors.red,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 78,
+                                          child: EvmGradientButton(
+                                            text: s.get('lblBookAppointment'),
+                                            height: 40,
+                                            onPressed: openBooking,
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ],
                                 ),
+                              );
+                            }
+
+                            return EvmCard(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 3,
+                                        height: 50,
+                                        margin: const EdgeInsets.only(
+                                            right: 8, top: 24),
+                                        color: AppColors.red,
+                                      ),
+                                      ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(12),
+                                        child: AuthNetworkImage(
+                                          endpoint: _picEndpoint(effectiveType),
+                                          queryParams: {
+                                            'userId': id,
+                                            'docType': 'ProfilePic',
+                                          },
+                                          placeholderAsset: placeholder,
+                                          width: 100,
+                                          height: 100,
+                                          circular: false,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const DashedDividerVertical(height: 100),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    fullDisplayName,
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: AppColors.blue,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  width: 16,
+                                                  height: 16,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: slotCount > 0
+                                                        ? AppColors.blue
+                                                        : AppColors.grey,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${item['qualification'] ?? ''} - ${item['speciality_name'] ?? ''}',
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.lightBlue),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${item['years_of_experience'] ?? 0} ${s.get('lblExYearDesc')}',
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: AppColors.greyDark),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                const CircleIconBadge(
+                                                  icon: Icons.payments_outlined,
+                                                  size: 20,
+                                                  iconSize: 12,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    '$curr ${item['consulting_fees'] ?? item['video_consultation_fees'] ?? 0}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.blue,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (providerAddr.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.location_on,
+                                                    size: 20,
+                                                    iconSize: 12,
+                                                  ),
+                                                  const SizedBox(width: 5),
+                                                  Expanded(
+                                                    child: Text(
+                                                      providerAddr,
+                                                      style: const TextStyle(
+                                                        fontSize: 11,
+                                                        color:
+                                                            AppColors.greyDark,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  EvmGradientButton(
+                                    text: s.get('lblBookAppointment'),
+                                    height: 40,
+                                    onPressed: openBooking,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '$slotCount ${s.get('lblSlotsAvailable')}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: slotCount > 0
+                                          ? AppColors.blue
+                                          : AppColors.red,
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           },

@@ -19,9 +19,11 @@ class ProviderFilterScreen extends StatefulWidget {
 class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
   final _nameCtrl = TextEditingController();
 
+  List<Map<String, dynamic>> _countries = [];
   List<Map<String, dynamic>> _cities = [];
   List<Map<String, dynamic>> _specialities = [];
 
+  int _selectedCountryId = 1;
   int _selectedCityId = 0;
   int _selectedSpecialityId = 0;
   int _selectedGender = 0; // 0=Any, 1=Male, 2=Female
@@ -67,6 +69,8 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
     final saved = AppPreferences.instance.getJsonMap(_prefKey);
     if (saved == null) return;
     _nameCtrl.text = saved[_nameKey]?.toString() ?? '';
+    final cid = int.tryParse(saved['country_id']?.toString() ?? '1') ?? 1;
+    _selectedCountryId = cid > 0 ? cid : 1;
     _selectedCityId = int.tryParse(saved['city_id']?.toString() ?? '0') ?? 0;
     _selectedSpecialityId =
         int.tryParse(saved['speciality_id']?.toString() ?? '0') ?? 0;
@@ -80,25 +84,52 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
   Future<void> _loadMasterLists() async {
     try {
       final results = await Future.wait([
+        ApiClient.instance.get(ApiEndpoints.countryList),
         ApiClient.instance.get(
           ApiEndpoints.countryListByCity,
-          paramString: 'country_id=1',
+          paramString: 'country_id=$_selectedCountryId',
         ),
         ApiClient.instance.get(ApiEndpoints.specialityList),
       ]);
       if (!mounted) return;
       setState(() {
         if (results[0] is List) {
-          _cities = (results[0] as List)
+          _countries = (results[0] as List)
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
         }
         if (results[1] is List) {
-          _specialities = (results[1] as List)
+          _cities = (results[1] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        }
+        if (results[2] is List) {
+          _specialities = (results[2] as List)
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
         }
       });
+    } catch (_) {}
+  }
+
+  Future<void> _onCountryChanged(int countryId) async {
+    setState(() {
+      _selectedCountryId = countryId;
+      _selectedCityId = 0;
+      _cities = [];
+    });
+    if (countryId == 0) return;
+    try {
+      final res = await ApiClient.instance.get(
+        ApiEndpoints.countryListByCity,
+        paramString: 'country_id=$countryId',
+      );
+      if (!mounted) return;
+      if (res is List) {
+        setState(() {
+          _cities = res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        });
+      }
     } catch (_) {}
   }
 
@@ -120,7 +151,7 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
   Future<void> _applyFilter() async {
     final map = <String, dynamic>{
       _nameKey: _nameCtrl.text.trim(),
-      'country_id': 1,
+      'country_id': _selectedCountryId,
       'region_id': 0,
       'city_id': _selectedCityId,
       'speciality_id': _selectedSpecialityId,
@@ -138,38 +169,74 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblFilters'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblFilterDoctor'),
+                onBack: () => Navigator.of(context).pop(false),
+                rightText: s.get('lblClearFilter'),
+                onRightText: _clearFilter,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _sectionLabel(s.get('lblSearchByName')),
                       TextField(
                         controller: _nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSearchByName'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSearchByName'),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblCountry')),
+                      DropdownButtonFormField<int>(
+                        value: _countries.any((c) =>
+                                int.tryParse(c['id']?.toString() ?? '0') ==
+                                _selectedCountryId)
+                            ? _selectedCountryId
+                            : 0,
+                        isExpanded: true,
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectCountry'),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                              value: 0, child: Text(s.get('lblSelectCountry'))),
+                          ..._countries.map((c) => DropdownMenuItem(
+                                value:
+                                    int.tryParse(c['id']?.toString() ?? '0') ??
+                                        0,
+                                child: Text(c['name']?.toString() ?? ''),
+                              )),
+                        ],
+                        onChanged: (v) => _onCountryChanged(v ?? 0),
+                      ),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectCity')),
                       DropdownButtonFormField<int>(
                         value: _cities.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
@@ -177,10 +244,8 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
                             ? _selectedCityId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectCity'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectCity'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -195,7 +260,8 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedCityId = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectSpeciality')),
                       DropdownButtonFormField<int>(
                         value: _specialities.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
@@ -203,10 +269,8 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
                             ? _selectedSpecialityId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectSpeciality'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectSpeciality'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -222,13 +286,12 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedSpecialityId = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblGender')),
                       DropdownButtonFormField<int>(
                         value: _selectedGender,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblGender'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblGender'),
                         ),
                         items: [
                           DropdownMenuItem(value: 0, child: Text(s.get('lblAny'))),
@@ -240,49 +303,44 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedGender = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.grey),
-                        ),
-                        title: Text(s.get('lblSelectDate')),
-                        trailing: Text(
-                          _selectedDate,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkBlue,
-                          ),
-                        ),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectDate')),
+                      InkWell(
                         onTap: _pickDate,
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _clearFilter,
-                              child: Text(s.get('lblClearFilter')),
+                        borderRadius: BorderRadius.circular(11),
+                        child: InputDecorator(
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblSelectDate'),
+                            suffixIcon: const Icon(
+                              Icons.calendar_today,
+                              size: 18,
+                              color: AppColors.blue,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.darkBlue,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: _applyFilter,
-                              child: Text(s.get('lblApplyFilter')),
+                          child: Text(
+                            _selectedDate,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.black,
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: EvmGradientButton(
+                    text: s.get('lblApplyFilter'),
+                    onPressed: _applyFilter,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

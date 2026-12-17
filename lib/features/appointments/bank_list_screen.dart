@@ -132,84 +132,123 @@ class _BankListScreenState extends State<BankListScreen> {
     final s = AppStrings.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblSelectBank'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: _loading
-                ? const EvmShimmerList(count: 5, height: 80)
-                : _banks.isEmpty
-                    ? Center(child: Text(s.get('lblNoDataFound')))
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _banks.length,
-                        itemBuilder: (_, i) {
-                          final b = _banks[i];
-                          final id =
-                              int.tryParse(b['id']?.toString() ?? '0') ?? 0;
-                          final selected = _selectedBankId == id;
-                          return Card(
-                            color: selected
-                                ? AppColors.blueLightStroke
-                                : Colors.white,
-                            child: ListTile(
-                              title: Text(
-                                b['bank_name']?.toString() ?? '',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              subtitle: Text(
-                                  '${s.get('lblAccountNo')} : ${b['account_number'] ?? ''}'),
-                              trailing: selected
-                                  ? const Icon(Icons.check_circle,
-                                      color: AppColors.darkBlue)
-                                  : null,
-                              onTap: () {
-                                setState(() {
-                                  _selectedBankId = selected ? 0 : id;
-                                });
-                              },
-                            ),
-                          );
-                        },
-                      ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: SizedBox(
-              width: double.infinity,
-              child: _selectedBankId != 0
-                  ? ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: _submitRefund,
-                      child: Text(s.get('feedback_submit')),
-                    )
-                  : OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.darkBlue,
-                        side: const BorderSide(color: AppColors.darkBlue),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: Text(s.get('lblAddNewAccount')),
-                      onPressed: () async {
-                        final added = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => const AddBankScreen(),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblSelectBankAccount'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              Expanded(
+                child: _loading
+                    ? const EvmShimmerList(count: 5, height: 80)
+                    : _banks.isEmpty
+                        ? Center(child: Text(s.get('lblNoDataFound')))
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _banks.length,
+                            itemBuilder: (_, i) {
+                              final b = _banks[i];
+                              final id =
+                                  int.tryParse(b['id']?.toString() ?? '0') ?? 0;
+                              final selected = _selectedBankId == id;
+                              return InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedBankId = selected ? 0 : id;
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(17),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? const Color(0xFFBDE5FE)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(17),
+                                    border: Border.all(
+                                      color: selected
+                                          ? AppColors.blue
+                                          : AppColors.cardStroke,
+                                      width: selected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        b['bank_name']?.toString() ?? '',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            '${s.get('lblAccountNo')} : ',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.lightBlue,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              '${b['account_number'] ?? ''}',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.black,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                        if (added == true) _loadBanks();
-                      },
-                    ),
-            ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: _selectedBankId != 0
+                      ? EvmGradientButton(
+                          text: s.get('feedback_submit'),
+                          borderRadius: 14,
+                          trailing: const Icon(Icons.arrow_forward,
+                              color: Colors.white, size: 18),
+                          onPressed: _submitRefund,
+                        )
+                      : EvmGradientButton(
+                          text: s.get('lblAddNewAccount'),
+                          borderRadius: 14,
+                          trailing: const Icon(Icons.arrow_forward,
+                              color: Colors.white, size: 18),
+                          onPressed: () async {
+                            final added = await Navigator.of(context).push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) => const AddBankScreen(),
+                              ),
+                            );
+                            if (added == true) _loadBanks();
+                          },
+                        ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

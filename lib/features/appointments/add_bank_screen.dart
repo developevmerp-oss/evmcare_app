@@ -93,30 +93,27 @@ class _AddBankScreenState extends State<AddBankScreen> {
     final isCbe = _selectedOptionIdx == 4;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblAddNewAccount'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblAddNewAccount'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<int>(
                         value: _selectedOptionIdx,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectBank'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectBank'),
                         ),
                         items: List.generate(
                           options.length,
@@ -128,70 +125,60 @@ class _AddBankScreenState extends State<AddBankScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedOptionIdx = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       TextField(
                         controller: _fullNameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblEnterFullName'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblEnterFullName'),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       TextField(
                         controller: _mobileCtrl,
                         keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblMobile'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblMobile'),
                         ),
                       ),
                       if (isCbe) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         TextField(
                           controller: _accNoCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblAccountNo'),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblAccountNo'),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         TextField(
                           controller: _branchNameCtrl,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblEnterBranchName'),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblEnterBranchName'),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         TextField(
                           controller: _cityCtrl,
-                          decoration: InputDecoration(
-                            labelText: s.get('lblCity'),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblCity'),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.darkBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: _submit,
-                        child: Text(s.get('lblAddAccount')),
-                      ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: EvmGradientButton(
+                    text: s.get('lblAddAccount').toUpperCase(),
+                    onPressed: _submit,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

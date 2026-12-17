@@ -26,9 +26,11 @@ class AppColors {
 
   static const Color red = Color(0xFFA92725);
   static const Color green = Color(0xFF008000);
-  static const Color blue = Color(0xFF064E89);
+  static const Color greenPillBg = Color(0xFFB8F0B8);
+  static const Color blue = Color(0xFF233861);
   static const Color orange = Color(0xFFFB8C00);
   static const Color greyBorder = Color(0xFFD8D7D7);
+  static const Color cardStroke = Color(0xFFD1D2D6);
 
   // Alert urgency level colors (Fragment_Alert & Doctor_List.showAlertPopup)
   static const Color urgencyLow = Color(0xFF1E88E5);

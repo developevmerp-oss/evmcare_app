@@ -122,231 +122,261 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblEventDetails'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthNetworkImage(
-                    endpoint: ApiEndpoints.eventPic,
-                    queryParams: {'fileName': imageFile},
-                    placeholderAsset:
-                        'assets/images/default_profile_pic_event.png',
-                    height: 200,
-                    width: double.infinity,
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            d['name']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          if ((d['type']?.toString() ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              d['type'].toString(),
-                              style: const TextStyle(
-                                color: AppColors.lightBlue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 10),
-                          Text(
-                            d['desc']?.toString() ?? '',
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                          const Divider(height: 22),
-                          Row(
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblEventDetails'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EvmCard(
+                        padding: EdgeInsets.zero,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Image.asset(
-                                'assets/images/ic_calendar_tool.png',
-                                width: 20,
-                                height: 20,
+                              AuthNetworkImage(
+                                endpoint: ApiEndpoints.eventPic,
+                                queryParams: {'fileName': imageFile},
+                                placeholderAsset:
+                                    'assets/images/default_profile_pic_event.png',
+                                height: 200,
+                                width: double.infinity,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  d['dateTime']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      color: AppColors.greyDark),
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.cardStroke,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      d['name']?.toString() ?? '',
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    if ((d['type']?.toString() ?? '')
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        d['type'].toString(),
+                                        style: const TextStyle(
+                                          color: AppColors.lightBlue,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      d['desc']?.toString() ?? '',
+                                      style: const TextStyle(fontSize: 13.5),
+                                    ),
+                                    const Divider(
+                                        height: 22,
+                                        color: AppColors.cardStroke),
+                                    Row(
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.calendar_today,
+                                          size: 24,
+                                          iconSize: 13,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            d['dateTime']?.toString() ?? '',
+                                            style: const TextStyle(
+                                                color: AppColors.greyDark),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if ((d['address']?.toString() ?? '')
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.location_on,
+                                            size: 24,
+                                            iconSize: 13,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              d['address'].toString(),
+                                              style: const TextStyle(
+                                                  color: AppColors.greyDark),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if ((d['organization_info']?.toString() ??
+                                                '')
+                                            .isNotEmpty &&
+                                        d['organization_info'].toString() !=
+                                            'null') ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.business,
+                                            size: 24,
+                                            iconSize: 13,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              d['organization_info'].toString(),
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                          if ((d['address']?.toString() ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Image.asset(
-                                  'assets/images/ic_location_blue.png',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (_loadingFiles)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_files.isNotEmpty) ...[
+                        Text(
+                          s.get('lblEventFiles'),
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ..._files.map((f) {
+                          final docId = int.tryParse(
+                                  f['document_id']?.toString() ?? '0') ??
+                              0;
+                          return EvmCard(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                radius: 18,
+                                backgroundColor: const Color(0xFFEAF3FA),
+                                child: Image.asset(
+                                  'assets/images/file.png',
                                   width: 20,
                                   height: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    d['address'].toString(),
-                                    style: const TextStyle(
-                                        color: AppColors.greyDark),
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.insert_drive_file,
+                                    size: 18,
+                                    color: AppColors.blue,
                                   ),
                                 ),
-                              ],
+                              ),
+                              title: Text(
+                                f['file_name']?.toString() ?? '',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.black,
+                                ),
+                              ),
+                              trailing: IconButton(
+                                icon: Image.asset(
+                                  'assets/images/ic_download_icon.png',
+                                  width: 22,
+                                  height: 22,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.download,
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                                onPressed: () => _downloadFile(docId),
+                              ),
                             ),
+                          );
+                        }),
+                      ],
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          if (hasLink) ...[
+                            Expanded(
+                              child: EvmGradientButton(
+                                text: s.get('lblEventLink'),
+                                height: 38,
+                                trailing: Image.asset(
+                                  'assets/images/link_view.png',
+                                  width: 16,
+                                  height: 16,
+                                  color: Colors.white,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.open_in_new,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                onPressed: () async {
+                                  final url = webLink.startsWith('http://') ||
+                                          webLink.startsWith('https://')
+                                      ? webLink
+                                      : 'https://$webLink';
+                                  await launchUrl(
+                                    Uri.parse(url),
+                                    mode: LaunchMode.externalApplication,
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                           ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  if ((d['organization_info']?.toString() ?? '').isNotEmpty &&
-                      d['organization_info'].toString() != 'null') ...[
-                    const SizedBox(height: 10),
-                    Card(
-                      color: Colors.white,
-                      child: ListTile(
-                        leading: Image.asset(
-                          'assets/images/organization.png',
-                          width: 28,
-                          height: 28,
-                        ),
-                        title: Text(
-                          d['organization_info'].toString(),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  if (_loadingFiles)
-                    const Center(child: CircularProgressIndicator())
-                  else if (_files.isNotEmpty)
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.get('lblEventFiles'),
-                              style: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            ..._files.map((f) {
-                              final docId = int.tryParse(
-                                      f['document_id']?.toString() ?? '0') ??
-                                  0;
-                              return Card(
-                                color: const Color(0xFFF5F6FA),
-                                margin: const EdgeInsets.only(bottom: 6),
-                                child: ListTile(
-                                  leading: Image.asset(
-                                    'assets/images/file.png',
-                                    width: 24,
-                                    height: 24,
-                                  ),
-                                  title: Text(f['file_name']?.toString() ?? ''),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.download,
-                                        color: AppColors.darkBlue),
-                                    onPressed: () => _downloadFile(docId),
-                                  ),
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      if (hasLink) ...[
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                foregroundColor: Colors.white,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                              icon: Image.asset(
-                                'assets/images/link_view.png',
-                                width: 18,
-                                height: 18,
+                          Expanded(
+                            child: EvmGradientButton(
+                              text: s.get('lblArchiveCAPS'),
+                              height: 38,
+                              trailing: const Icon(
+                                Icons.delete_outline,
+                                size: 17,
                                 color: Colors.white,
                               ),
-                              label: Text(s.get('lblEventLink')),
-                              onPressed: () async {
-                                final url = webLink.startsWith('http://') ||
-                                        webLink.startsWith('https://')
-                                    ? webLink
-                                    : 'https://$webLink';
-                                await launchUrl(
-                                  Uri.parse(url),
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              },
+                              onPressed: _archiveEvent,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: Text(s.get('lblArchiveCAPS')),
-                            onPressed: _archiveEvent,
-                          ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

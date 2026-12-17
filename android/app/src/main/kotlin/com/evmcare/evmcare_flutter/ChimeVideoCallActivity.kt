@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -12,11 +13,13 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -104,6 +107,12 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         instance = this
     }
 
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        value.toFloat(),
+        resources.displayMetrics
+    ).toInt()
+
     private fun buildUi() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -119,8 +128,10 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         tvWaitingDoctor = TextView(this).apply {
             text = "Waiting..."
             setTextColor(Color.WHITE)
-            textSize = 15f
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             visibility = View.VISIBLE
         }
         remoteContainer.addView(
@@ -134,51 +145,78 @@ class ChimeVideoCallActivity : AppCompatActivity() {
 
         localVideoView = DefaultVideoRenderView(this)
 
-        splitLayout.addView(remoteContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 5f))
-        splitLayout.addView(localVideoView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 5f))
+        splitLayout.addView(remoteContainer, LinearLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, 5f))
+        splitLayout.addView(localVideoView, LinearLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, 5f))
         root.addView(splitLayout, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         tvDoctorName = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(40, 28, 40, 20)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            elevation = dp(6).toFloat()
             setShadowLayer(2f, 1f, 1f, Color.BLACK)
         }
-        root.addView(
-            tvDoctorName,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
-        )
+        val doctorParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        ).apply {
+            topMargin = dp(16)
+            marginStart = dp(10)
+        }
+        root.addView(tvDoctorName, doctorParams)
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(32, 32, 32, 56)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
+        val btnPad = dp(16)
         btnMute = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_btn_speak_now)
-            setBackgroundColor(Color.parseColor("#88000000"))
+            setImageResource(R.drawable.icon_speaker_on)
+            setBackgroundResource(R.drawable.rounded_background)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            contentDescription = "Mute/Unmute"
         }
         btnVideo = ImageButton(this).apply {
-            setImageResource(android.R.drawable.presence_video_online)
-            setBackgroundColor(Color.parseColor("#88000000"))
+            setImageResource(R.drawable.video)
+            setBackgroundResource(R.drawable.rounded_background)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            contentDescription = "Video On/Off"
         }
         btnEndCall = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_call)
-            setBackgroundColor(Color.parseColor("#D32F2F"))
+            setImageResource(R.drawable.ic_call_24px)
+            setBackgroundResource(R.drawable.round_box_red)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(btnPad, btnPad, btnPad, btnPad)
+            contentDescription = "End Call"
         }
 
-        val btnParams = LinearLayout.LayoutParams(150, 150).apply {
-            setMargins(28, 0, 28, 0)
+        val btnSize = dp(60)
+        val muteParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
+            marginEnd = dp(24)
         }
-        controls.addView(btnMute, btnParams)
-        controls.addView(btnVideo, btnParams)
-        controls.addView(btnEndCall, btnParams)
+        val videoParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
+            marginEnd = dp(24)
+        }
+        val endParams = LinearLayout.LayoutParams(btnSize, btnSize)
 
-        root.addView(
-            controls,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        )
+        controls.addView(btnMute, muteParams)
+        controls.addView(btnVideo, videoParams)
+        controls.addView(btnEndCall, endParams)
+
+        val controlsParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        ).apply {
+            bottomMargin = dp(20)
+        }
+        root.addView(controls, controlsParams)
 
         setContentView(root)
     }
@@ -261,11 +299,11 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             isMuted = !isMuted
             if (isMuted) {
                 av.realtimeLocalMute()
-                btnMute.alpha = 0.5f
+                btnMute.setImageResource(R.drawable.icon_speaker_off)
                 Toast.makeText(this, "Muted", Toast.LENGTH_SHORT).show()
             } else {
                 av.realtimeLocalUnmute()
-                btnMute.alpha = 1.0f
+                btnMute.setImageResource(R.drawable.icon_speaker_on)
                 Toast.makeText(this, "Unmuted", Toast.LENGTH_SHORT).show()
             }
         }
@@ -278,11 +316,11 @@ class ChimeVideoCallActivity : AppCompatActivity() {
                     av.unbindVideoView(it)
                     localTileId = null
                 }
-                btnVideo.alpha = 0.5f
+                btnVideo.setImageResource(R.drawable.video_off)
                 Toast.makeText(this, "Video Off", Toast.LENGTH_SHORT).show()
             } else {
                 av.startLocalVideo()
-                btnVideo.alpha = 1.0f
+                btnVideo.setImageResource(R.drawable.video)
                 Toast.makeText(this, "Video On", Toast.LENGTH_SHORT).show()
             }
             isVideoOn = !isVideoOn
@@ -352,6 +390,7 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             override fun onAudioSessionStartedConnecting(reconnecting: Boolean) {
                 audioVideo?.realtimeLocalUnmute()
                 isMuted = false
+                runOnUiThread { btnMute.setImageResource(R.drawable.icon_speaker_on) }
             }
 
             override fun onAudioSessionStarted(reconnecting: Boolean) {
@@ -461,12 +500,15 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
-        instance = null
+    override fun onResume() {
+        super.onResume()
+        instance = this
     }
 
     override fun onDestroy() {
+        if (instance === this) {
+            instance = null
+        }
         super.onDestroy()
         internetCheckHandler.removeCallbacksAndMessages(null)
         mainHandler.removeCallbacksAndMessages(null)

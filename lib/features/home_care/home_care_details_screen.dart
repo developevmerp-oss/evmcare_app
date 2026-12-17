@@ -114,284 +114,347 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: _type == 6
-                ? s.get('lblHospitalsClinics')
-                : s.get('lblHomeCareDetails'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stack(
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: _type == 6
+                    ? s.get('lblHospitalsClinics')
+                    : s.get('lblHomeCareDetails'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: AuthNetworkImage(
-                          endpoint: ApiEndpoints.homeCareProfilePic,
-                          queryParams: {'userId': _id, 'docType': 'InstitutePic'},
-                          placeholderAsset: _type == 6
-                              ? 'assets/images/hospital_default_profile_image.png'
-                              : 'assets/images/homecare_default_profile_image.png',
-                          height: 190,
-                          width: double.infinity,
-                        ),
-                      ),
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.green,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                      EvmCard(
+                        padding: EdgeInsets.zero,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.verified,
-                                  size: 13, color: Colors.white),
-                              const SizedBox(width: 4),
-                              Text(
-                                s.get('lblProfileVerified'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                              Stack(
+                                children: [
+                                  AspectRatio(
+                                    aspectRatio: 1.66,
+                                    child: AuthNetworkImage(
+                                      endpoint: ApiEndpoints.homeCareProfilePic,
+                                      queryParams: {
+                                        'userId': _id,
+                                        'docType': 'InstitutePic',
+                                      },
+                                      placeholderAsset: _type == 6
+                                          ? 'assets/images/hospital_default_profile_image.png'
+                                          : 'assets/images/homecare_default_profile_image.png',
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 10,
+                                    right: 10,
+                                    child: VerifiedProfileBadge(
+                                      text: s.get('lblProfileVerified'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.cardStroke,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    if (subType.isNotEmpty &&
+                                        subType != 'null') ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        subType,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.lightBlue,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                    if (specList.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: specList
+                                            .map((sp) => Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(
+                                                        0xFFEAF3FA),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            10),
+                                                  ),
+                                                  child: Text(
+                                                    sp,
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      color: AppColors.blue,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ))
+                                            .toList(),
+                                      ),
+                                    ],
+                                    if ((mobile.isNotEmpty &&
+                                            mobile != 'null') ||
+                                        (email.isNotEmpty &&
+                                            email != 'null')) ...[
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          if (mobile.isNotEmpty &&
+                                              mobile != 'null')
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.call,
+                                                    size: 24,
+                                                    iconSize: 13,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      mobile,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: AppColors.black,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (email.isNotEmpty &&
+                                              email != 'null')
+                                            Expanded(
+                                              child: Row(
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.email_outlined,
+                                                    size: 24,
+                                                    iconSize: 13,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      email,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: AppColors.black,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (address.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.location_on,
+                                            size: 24,
+                                            iconSize: 13,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              address,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      InkWell(
+                                        onTap: () => launchUrl(
+                                          Uri.parse(
+                                              'https://maps.google.com/?q=${Uri.encodeComponent(address)}'),
+                                          mode: LaunchMode.externalApplication,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.background,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(
+                                                color:
+                                                    AppColors.blueLightStroke),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Icon(Icons.map,
+                                                  size: 20,
+                                                  color: AppColors.red),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  address,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: AppColors.lightBlue,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Icon(Icons.open_in_new,
+                                                  size: 16,
+                                                  color: AppColors.blue),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    if (_type == 6)
+                                      EvmGradientButton(
+                                        text: 'View Medical Staff',
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ProviderListScreen(
+                                                providerType: 4,
+                                                hospitalListId: _id,
+                                                onMenuPressed: () {},
+                                                onBack: () =>
+                                                    Navigator.of(context).pop(),
+                                                onNavigateDestination: widget
+                                                    .onNavigateDestination,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    if (_type == 7) ...[
+                                      EvmGradientButton(
+                                        text: s.get('lblFreeVideoConsultation'),
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  BookAppointmentScreen(
+                                                homeCareDetailsBundle: {
+                                                  ...b,
+                                                  'type': 7,
+                                                  'id': _id,
+                                                  'name': name,
+                                                  'mobile': mobile,
+                                                  'email': email,
+                                                  'address': address,
+                                                },
+                                                onNavigateDestination: widget
+                                                    .onNavigateDestination,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      const SizedBox(height: 10),
+                                      EvmGradientButton(
+                                        text: s.get('lblViewHomeCarePackages'),
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  HomeCarePackageScreen(
+                                                detailsBundle: {
+                                                  ...b,
+                                                  'type': 7,
+                                                  'id': _id,
+                                                  'name': name,
+                                                  'mobile': mobile,
+                                                  'email': email,
+                                                  'address': address,
+                                                },
+                                                onNavigateDestination: widget
+                                                    .onNavigateDestination,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Card(
-                          color: Colors.white,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: _StatChip(
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _GradientStatCard(
                               label: _type == 6
                                   ? s.get('lblSuccessfulConsultations')
                                   : s.get('lblCompletedVisits'),
                               value: countPrimary,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Card(
-                          color: Colors.white,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: _StatChip(
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _GradientStatCard(
                               label: 'Patients Treated',
                               value: countPatients,
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          if (subType.isNotEmpty && subType != 'null') ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              subType,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.lightBlue,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                          if (specList.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: specList
-                                  .map((sp) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEAF3FA),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          sp,
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            color: AppColors.primary,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ))
-                                  .toList(),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          if (address.isNotEmpty)
-                            InkWell(
-                              onTap: () => launchUrl(
-                                Uri.parse(
-                                    'https://maps.google.com/?q=${Uri.encodeComponent(address)}'),
-                                mode: LaunchMode.externalApplication,
-                              ),
-                              child: Container(
-                                margin: const EdgeInsets.only(top: 4),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                      color: AppColors.blueLightStroke),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.map,
-                                        size: 20, color: AppColors.red),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        address,
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
-                                          color: AppColors.lightBlue,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    const Icon(Icons.open_in_new,
-                                        size: 16, color: AppColors.darkBlue),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (mobile.isNotEmpty && mobile != 'null') ...[
-                            const SizedBox(height: 8),
-                            Text('${s.get('lblMobile')}: $mobile'),
-                          ],
-                          if (email.isNotEmpty && email != 'null') ...[
-                            const SizedBox(height: 4),
-                            Text('${s.get('lblEmail')}: $email'),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_type == 6)
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProviderListScreen(
-                              providerType: 4,
-                              hospitalListId: _id,
-                              onMenuPressed: () {},
-                              onBack: () => Navigator.of(context).pop(),
-                              onNavigateDestination:
-                                  widget.onNavigateDestination,
-                            ),
-                          ),
-                        );
-                      },
-                      child: const Text('View Medical Staff'),
-                    ),
-                  if (_type == 7) ...[
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => BookAppointmentScreen(
-                              homeCareDetailsBundle: {
-                                ...b,
-                                'type': 7,
-                                'id': _id,
-                                'name': name,
-                                'mobile': mobile,
-                                'email': email,
-                                'address': address,
-                              },
-                              onNavigateDestination:
-                                  widget.onNavigateDestination,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(s.get('lblFreeVideoConsultation')),
-                    ),
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.darkBlue,
-                        side: const BorderSide(color: AppColors.darkBlue),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => HomeCarePackageScreen(
-                              detailsBundle: {
-                                ...b,
-                                'type': 7,
-                                'id': _id,
-                                'name': name,
-                                'mobile': mobile,
-                                'email': email,
-                                'address': address,
-                              },
-                              onNavigateDestination:
-                                  widget.onNavigateDestination,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(s.get('lblViewHomeCarePackages')),
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -399,28 +462,47 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
   }
 }
 
-class _StatChip extends StatelessWidget {
+class _GradientStatCard extends StatelessWidget {
   final String label;
   final String value;
-  const _StatChip({required this.label, required this.value});
+  const _GradientStatCard({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.darkBlue,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFBFE3F4), Color(0xFFDFF1F9), Color(0xFFFFFFFF)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.cardStroke),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppColors.blue,
+            ),
           ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: AppColors.greyDark),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.greyDark,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

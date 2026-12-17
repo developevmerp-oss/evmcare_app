@@ -189,34 +189,46 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
     }
   }
 
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final hasKeys = widget.initialKeys != null && widget.initialKeys!.isNotEmpty;
     final title = widget.isImaging
-        ? s.get('lblImagineCenterListTitle')
-        : s.get('lblLaboratoryListTitle');
+        ? s.get('lblFilterImagineCenter')
+        : s.get('lblFilterLaboratory');
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: title,
-            onMenu: widget.onMenuPressed,
-            onBack: widget.onBack,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: title,
+                onMenu: widget.onMenuPressed,
+                onBack: widget.onBack,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _sectionLabel(s.get('lblSelectRegion')),
                       DropdownButtonFormField<int>(
                         value: _regions.any((r) =>
                                 int.tryParse(r['id']?.toString() ?? '0') ==
@@ -224,10 +236,8 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                             ? _selectedRegionId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectRegion'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectRegion'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -250,7 +260,8 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectCity')),
                       DropdownButtonFormField<int>(
                         value: _cities.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
@@ -258,10 +269,8 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                             ? _selectedCityId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectCity'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectCity'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -276,40 +285,30 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedCityId = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
-                        value: _selectedRadius,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblRadius'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 0, child: Text('Select Radius')),
-                          DropdownMenuItem(value: 1, child: Text('1 Km')),
-                          DropdownMenuItem(value: 2, child: Text('2 Km')),
-                          DropdownMenuItem(value: 3, child: Text('3 Km')),
-                          DropdownMenuItem(value: 4, child: Text('4 Km')),
-                          DropdownMenuItem(value: 5, child: Text('5 Km')),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _selectedRadius = v ?? 0),
-                      ),
-                      const SizedBox(height: 12),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.grey),
-                        ),
-                        title: Text(s.get('lblSelectDate')),
-                        trailing: Text(
-                          _selectedDate,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkBlue,
+                      if (hasKeys) ...[
+                        const SizedBox(height: 14),
+                        _sectionLabel(s.get('lblRadius')),
+                        DropdownButtonFormField<int>(
+                          value: _selectedRadius,
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblRadius'),
                           ),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 0, child: Text('Select Radius')),
+                            DropdownMenuItem(value: 1, child: Text('1 Km')),
+                            DropdownMenuItem(value: 2, child: Text('2 Km')),
+                            DropdownMenuItem(value: 3, child: Text('3 Km')),
+                            DropdownMenuItem(value: 4, child: Text('4 Km')),
+                            DropdownMenuItem(value: 5, child: Text('5 Km')),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _selectedRadius = v ?? 0),
                         ),
+                      ],
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectDate')),
+                      InkWell(
                         onTap: () async {
                           final now = DateTimeUtils.currentEatNow();
                           final picked = await showDatePicker(
@@ -325,26 +324,44 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                             });
                           }
                         },
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.darkBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: _applyFilter,
-                        child: Text(
-                          widget.isImaging
-                              ? s.get('lblSearchAvailableImageScans')
-                              : s.get('lblSearchAvailableTests'),
+                        borderRadius: BorderRadius.circular(11),
+                        child: InputDecorator(
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblSelectDate'),
+                            suffixIcon: const Icon(
+                              Icons.calendar_today,
+                              size: 18,
+                              color: AppColors.blue,
+                            ),
+                          ),
+                          child: Text(
+                            _selectedDate,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.black,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: EvmGradientButton(
+                    text: widget.isImaging
+                        ? s.get('lblSearchAvailableImageScans')
+                        : s.get('lblSearchAvailableTests'),
+                    trailing: const Icon(Icons.arrow_forward,
+                        color: Colors.white, size: 18),
+                    onPressed: _applyFilter,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

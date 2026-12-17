@@ -267,6 +267,10 @@ class _ProfessionalAppointmentListScreenState
               '${appt['provider_type_initial'] ?? ''} ${appt['provider_name'] ?? ''}'
                   .trim(),
         );
+        if (mounted) {
+          _loadStats();
+          _loadAppointments(isFirstLoad: true);
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -455,220 +459,283 @@ class _ProfessionalAppointmentListScreenState
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          EvmAppHeader(
-            title: s.get('lblProfessionalAppointments'),
-            onMenu: widget.onMenuPressed,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.filter_alt, color: Colors.white),
-                onPressed: () async {
-                  final res = await Navigator.of(context)
-                      .push<Map<String, dynamic>>(
-                    MaterialPageRoute(
-                      builder: (_) => AppointmentFilterScreen(
-                        isProfessional: true,
-                        existingFilter: _filterBundle,
-                      ),
-                    ),
-                  );
-                  if (res != null) {
-                    setState(() {
-                      _filterBundle = res['_clear'] == true ? null : res;
-                    });
-                    _loadAppointments(isFirstLoad: true);
-                  }
-                },
+    final statusTabIdx = _followUpNeeded == 1
+        ? -1
+        : (_status == 0
+            ? 0
+            : (_status == 1 && _approved == 1
+                ? 1
+                : (_status == 1 && _approved == 0 ? 2 : 3)));
+
+    Widget iconTab(String activeAsset, String inactiveAsset, String label,
+        bool selected, VoidCallback onTap) {
+      return Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: selected ? AppColors.blue : Colors.transparent,
+                  width: 2,
+                ),
               ),
-            ],
-          ),
-          // Status & Booking Scope Filters
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _StatusPill(
-                        label: s.get('schedule'),
-                        selected: _status == 0 && _followUpNeeded == 0,
-                        onTap: () {
-                          AppPreferences.instance
-                              .setInt('SelectedRadioButtonId', 0);
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _status = 0;
-                            _approved = 2;
-                            _closed = 2;
-                            _followUpNeeded = 0;
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('completed'),
-                        selected: _status == 1 &&
-                            _approved == 1 &&
-                            _followUpNeeded == 0,
-                        onTap: () {
-                          AppPreferences.instance
-                              .setInt('SelectedRadioButtonId', 1);
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _status = 1;
-                            _approved = 1;
-                            _closed = 2;
-                            _followUpNeeded = 0;
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('cancelled'),
-                        selected: _status == 1 && _approved == 0,
-                        onTap: () {
-                          AppPreferences.instance
-                              .setInt('SelectedRadioButtonId', 2);
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _status = 1;
-                            _approved = 0;
-                            _closed = 2;
-                            _followUpNeeded = 0;
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('lblMissed'),
-                        selected: _status == -1,
-                        onTap: () {
-                          AppPreferences.instance
-                              .setInt('SelectedRadioButtonId', 3);
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _status = -1;
-                            _approved = 2;
-                            _closed = 2;
-                            _followUpNeeded = 0;
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      if (_followUpCount != 0)
-                        _StatusPill(
-                          label:
-                              '${s.get('lblRequestedFollowUps')} ( $_followUpCount )',
-                          selected: _followUpNeeded == 1,
-                          onTap: () {
-                            AppPreferences.instance
-                                .setInt('SelectedRadioButtonId', 4);
-                            AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                            setState(() {
-                              _status = 1;
-                              _approved = 1;
-                              _followUpNeeded = 1;
-                              _filterProviderType = '1,2,3,6';
-                            });
-                            _loadAppointments(isFirstLoad: true);
-                          },
-                        ),
-                    ],
-                  ),
+                Image.asset(
+                  selected ? activeAsset : inactiveAsset,
+                  width: 26,
+                  height: 26,
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        label: Text(s.get('lblMyBookings')),
-                        selected: _showFamilyBookings == '0',
-                        onSelected: (_) {
-                          AppPreferences.instance.setShowFamilyBookings('0');
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _showFamilyBookings = '0';
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ChoiceChip(
-                        label: Text(s.get('lblFamilyBooking')),
-                        selected: _showFamilyBookings == '1',
-                        onSelected: (_) {
-                          AppPreferences.instance.setShowFamilyBookings('1');
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() {
-                            _showFamilyBookings = '1';
-                            _filterProviderType = '1,2,3,6';
-                          });
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _StatusPill(
-                        label: s.get('lblAll'),
-                        selected: _filterProviderType == '1,2,3,6',
-                        onTap: () {
-                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
-                          setState(() => _filterProviderType = '1,2,3,6');
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('lblDoctors'),
-                        selected: _filterProviderType == '1',
-                        onTap: () {
-                          AppPreferences.instance.setInt('SelectedTypeInt', 1);
-                          setState(() => _filterProviderType = '1');
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('lblDashboardPhysicianAssistance'),
-                        selected: _filterProviderType == '2',
-                        onTap: () {
-                          AppPreferences.instance.setInt('SelectedTypeInt', 2);
-                          setState(() => _filterProviderType = '2');
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                      _StatusPill(
-                        label: s.get('lblDashboardNursingPractioners'),
-                        selected: _filterProviderType == '3',
-                        onTap: () {
-                          AppPreferences.instance.setInt('SelectedTypeInt', 3);
-                          setState(() => _filterProviderType = '3');
-                          _loadAppointments(isFirstLoad: true);
-                        },
-                      ),
-                    ],
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                    color: selected ? AppColors.blue : AppColors.greyDark,
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblProfessionalAppointments'),
+                onMenu: widget.onMenuPressed,
+                actions: [
+                  InkWell(
+                    onTap: () async {
+                      final res = await Navigator.of(context)
+                          .push<Map<String, dynamic>>(
+                        MaterialPageRoute(
+                          builder: (_) => AppointmentFilterScreen(
+                            isProfessional: true,
+                            existingFilter: _filterBundle,
+                          ),
+                        ),
+                      );
+                      if (res != null) {
+                        setState(() {
+                          _filterBundle = res['_clear'] == true ? null : res;
+                        });
+                        _loadAppointments(isFirstLoad: true);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 33,
+                      height: 33,
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Image.asset(
+                        'assets/images/filter_icon.png',
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.filter_alt,
+                          color: AppColors.blue,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                child: Column(
+                  children: [
+                    if (_followUpCount != 0) ...[
+                      InkWell(
+                        onTap: () {
+                          AppPreferences.instance
+                              .setInt('SelectedRadioButtonId', 4);
+                          AppPreferences.instance.setInt('SelectedTypeInt', 0);
+                          setState(() {
+                            _status = 1;
+                            _approved = 1;
+                            _followUpNeeded = 1;
+                            _filterProviderType = '1,2,3,6';
+                          });
+                          _loadAppointments(isFirstLoad: true);
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: _followUpNeeded == 1
+                                ? const LinearGradient(colors: [
+                                    Color(0xFF064E89),
+                                    Color(0xFF2196BD)
+                                  ])
+                                : null,
+                            color: _followUpNeeded == 1 ? null : Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _followUpNeeded == 1
+                                  ? Colors.transparent
+                                  : AppColors.blue,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${s.get('lblRequestedFollowUps')} ($_followUpCount)',
+                                style: TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: _followUpNeeded == 1
+                                      ? Colors.white
+                                      : AppColors.blue,
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_forward_ios,
+                                size: 14,
+                                color: _followUpNeeded == 1
+                                    ? Colors.white
+                                    : AppColors.blue,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    SegmentedControlRow(
+                      labels: [
+                        s.get('schedule'),
+                        s.get('completed'),
+                        s.get('cancelled'),
+                        s.get('lblMissed'),
+                      ],
+                      selectedIndex: statusTabIdx,
+                      onChanged: (idx) {
+                        AppPreferences.instance
+                            .setInt('SelectedRadioButtonId', idx);
+                        AppPreferences.instance.setInt('SelectedTypeInt', 0);
+                        setState(() {
+                          _followUpNeeded = 0;
+                          _filterProviderType = '1,2,3,6';
+                          if (idx == 0) {
+                            _status = 0;
+                            _approved = 2;
+                            _closed = 2;
+                          } else if (idx == 1) {
+                            _status = 1;
+                            _approved = 1;
+                            _closed = 2;
+                          } else if (idx == 2) {
+                            _status = 1;
+                            _approved = 0;
+                            _closed = 2;
+                          } else {
+                            _status = -1;
+                            _approved = 2;
+                            _closed = 2;
+                          }
+                        });
+                        _loadAppointments(isFirstLoad: true);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        iconTab(
+                          'assets/images/video_all_active.png',
+                          'assets/images/video_all_inactive.png',
+                          s.get('lblAll'),
+                          _filterProviderType == '1,2,3,6',
+                          () {
+                            AppPreferences.instance
+                                .setInt('SelectedTypeInt', 0);
+                            setState(() => _filterProviderType = '1,2,3,6');
+                            _loadAppointments(isFirstLoad: true);
+                          },
+                        ),
+                        iconTab(
+                          'assets/images/doctor_selection_active.png',
+                          'assets/images/doctor_selection_inactive.png',
+                          s.get('lblDoctors'),
+                          _filterProviderType == '1',
+                          () {
+                            AppPreferences.instance
+                                .setInt('SelectedTypeInt', 1);
+                            setState(() => _filterProviderType = '1');
+                            _loadAppointments(isFirstLoad: true);
+                          },
+                        ),
+                        iconTab(
+                          'assets/images/physician_selection_active.png',
+                          'assets/images/physician_selection_inactive.png',
+                          s.get('lblDashboardPhysicianAssistance'),
+                          _filterProviderType == '2',
+                          () {
+                            AppPreferences.instance
+                                .setInt('SelectedTypeInt', 2);
+                            setState(() => _filterProviderType = '2');
+                            _loadAppointments(isFirstLoad: true);
+                          },
+                        ),
+                        iconTab(
+                          'assets/images/nursing_selection_active.png',
+                          'assets/images/nursing_selection_inactive.png',
+                          s.get('lblDashboardNursingPractioners'),
+                          _filterProviderType == '3',
+                          () {
+                            AppPreferences.instance
+                                .setInt('SelectedTypeInt', 3);
+                            setState(() => _filterProviderType = '3');
+                            _loadAppointments(isFirstLoad: true);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedControlRow(
+                      labels: [
+                        s.get('lblMyBookings'),
+                        s.get('lblFamilyBooking'),
+                      ],
+                      selectedIndex: _showFamilyBookings == '1' ? 1 : 0,
+                      onChanged: (idx) {
+                        final v = idx == 1 ? '1' : '0';
+                        AppPreferences.instance.setShowFamilyBookings(v);
+                        AppPreferences.instance.setInt('SelectedTypeInt', 0);
+                        setState(() {
+                          _showFamilyBookings = v;
+                          _filterProviderType = '1,2,3,6';
+                        });
+                        _loadAppointments(isFirstLoad: true);
+                      },
+                    ),
+                  ],
+                ),
+              ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => _loadAppointments(isFirstLoad: true),
@@ -977,22 +1044,28 @@ class _ProfessionalAppointmentListScreenState
                                 .join(' - ');
                             final claimOpen = _openClaimIds.contains(id);
 
-                            return Card(
-                              color: Colors.white,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (pType == 6)
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Stack(
-                                          children: [
-                                            AuthNetworkImage(
+                            final pillLabel = pType == 6
+                                ? s.get('lblFreeVideoConsultation')
+                                : '$providerTypeTitle ${s.get('lblAppointment')}';
+
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10, bottom: 10),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  EvmCard(
+                                    margin: const EdgeInsets.only(top: 10),
+                                    padding: const EdgeInsets.fromLTRB(
+                                        14, 22, 14, 14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (pType == 6) ...[
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            child: AuthNetworkImage(
                                               endpoint: _picEndpoint(pType),
                                               queryParams: {
                                                 'userId': providerId,
@@ -1003,512 +1076,599 @@ class _ProfessionalAppointmentListScreenState
                                               width: double.infinity,
                                               height: 120,
                                             ),
-                                            Positioned(
-                                              top: 8,
-                                              left: 8,
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.green,
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                ),
-                                                child: Text(
-                                                  s.get(
-                                                      'lblFreeVideoConsultation'),
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                        ],
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (pType != 6) ...[
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                child: AuthNetworkImage(
+                                                  endpoint: _picEndpoint(pType),
+                                                  queryParams: {
+                                                    'userId': providerId,
+                                                    'docType': 'ProfilePic',
+                                                  },
+                                                  placeholderAsset: pType == 2
+                                                      ? 'assets/images/physician_profile.png'
+                                                      : pType == 3
+                                                          ? 'assets/images/nursing_profile.png'
+                                                          : 'assets/images/doctor_profile.png',
+                                                  width: 95,
+                                                  height: 100,
+                                                  circular: false,
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    if (pType == 6) const SizedBox(height: 10),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (pType != 6) ...[
-                                          AuthNetworkImage(
-                                            endpoint: _picEndpoint(pType),
-                                            queryParams: {
-                                              'userId': providerId,
-                                              'docType': 'ProfilePic',
-                                            },
-                                            placeholderAsset: pType == 2
-                                                ? 'assets/images/physician_profile.png'
-                                                : pType == 3
-                                                    ? 'assets/images/nursing_profile.png'
-                                                    : 'assets/images/doctor_profile.png',
-                                            width: 56,
-                                            height: 56,
-                                            circular: true,
-                                          ),
-                                          const SizedBox(width: 12),
-                                        ],
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
+                                              const SizedBox(width: 10),
+                                              const DashedDividerVertical(
+                                                  height: 100),
+                                              const SizedBox(width: 10),
+                                            ],
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      providerId == 0
-                                                          ? '${s.get('lblAwaiting')} $providerTypeTitle ${s.get('lblAllocation')}'
-                                                          : '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
-                                                              .trim(),
-                                                      style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 15,
-                                                        color:
-                                                            AppColors.primary,
-                                                      ),
+                                                  Text(
+                                                    providerId == 0
+                                                        ? '${s.get('lblAwaiting')} $providerTypeTitle ${s.get('lblAllocation')}'
+                                                        : '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
+                                                            .trim(),
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 15,
+                                                      color: AppColors.blue,
                                                     ),
                                                   ),
-                                                  if (remSec > 0 &&
-                                                      status == 0 &&
-                                                      (approved == 0 ||
-                                                          approved == 1))
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 3),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(
-                                                            0xFFE3F2FD),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(10),
+                                                  if (providerId != 0 &&
+                                                      qualSpec.isNotEmpty)
+                                                    Text(
+                                                      qualSpec,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color:
+                                                            AppColors.lightBlue,
                                                       ),
+                                                    ),
+                                                  if (providerId != 0 &&
+                                                      (item['provider_experience']
+                                                                  ?.toString() ??
+                                                              '')
+                                                          .isNotEmpty &&
+                                                      item['provider_experience']
+                                                              .toString() !=
+                                                          'null')
+                                                    Text(
+                                                      '${item['provider_experience']} ${s.get('lblExYearDesc')}',
+                                                      style: const TextStyle(
+                                                        fontSize: 11,
+                                                        color:
+                                                            AppColors.greyDark,
+                                                      ),
+                                                    ),
+                                                  const SizedBox(height: 4),
+                                                  Row(
+                                                    children: [
+                                                      const CircleIconBadge(
+                                                        icon: Icons
+                                                            .medical_information_outlined,
+                                                        size: 18,
+                                                        iconSize: 10,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Expanded(
+                                                        child: Text(
+                                                          '$consultLabel • ${type == 2 ? s.get('lblInPersonAppointment') : s.get('lblVideoConsultation')} • ${providerId == 0 ? s.get('lblETB') : curr} ${DateTimeUtils.formatAmount(item['total_amount'])}',
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                            color: AppColors
+                                                                .lightBlue,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Row(
+                                                    children: [
+                                                      const CircleIconBadge(
+                                                        icon: Icons
+                                                            .calendar_today,
+                                                        size: 18,
+                                                        iconSize: 10,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Expanded(
+                                                        child: Text(
+                                                          formattedDate,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 11.5,
+                                                            color: AppColors
+                                                                .greyDark,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  if (providerAddr.isNotEmpty &&
+                                                      providerId != 0) ...[
+                                                    const SizedBox(height: 4),
+                                                    Row(
+                                                      children: [
+                                                        const CircleIconBadge(
+                                                          icon:
+                                                              Icons.location_on,
+                                                          size: 18,
+                                                          iconSize: 10,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 5),
+                                                        Expanded(
+                                                          child: Text(
+                                                            providerAddr,
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11,
+                                                              color: AppColors
+                                                                  .greyDark,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                  if (type == 2 &&
+                                                      linkedInstName
+                                                          .isNotEmpty &&
+                                                      linkedInstName !=
+                                                          'null') ...[
+                                                    const SizedBox(height: 4),
+                                                    InkWell(
+                                                      onTap: (geo.isNotEmpty &&
+                                                              geo != 'null')
+                                                          ? () {
+                                                              final parts = geo
+                                                                  .split(',');
+                                                              if (parts
+                                                                      .length ==
+                                                                  2) {
+                                                                launchUrl(
+                                                                  Uri.parse(
+                                                                      'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
+                                                                  mode: LaunchMode
+                                                                      .externalApplication,
+                                                                );
+                                                              }
+                                                            }
+                                                          : null,
+                                                      child: Row(
+                                                        children: [
+                                                          Image.asset(
+                                                            'assets/images/map.png',
+                                                            width: 16,
+                                                            height: 16,
+                                                            errorBuilder: (_,
+                                                                    __, ___) =>
+                                                                const Icon(
+                                                              Icons.map,
+                                                              size: 16,
+                                                              color: AppColors
+                                                                  .lightBlue,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 5),
+                                                          Expanded(
+                                                            child: Text(
+                                                              '$linkedInstName${linkedInstAddr.isNotEmpty && linkedInstAddr != 'null' ? '\n$linkedInstAddr' : ''}',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 11.5,
+                                                                color: AppColors
+                                                                    .blue,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                  if (patientName.isNotEmpty &&
+                                                      patientName != 'null')
+                                                    Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                              top: 3),
                                                       child: Text(
-                                                        '$mm:$ss',
+                                                        '${_showFamilyBookings == '1' ? s.get('lblBookedFor') : s.get('lblBookedBy')}: $patientName',
                                                         style: const TextStyle(
-                                                          color:
-                                                              AppColors.darkBlue,
-                                                          fontSize: 12,
+                                                          fontSize: 11.5,
                                                           fontWeight:
-                                                              FontWeight.bold,
+                                                              FontWeight.w600,
+                                                          color: AppColors.black,
                                                         ),
                                                       ),
                                                     ),
                                                 ],
                                               ),
-                                              if (providerId != 0 &&
-                                                  qualSpec.isNotEmpty)
-                                                Text(
-                                                  qualSpec,
-                                                  style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color:
-                                                          AppColors.lightBlue),
-                                                ),
-                                              if (providerId != 0 &&
-                                                  (item['provider_experience']
-                                                              ?.toString() ??
-                                                          '')
-                                                      .isNotEmpty &&
-                                                  item['provider_experience']
-                                                          .toString() !=
-                                                      'null')
-                                                Text(
-                                                  '${item['provider_experience']} ${s.get('lblExYearDesc')}',
-                                                  style: const TextStyle(
-                                                      fontSize: 11,
-                                                      color:
-                                                          AppColors.greyDark),
-                                                ),
-                                              Text(
-                                                '$consultLabel • ${type == 2 ? s.get('lblInPersonAppointment') : s.get('lblVideoConsultation')} • ${providerId == 0 ? s.get('lblETB') : curr} ${DateTimeUtils.formatAmount(item['total_amount'])}',
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.lightBlue),
-                                              ),
-                                              Text(
-                                                formattedDate,
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.greyDark),
-                                              ),
-                                              if (providerAddr.isNotEmpty &&
-                                                  providerId != 0)
-                                                Text(
-                                                  providerAddr,
-                                                  style: const TextStyle(
-                                                      fontSize: 11,
-                                                      color:
-                                                          AppColors.greyDark),
-                                                ),
-                                              if (type == 2 &&
-                                                  linkedInstName.isNotEmpty &&
-                                                  linkedInstName != 'null')
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          top: 3),
-                                                  child: Text(
-                                                    '$linkedInstName${linkedInstAddr.isNotEmpty && linkedInstAddr != 'null' ? '\n$linkedInstAddr' : ''}',
-                                                    style: const TextStyle(
-                                                      fontSize: 11.5,
-                                                      color: AppColors.primary,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (patientName.isNotEmpty &&
-                                                  patientName != 'null')
-                                                Text(
-                                                  '${_showFamilyBookings == '1' ? s.get('lblBookedFor') : s.get('lblBookedBy')}: $patientName',
-                                                  style: const TextStyle(
-                                                      fontSize: 11.5,
-                                                      fontWeight:
-                                                          FontWeight.w600),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (type == 2 &&
-                                            geo.isNotEmpty &&
-                                            geo != 'null')
-                                          IconButton(
-                                            icon: const Icon(Icons.location_on,
-                                                color: AppColors.red),
-                                            onPressed: () {
-                                              final parts = geo.split(',');
-                                              if (parts.length == 2) {
-                                                launchUrl(
-                                                  Uri.parse(
-                                                      'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
-                                                  mode: LaunchMode
-                                                      .externalApplication,
-                                                );
-                                              }
-                                            },
-                                          ),
-                                      ],
-                                    ),
-                                    if (cancelReason.isNotEmpty &&
-                                        cancelReason != 'null')
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          '${s.get('lblReason')}: $cancelReason',
-                                          style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.greyDark),
-                                        ),
-                                      ),
-                                    if (statusBadge != null) ...[
-                                      const SizedBox(height: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: statusBadgeColor
-                                              .withValues(alpha: 0.12),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          statusBadge,
-                                          style: TextStyle(
-                                            color: statusBadgeColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    if (timerMsg != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          timerMsg,
-                                          style: const TextStyle(
-                                            color: AppColors.red,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    if (cancelledBanner != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          cancelledBanner,
-                                          style: const TextStyle(
-                                            color: AppColors.red,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    if (refundBanner != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          refundBanner,
-                                          style: const TextStyle(
-                                            color: AppColors.green,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 6,
-                                      children: [
-                                        if (showJoin)
-                                          ElevatedButton.icon(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: AppColors.green,
-                                              foregroundColor: Colors.white,
                                             ),
-                                            icon: const Icon(Icons.videocam,
-                                                size: 16),
-                                            label:
-                                                Text(s.get('lblJoinSession')),
-                                            onPressed: () => _joinChime(item),
-                                          ),
-                                        if (showGrant)
-                                          OutlinedButton(
-                                            onPressed: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      GrantMedicalAccessScreen(
-                                                    grantAccessBundle: {
-                                                      'provider_type_title': item[
-                                                          'provider_type_title'],
-                                                      'provider_type_initial': item[
-                                                          'provider_type_initial'],
-                                                      'DoctorName':
-                                                          item['provider_name'],
-                                                      'doctor_id':
-                                                          item['doctor_id'],
-                                                      'list_id': id,
-                                                      'provider_id': providerId,
-                                                      'type': pType,
-                                                      'city':
-                                                          item['provider_city'],
-                                                      'region': item[
-                                                          'provider_region'],
-                                                      'home_care_date':
-                                                          formattedDate,
-                                                      'qualification': item[
-                                                          'provider_qualification'],
-                                                      'speciality': item[
-                                                          'provider_speciality'],
-                                                      'slot_date': formattedDate,
-                                                      'Time': timeRange,
-                                                    },
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                            child: Text(s.get(
-                                                'lblGrantAccessToMedicalRecords')),
-                                          ),
-                                        if (showMissed)
-                                          OutlinedButton(
-                                            onPressed: () => _markMissed(item),
+                                          ],
+                                        ),
+                                        if (cancelReason.isNotEmpty &&
+                                            cancelReason != 'null')
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 6),
                                             child: Text(
-                                                '${s.get('lblMarkAsMissedBy')} $providerTypeTitle'),
-                                          ),
-                                        if (showCancel)
-                                          TextButton(
-                                            style: TextButton.styleFrom(
-                                                foregroundColor: AppColors.red),
-                                            onPressed: () =>
-                                                _cancelAppointment(item),
-                                            child: Text(s.get('lblCancelAppointment')),
-                                          ),
-                                        if (showDetails)
-                                          ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppColors.darkBlue,
-                                              foregroundColor: Colors.white,
-                                            ),
-                                            onPressed: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      AppointmentDetailsScreen(
-                                                    appointmentDetailsBundle: {
-                                                      'list_id': id,
-                                                      'provider_id': providerId,
-                                                      'follow_up_appointment_no':
-                                                          followUpNo,
-                                                      'type': pType,
-                                                      'country_id':
-                                                          item['country_id'] ??
-                                                              natId,
-                                                      'region_id':
-                                                          item['region_id'],
-                                                      'city_id': item['city_id'],
-                                                      'nationality_id': natId,
-                                                      'DoctorName':
-                                                          item['provider_name'],
-                                                      'speciality': item[
-                                                          'provider_speciality'],
-                                                      'qualification': item[
-                                                          'provider_qualification'],
-                                                      'experience': item[
-                                                          'provider_experience'],
-                                                      'slot_date':
-                                                          item['slot_date'],
-                                                      'date_time': formattedDate,
-                                                      'home_care_date':
-                                                          formattedDate,
-                                                      'Time': timeRange,
-                                                      'fees':
-                                                          item['total_amount'],
-                                                      'city':
-                                                          item['provider_city'],
-                                                      'region': item[
-                                                          'provider_region'],
-                                                      'country': item[
-                                                          'provider_country'],
-                                                      'provider_type_title': item[
-                                                          'provider_type_title'],
-                                                      'provider_type_initial': item[
-                                                          'provider_type_initial'],
-                                                    },
-                                                    onNavigateDestination: widget
-                                                        .onNavigateDestination,
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                            child:
-                                                Text(s.get('lblViewDetails')),
-                                          ),
-                                        if (showClaim)
-                                          OutlinedButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                if (claimOpen) {
-                                                  _openClaimIds.remove(id);
-                                                } else {
-                                                  _openClaimIds.add(id);
-                                                }
-                                              });
-                                            },
-                                            child: Text(s.get('lblClaimRefund')),
-                                          ),
-                                      ],
-                                    ),
-                                    if (showClaim && claimOpen) ...[
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              onPressed: () async {
-                                                final done =
-                                                    await Navigator.of(context)
-                                                        .push<bool>(
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        BankListScreen(
-                                                      refundBundle: {
-                                                        'id': id,
-                                                        'slot_id': slotId,
-                                                        'type': pType,
-                                                        'status': status,
-                                                      },
-                                                    ),
-                                                  ),
-                                                );
-                                                if (done == true) {
-                                                  _loadAppointments(
-                                                      isFirstLoad: true);
-                                                }
-                                              },
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(s.get('lblRefundToBank')),
-                                                  Text(
-                                                    s.get('lblWithin7Days'),
-                                                    style: const TextStyle(
-                                                        fontSize: 10),
-                                                  ),
-                                                ],
-                                              ),
+                                              '${s.get('lblReason')}: $cancelReason',
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.greyDark),
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: ElevatedButton(
-                                              onPressed: () =>
-                                                  _refundToWallet(id, status),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(s.get(
-                                                      'lblRefundToWallet')),
-                                                  Text(
-                                                    s.get('lblInstantRefund'),
-                                                    style: const TextStyle(
-                                                        fontSize: 10),
-                                                  ),
-                                                ],
+                                        if (statusBadge != null) ...[
+                                          const SizedBox(height: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: statusBadgeColor
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              statusBadge,
+                                              style: TextStyle(
+                                                color: statusBadgeColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
                                           ),
                                         ],
+                                        if (timerMsg != null)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 6),
+                                            child: Text(
+                                              timerMsg,
+                                              style: const TextStyle(
+                                                color: AppColors.red,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        if (cancelledBanner != null)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 6),
+                                            child: Text(
+                                              cancelledBanner,
+                                              style: const TextStyle(
+                                                color: AppColors.red,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        if (refundBanner != null)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 6),
+                                            child: Text(
+                                              refundBanner,
+                                              style: const TextStyle(
+                                                color: AppColors.green,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        if (showJoin ||
+                                            showGrant ||
+                                            showMissed ||
+                                            showCancel ||
+                                            showDetails ||
+                                            showClaim) ...[
+                                          const SizedBox(height: 10),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: [
+                                              if (showJoin)
+                                                EvmGradientButton(
+                                                  text: s.get('lblJoinSession'),
+                                                  height: 38,
+                                                  width: 155,
+                                                  onPressed: () =>
+                                                      _joinChime(item),
+                                                ),
+                                              if (showGrant)
+                                                EvmGradientButton(
+                                                  text: s.get(
+                                                      'lblGrantAccessToMedicalRecords'),
+                                                  height: 38,
+                                                  width: 220,
+                                                  onPressed: () {
+                                                    Navigator.of(context).push(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            GrantMedicalAccessScreen(
+                                                          grantAccessBundle: {
+                                                            'provider_type_title':
+                                                                item[
+                                                                    'provider_type_title'],
+                                                            'provider_type_initial':
+                                                                item[
+                                                                    'provider_type_initial'],
+                                                            'DoctorName': item[
+                                                                'provider_name'],
+                                                            'doctor_id': item[
+                                                                'doctor_id'],
+                                                            'list_id': id,
+                                                            'provider_id':
+                                                                providerId,
+                                                            'type': pType,
+                                                            'city': item[
+                                                                'provider_city'],
+                                                            'region': item[
+                                                                'provider_region'],
+                                                            'home_care_date':
+                                                                formattedDate,
+                                                            'qualification': item[
+                                                                'provider_qualification'],
+                                                            'speciality': item[
+                                                                'provider_speciality'],
+                                                            'slot_date':
+                                                                formattedDate,
+                                                            'Time': timeRange,
+                                                          },
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              if (showMissed)
+                                                OutlinedButton(
+                                                  style:
+                                                      OutlinedButton.styleFrom(
+                                                    foregroundColor:
+                                                        AppColors.red,
+                                                    side: const BorderSide(
+                                                        color: AppColors.red),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _markMissed(item),
+                                                  child: Text(
+                                                      '${s.get('lblMarkAsMissedBy')} $providerTypeTitle'),
+                                                ),
+                                              if (showCancel)
+                                                ElevatedButton(
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.red,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _cancelAppointment(item),
+                                                  child: Text(s.get(
+                                                      'lblCancelAppointment')),
+                                                ),
+                                              if (showDetails)
+                                                EvmGradientButton(
+                                                  text: s.get('lblViewDetails'),
+                                                  height: 38,
+                                                  onPressed: () {
+                                                    Navigator.of(context).push(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            AppointmentDetailsScreen(
+                                                          appointmentDetailsBundle:
+                                                              {
+                                                            'list_id': id,
+                                                            'provider_id':
+                                                                providerId,
+                                                            'follow_up_appointment_no':
+                                                                followUpNo,
+                                                            'type': pType,
+                                                            'country_id': item[
+                                                                    'country_id'] ??
+                                                                natId,
+                                                            'region_id': item[
+                                                                'region_id'],
+                                                            'city_id':
+                                                                item['city_id'],
+                                                            'nationality_id':
+                                                                natId,
+                                                            'DoctorName': item[
+                                                                'provider_name'],
+                                                            'speciality': item[
+                                                                'provider_speciality'],
+                                                            'qualification': item[
+                                                                'provider_qualification'],
+                                                            'experience': item[
+                                                                'provider_experience'],
+                                                            'slot_date': item[
+                                                                'slot_date'],
+                                                            'date_time':
+                                                                formattedDate,
+                                                            'home_care_date':
+                                                                formattedDate,
+                                                            'Time': timeRange,
+                                                            'fees': item[
+                                                                'total_amount'],
+                                                            'city': item[
+                                                                'provider_city'],
+                                                            'region': item[
+                                                                'provider_region'],
+                                                            'country': item[
+                                                                'provider_country'],
+                                                            'provider_type_title':
+                                                                item[
+                                                                    'provider_type_title'],
+                                                            'provider_type_initial':
+                                                                item[
+                                                                    'provider_type_initial'],
+                                                          },
+                                                          onNavigateDestination:
+                                                              widget
+                                                                  .onNavigateDestination,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              if (showClaim)
+                                                EvmGradientButton(
+                                                  text:
+                                                      s.get('lblClaimRefund'),
+                                                  height: 38,
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      if (claimOpen) {
+                                                        _openClaimIds
+                                                            .remove(id);
+                                                      } else {
+                                                        _openClaimIds.add(id);
+                                                      }
+                                                    });
+                                                  },
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                        if (showClaim && claimOpen) ...[
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: EvmGradientButton(
+                                                  height: 44,
+                                                  text:
+                                                      '${s.get('lblRefundToBank')}\n(${s.get('lblWithin7Days')})',
+                                                  onPressed: () async {
+                                                    final done =
+                                                        await Navigator.of(
+                                                                context)
+                                                            .push<bool>(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            BankListScreen(
+                                                          refundBundle: {
+                                                            'id': id,
+                                                            'slot_id': slotId,
+                                                            'type': pType,
+                                                            'status': status,
+                                                          },
+                                                        ),
+                                                      ),
+                                                    );
+                                                    if (done == true) {
+                                                      _loadAppointments(
+                                                          isFirstLoad: true);
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: EvmGradientButton(
+                                                  height: 44,
+                                                  text:
+                                                      '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                  onPressed: () =>
+                                                      _refundToWallet(
+                                                          id, status),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: -2,
+                                    left: 16,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE7E8EC),
+                                        borderRadius: BorderRadius.circular(15),
                                       ),
-                                    ],
-                                  ],
-                                ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            pillLabel,
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          if (remSec > 0 &&
+                                              status == 0 &&
+                                              (approved == 0 ||
+                                                  approved == 1)) ...[
+                                            const SizedBox(width: 6),
+                                            Image.asset(
+                                              'assets/images/stopwatch.png',
+                                              width: 13,
+                                              height: 13,
+                                              errorBuilder: (_, __, ___) =>
+                                                  const Icon(Icons.timer,
+                                                      size: 13,
+                                                      color: AppColors.blue),
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              '$mm:$ss',
+                                              style: const TextStyle(
+                                                color: AppColors.red,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           },
                         ),
             ),
           ),
+            ],
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _StatusPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 12)),
-        selected: selected,
-        selectedColor: AppColors.darkBlue,
-        labelStyle: TextStyle(color: selected ? Colors.white : AppColors.black),
-        onSelected: (_) => onTap(),
       ),
     );
   }

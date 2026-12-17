@@ -44,7 +44,6 @@ class DiagnosticCenterListScreen extends StatefulWidget {
 
 class _DiagnosticCenterListScreenState
     extends State<DiagnosticCenterListScreen> {
-  final _searchCtrl = TextEditingController();
   final List<Map<String, dynamic>> _items = [];
   final Map<int, List<Map<String, dynamic>>> _centerTestsCache = {};
   final Set<int> _expandedCenters = {};
@@ -70,12 +69,6 @@ class _DiagnosticCenterListScreenState
     _loadCenters(isFirstLoad: true);
   }
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadCenters({required bool isFirstLoad}) async {
     if (isFirstLoad) {
       setState(() {
@@ -98,7 +91,7 @@ class _DiagnosticCenterListScreenState
     final body = <String, dynamic>{
       'status': 1,
       'approved': 1,
-      'store_name': _searchCtrl.text.trim(),
+      'store_name': '',
       if (!widget.isImaging) 'country_id': null,
       if (!widget.isImaging) 'testcategoryid': null,
       'region_id': regionId,
@@ -200,7 +193,6 @@ class _DiagnosticCenterListScreenState
   }
 
   Future<void> _resetAllFilters() async {
-    _searchCtrl.clear();
     setState(() {
       _selectedRadius = 0;
       _activeKeys = [];
@@ -228,16 +220,11 @@ class _DiagnosticCenterListScreenState
                 : s.get('lblLaboratoryListTitle'),
             onMenu: widget.onMenuPressed,
             onBack: () => Navigator.of(context).pop(),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.filter_alt, color: Colors.white),
-                onPressed: _openFilters,
-              ),
-            ],
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.isFromPurchasedPlan && widget.purchasedPlanLabId != 0)
                   Container(
@@ -248,157 +235,238 @@ class _DiagnosticCenterListScreenState
                       color: AppColors.blueLightStroke,
                       borderRadius: BorderRadius.circular(8),
                     ),
+                    child: Text(
+                      widget.fromAppointmentDetail
+                          ? (widget.isImaging
+                              ? s.get(
+                                  'lblSearchingImagingForImageScansAppointmentDetails')
+                              : s.get(
+                                  'lblSearchingLabForImageScansFromAppointmentDetails'))
+                          : (widget.isImaging
+                              ? s.get('lblSearchingImagingForImageScans')
+                              : s.get('lblSearchingLabForImageScans')),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ),
+                if (selectedNames.isNotEmpty) ...[
+                  EvmCard(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.fromAppointmentDetail
-                              ? (widget.isImaging
-                                  ? s.get(
-                                      'lblSearchingImagingForImageScansAppointmentDetails')
-                                  : s.get(
-                                      'lblSearchingLabForImageScansFromAppointmentDetails'))
-                              : (widget.isImaging
-                                  ? s.get('lblSearchingImagingForImageScans')
-                                  : s.get('lblSearchingLabForImageScans')),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => setState(
+                                    () => _testsExpanded = !_testsExpanded),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${widget.isImaging ? s.get('lblSelectedImageScans') : s.get('lblShowSelectedTests')} (${selectedNames.length})',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      _testsExpanded
+                                          ? Icons.expand_less
+                                          : Icons.expand_more,
+                                      color: AppColors.blue,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (!widget.isFromPurchasedPlan &&
+                                !widget.fromAppointmentDetail) ...[
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: () {
+                                  Navigator.of(context).pushReplacement(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          DiagnosticTestSelectionScreen(
+                                        isImaging: widget.isImaging,
+                                        initialKeys: _activeKeys,
+                                        initialValues: _activeValues,
+                                        onMenuPressed: widget.onMenuPressed,
+                                        onNavigateDestination:
+                                            widget.onNavigateDestination,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border:
+                                        Border.all(color: AppColors.cardStroke),
+                                  ),
+                                  child: Text(
+                                    s.get('lblChange'),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        const SizedBox(height: 6),
-                        OutlinedButton(
+                        if (_testsExpanded) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children:
+                                selectedNames.map((n) => Chip(label: Text(n))).toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.isFromPurchasedPlan || widget.fromAppointmentDetail)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SizedBox(
+                        height: 36,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: AppColors.red),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
                           onPressed: _resetAllFilters,
                           child: Text(
                             widget.isImaging
-                                ? s.get('lblRemoveAndSearchImagingCenterNormally')
-                                : s.get('lblRemoveAndSearchImageScansNormally'),
-                            style: const TextStyle(fontSize: 12),
+                                ? s.get(
+                                    'lblRemoveAndSearchImagingCenterNormally')
+                                : s.get(
+                                    'lblRemoveAndSearchImageScansNormally'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.red,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                if (selectedNames.isNotEmpty)
-                  Card(
-                    color: Colors.white,
-                    child: ExpansionTile(
-                      initiallyExpanded: _testsExpanded,
-                      onExpansionChanged: (v) =>
-                          setState(() => _testsExpanded = v),
-                      title: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${widget.isImaging ? s.get('lblSelectedImageScans') : s.get('lblShowSelectedTests')} (${selectedNames.length})',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          if (!widget.isFromPurchasedPlan &&
-                              !widget.fromAppointmentDetail)
-                            TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        DiagnosticTestSelectionScreen(
-                                      isImaging: widget.isImaging,
-                                      initialKeys: _activeKeys,
-                                      initialValues: _activeValues,
-                                      onMenuPressed: widget.onMenuPressed,
-                                      onNavigateDestination:
-                                          widget.onNavigateDestination,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Text(s.get('lblChange')),
-                            ),
-                        ],
                       ),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: selectedNames
-                                  .map((n) => Chip(label: Text(n)))
-                                  .toList(),
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
-                  ),
-                const SizedBox(height: 6),
+                ],
                 Row(
                   children: [
-                    Text(
-                      '${s.get('lblSearchWithin')}: ',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
                     Expanded(
-                      child: DropdownButton<int>(
-                        isExpanded: true,
-                        value: _selectedRadius,
-                        items: const [
-                          DropdownMenuItem(value: 0, child: Text('Select Radius')),
-                          DropdownMenuItem(value: 1, child: Text('1 Km')),
-                          DropdownMenuItem(value: 2, child: Text('2 Km')),
-                          DropdownMenuItem(value: 3, child: Text('3 Km')),
-                          DropdownMenuItem(value: 4, child: Text('4 Km')),
-                          DropdownMenuItem(value: 5, child: Text('5 Km')),
-                        ],
-                        onChanged: (v) async {
-                          _selectedRadius = v ?? 0;
-                          await AppPreferences.instance.setInt(
-                              '${_prefix}_selected_radius', _selectedRadius);
-                          _loadCenters(isFirstLoad: true);
-                        },
+                      flex: 8,
+                      child: Container(
+                        height: 42,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.cardStroke),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              '${s.get('lblSearchWithin')}: ',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.blue,
+                              ),
+                            ),
+                            Expanded(
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<int>(
+                                  isExpanded: true,
+                                  value: _selectedRadius,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.black,
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 0,
+                                        child: Text('Select Radius')),
+                                    DropdownMenuItem(
+                                        value: 1, child: Text('1 Km')),
+                                    DropdownMenuItem(
+                                        value: 2, child: Text('2 Km')),
+                                    DropdownMenuItem(
+                                        value: 3, child: Text('3 Km')),
+                                    DropdownMenuItem(
+                                        value: 4, child: Text('4 Km')),
+                                    DropdownMenuItem(
+                                        value: 5, child: Text('5 Km')),
+                                  ],
+                                  onChanged: (v) async {
+                                    _selectedRadius = v ?? 0;
+                                    await AppPreferences.instance.setInt(
+                                        '${_prefix}_selected_radius',
+                                        _selectedRadius);
+                                    _loadCenters(isFirstLoad: true);
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.tune, size: 16),
-                      label: Text(s.get('lblFilters')),
-                      onPressed: _openFilters,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
                     Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        decoration: InputDecoration(
-                          hintText: s.get('lblSearchByName'),
-                          isDense: true,
-                          fillColor: Colors.white,
-                          filled: true,
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                      flex: 2,
+                      child: InkWell(
+                        onTap: _openFilters,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.cardStroke),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.tune,
+                              size: 20,
+                              color: AppColors.blue,
+                            ),
+                          ),
                         ),
-                        onSubmitted: (_) => _loadCenters(isFirstLoad: true),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.search, color: AppColors.darkBlue),
-                      onPressed: () => _loadCenters(isFirstLoad: true),
-                    ),
                   ],
                 ),
+                if (!_loading)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '${widget.isImaging ? s.get('lblAvailableImagingCenters') : s.get('lblAvailableLaboratories')} (${_items.length})',
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.blue,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -457,195 +525,273 @@ class _DiagnosticCenterListScreenState
                                 .join(', ');
                             final expanded = _expandedCenters.contains(id);
                             final tests = _centerTestsCache[id] ?? [];
+                            final ratio = double.tryParse(
+                                    item['completion_ratio']?.toString() ??
+                                        '0') ??
+                                0;
+                            final slotCount = int.tryParse(
+                                    item['slot_count']?.toString() ?? '0') ??
+                                0;
 
-                            return Card(
-                              color: Colors.white,
+                            return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        AuthNetworkImage(
-                                          endpoint: widget.isImaging
-                                              ? ApiEndpoints.imagingProfilePic
-                                              : ApiEndpoints
-                                                  .laboratoryProfilePic,
-                                          queryParams: {
-                                            'userId': id,
-                                            'docType': 'StorePic',
-                                          },
-                                          placeholderAsset: widget.isImaging
-                                              ? 'assets/images/imaging_profile.png'
-                                              : 'assets/images/laboratory_profile.png',
-                                          width: 58,
-                                          height: 58,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                item['store_name']?.toString() ??
-                                                    '',
-                                                style: const TextStyle(
-                                                  fontFamily: 'Montserrat',
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
-                                                ),
-                                              ),
-                                              Text(
-                                                addr,
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.greyDark),
-                                              ),
-                                              if ((item['public_contact_no']
-                                                          ?.toString() ??
-                                                      '')
-                                                  .isNotEmpty &&
-                                                  item['public_contact_no']
-                                                          .toString() !=
-                                                      'null')
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 3,
+                                        height: 50,
+                                        margin: const EdgeInsets.only(
+                                            right: 8, top: 24),
+                                        color: AppColors.red,
+                                      ),
+                                      Column(
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            child: AuthNetworkImage(
+                                              endpoint: widget.isImaging
+                                                  ? ApiEndpoints.imagingProfilePic
+                                                  : ApiEndpoints
+                                                      .laboratoryProfilePic,
+                                              queryParams: {
+                                                'userId': id,
+                                                'docType': 'StorePic',
+                                              },
+                                              placeholderAsset: widget.isImaging
+                                                  ? 'assets/images/imaging_profile.png'
+                                                  : 'assets/images/laboratory_profile.png',
+                                              width: 100,
+                                              height: 100,
+                                              circular: false,
+                                            ),
+                                          ),
+                                          if (ratio > 0) ...[
+                                            const SizedBox(height: 5),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.thumb_up,
+                                                    size: 13,
+                                                    color: AppColors.green),
+                                                const SizedBox(width: 4),
                                                 Text(
-                                                  item['public_contact_no']
-                                                      .toString(),
+                                                  '${item['completion_ratio']}%',
                                                   style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color: AppColors.lightBlue),
-                                                ),
-                                              Text(
-                                                '${item['slot_count'] ?? 0} ${s.get('lblSlotsAvailable')} | ${item['completion_ratio'] ?? 0}%',
-                                                style: const TextStyle(
-                                                    fontSize: 12,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
                                                     color: AppColors.green,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const DashedDividerVertical(height: 100),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item['store_name']?.toString() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                                color: AppColors.blue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            if ((item['public_contact_no']
+                                                            ?.toString() ??
+                                                        '')
+                                                    .isNotEmpty &&
+                                                item['public_contact_no']
+                                                        .toString() !=
+                                                    'null')
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    bottom: 5),
+                                                child: Text(
+                                                  'M : ${item['public_contact_no']}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.lightBlue,
+                                                  ),
+                                                ),
+                                              ),
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const CircleIconBadge(
+                                                  icon: Icons.location_on,
+                                                  size: 20,
+                                                  iconSize: 12,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    addr,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.greyDark,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  EvmGradientButton(
+                                    text: s.get('lblBookAppointment'),
+                                    height: 40,
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              DiagnosticBookSlotScreen(
+                                            detailsBundle: {
+                                              'id': id,
+                                              if (!widget.isImaging) 'lab_id': id,
+                                              if (widget.isImaging)
+                                                'imaging_id': id,
+                                              'store_name': item['store_name'],
+                                              'geoLocation':
+                                                  item['geoLocation'],
+                                              'public_contact_no':
+                                                  item['public_contact_no'],
+                                              'public_contact_email':
+                                                  item['public_contact_email'],
+                                              'completion_ratio':
+                                                  item['completion_ratio'],
+                                              'shop_no': item['shop_no'],
+                                              'street': item['street'],
+                                              'city': item['city'],
+                                              'region': item['region'],
+                                              'country': item['country'],
+                                              'selectedKeysList':
+                                                  widget.selectedKeys ?? [],
+                                              'selectedValuesList':
+                                                  widget.selectedValues ?? [],
+                                              'test_category_ids': _keysCsv,
+                                              'purchasedPlanLabId':
+                                                  widget.purchasedPlanLabId,
+                                              'membership_plan_id':
+                                                  widget.membershipPlanId,
+                                              'fromAppointmentDetail':
+                                                  widget.fromAppointmentDetail,
+                                            },
+                                            onNavigateDestination:
+                                                widget.onNavigateDestination,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '$slotCount ${s.get('lblSlotsAvailable')}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: slotCount > 0
+                                          ? AppColors.blue
+                                          : AppColors.red,
+                                    ),
+                                  ),
+                                  if (_keysCsv.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    const DashedDividerHorizontal(),
+                                    const SizedBox(height: 6),
+                                    InkWell(
+                                      onTap: () => _toggleTestsForCenter(id),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            widget.isImaging
+                                                ? s.get(
+                                                    'lblShowSelectedImageScansPrice')
+                                                : s.get(
+                                                    'lblShowSelectedTestsPrice'),
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          Text(
+                                            expanded
+                                                ? s.get('lblHide')
+                                                : s.get('lblShow'),
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.lightBlue,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (expanded) ...[
+                                      const SizedBox(height: 6),
+                                      ...tests.map((t) {
+                                        final p = double.tryParse(
+                                                t['pricing']?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        final disc = double.tryParse(
+                                                t['discount_percentage']
+                                                        ?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        final payable = p - (disc / 100) * p;
+                                        final name = (t[widget.isImaging
+                                                    ? 'imaging_test_category_name'
+                                                    : 'lab_test_category_name'] ??
+                                                '')
+                                            .toString();
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 2, horizontal: 4),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(child: Text(name)),
+                                              Text(
+                                                'ETB ${p.toStringAsFixed(0)} - ${disc.toStringAsFixed(0)}% = ETB ${payable.toStringAsFixed(2)}',
+                                                style: const TextStyle(
+                                                    fontSize: 11.5,
                                                     fontWeight:
                                                         FontWeight.w600),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (_keysCsv.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      TextButton.icon(
-                                        icon: Icon(expanded
-                                            ? Icons.expand_less
-                                            : Icons.expand_more),
-                                        label: Text(
-                                          widget.isImaging
-                                              ? s.get(
-                                                  'lblShowSelectedImageScansPrice')
-                                              : s.get('lblShowSelectedTestsPrice'),
-                                        ),
-                                        onPressed: () =>
-                                            _toggleTestsForCenter(id),
-                                      ),
-                                      if (expanded) ...[
-                                        ...tests.map((t) {
-                                          final p = double.tryParse(
-                                                  t['pricing']?.toString() ??
-                                                      '0') ??
-                                              0;
-                                          final disc = double.tryParse(
-                                                  t['discount_percentage']
-                                                          ?.toString() ??
-                                                      '0') ??
-                                              0;
-                                          final payable = p - (disc / 100) * p;
-                                          final name = (t[widget.isImaging
-                                                      ? 'imaging_test_category_name'
-                                                      : 'lab_test_category_name'] ??
-                                                  '')
-                                              .toString();
-                                          return Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                vertical: 2, horizontal: 8),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                Expanded(child: Text(name)),
-                                                Text(
-                                                  'ETB ${p.toStringAsFixed(0)} - ${disc.toStringAsFixed(0)}% = ETB ${payable.toStringAsFixed(2)}',
-                                                  style: const TextStyle(
-                                                      fontSize: 11.5,
-                                                      fontWeight:
-                                                          FontWeight.w600),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }),
-                                      ],
+                                        );
+                                      }),
                                     ],
-                                    const SizedBox(height: 8),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.darkBlue,
-                                          foregroundColor: Colors.white,
-                                        ),
-                                        onPressed: () {
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  DiagnosticBookSlotScreen(
-                                                detailsBundle: {
-                                                  'id': id,
-                                                  if (!widget.isImaging)
-                                                    'lab_id': id,
-                                                  if (widget.isImaging)
-                                                    'imaging_id': id,
-                                                  'store_name':
-                                                      item['store_name'],
-                                                  'geoLocation':
-                                                      item['geoLocation'],
-                                                  'public_contact_no':
-                                                      item['public_contact_no'],
-                                                  'public_contact_email': item[
-                                                      'public_contact_email'],
-                                                  'completion_ratio':
-                                                      item['completion_ratio'],
-                                                  'shop_no': item['shop_no'],
-                                                  'street': item['street'],
-                                                  'city': item['city'],
-                                                  'region': item['region'],
-                                                  'country': item['country'],
-                                                  'selectedKeysList':
-                                                      widget.selectedKeys ?? [],
-                                                  'selectedValuesList':
-                                                      widget.selectedValues ??
-                                                          [],
-                                                  'test_category_ids': _keysCsv,
-                                                  'purchasedPlanLabId':
-                                                      widget.purchasedPlanLabId,
-                                                  'membership_plan_id':
-                                                      widget.membershipPlanId,
-                                                  'fromAppointmentDetail': widget
-                                                      .fromAppointmentDetail,
-                                                },
-                                                onNavigateDestination: widget
-                                                    .onNavigateDestination,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        child: Text(s.get('lblBookAppointment')),
-                                      ),
-                                    ),
                                   ],
-                                ),
+                                ],
                               ),
                             );
                           },

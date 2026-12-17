@@ -140,19 +140,20 @@ class _HomeCareVisitListScreenState extends State<HomeCareVisitListScreen> {
                             final mobile =
                                 item['provider_mobile']?.toString() ?? '';
 
-                            return Card(
-                              color: Colors.white,
+                            return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        AuthNetworkImage(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(12),
+                                        child: AuthNetworkImage(
                                           endpoint: _picEndpoint(pType),
                                           queryParams: {
                                             'userId': providerId,
@@ -160,108 +161,168 @@ class _HomeCareVisitListScreenState extends State<HomeCareVisitListScreen> {
                                           },
                                           placeholderAsset:
                                               'assets/images/homecare_default_profile_image.png',
-                                          width: 56,
-                                          height: 56,
-                                          circular: true,
+                                          width: 100,
+                                          height: 100,
+                                          circular: false,
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                title,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
-                                                ),
-                                              ),
-                                              Text(
-                                                [
-                                                  item['provider_qualification'],
-                                                  item['provider_speciality'],
-                                                ]
-                                                    .where((e) =>
-                                                        e != null &&
-                                                        e
-                                                            .toString()
-                                                            .isNotEmpty &&
-                                                        e.toString() != 'null')
-                                                    .join(' - '),
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.lightBlue),
-                                              ),
-                                              Text(
-                                                formattedDt,
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.greyDark),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (mobile.isNotEmpty &&
-                                            mobile != 'null')
-                                          IconButton(
-                                            icon: const Icon(Icons.call,
-                                                color: AppColors.green),
-                                            onPressed: () => launchUrl(
-                                                Uri.parse('tel:$mobile')),
-                                          ),
-                                      ],
-                                    ),
-                                    if ((item['agenda']?.toString() ?? '')
-                                            .isNotEmpty &&
-                                        item['agenda'].toString() != 'null')
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(item['agenda'].toString()),
                                       ),
-                                    const SizedBox(height: 8),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: completionStatus == 0
-                                              ? AppColors.grey
-                                              : AppColors.darkBlue,
-                                          foregroundColor: completionStatus == 0
-                                              ? AppColors.black
-                                              : Colors.white,
-                                        ),
-                                        onPressed: completionStatus == 0
-                                            ? null
-                                            : () {
-                                                Navigator.of(context).push(
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        HomeVisitDetailsScreen(
-                                                      detailsBundle: {
-                                                        'isComeFromMainList':
-                                                            true,
-                                                        'id': id,
-                                                        'title': title,
-                                                        'speciality': item[
-                                                            'provider_speciality'],
-                                                        'dateTime': formattedDt,
-                                                        'desc': item['agenda'],
-                                                        'list_provider_id':
-                                                            providerId,
-                                                      },
+                                      const SizedBox(width: 10),
+                                      const DashedDividerVertical(height: 100),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              title,
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                                color: AppColors.blue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              [
+                                                item['provider_qualification'],
+                                                item['provider_speciality'],
+                                              ]
+                                                  .where((e) =>
+                                                      e != null &&
+                                                      e
+                                                          .toString()
+                                                          .isNotEmpty &&
+                                                      e.toString() != 'null')
+                                                  .join(' - '),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.lightBlue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                const CircleIconBadge(
+                                                  icon: Icons.calendar_today,
+                                                  size: 20,
+                                                  iconSize: 11,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    formattedDt,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.greyDark,
                                                     ),
                                                   ),
-                                                );
-                                              },
-                                        child: Text(completionStatus == 0
-                                            ? s.get('lblVisitPendingCAPS')
-                                            : s.get('lblViewDetails')),
+                                                ),
+                                              ],
+                                            ),
+                                            if ((item['agenda']?.toString() ??
+                                                        '')
+                                                    .isNotEmpty &&
+                                                item['agenda'].toString() !=
+                                                    'null') ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                item['agenda'].toString(),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.black,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 85,
+                                        child: completionStatus == 0
+                                            ? Container(
+                                                height: 40,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.grey,
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                child: Text(
+                                                  s.get('lblVisitPendingCAPS'),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12.5,
+                                                    color: AppColors.black,
+                                                  ),
+                                                ),
+                                              )
+                                            : EvmGradientButton(
+                                                text: s.get('lblViewDetails'),
+                                                height: 40,
+                                                onPressed: () {
+                                                  Navigator.of(context).push(
+                                                    MaterialPageRoute(
+                                                      builder: (_) =>
+                                                          HomeVisitDetailsScreen(
+                                                        detailsBundle: {
+                                                          'isComeFromMainList':
+                                                              true,
+                                                          'id': id,
+                                                          'title': title,
+                                                          'speciality': item[
+                                                              'provider_speciality'],
+                                                          'dateTime':
+                                                              formattedDt,
+                                                          'desc':
+                                                              item['agenda'],
+                                                          'list_provider_id':
+                                                              providerId,
+                                                        },
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                      if (mobile.isNotEmpty &&
+                                          mobile != 'null') ...[
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 15,
+                                          child: InkWell(
+                                            onTap: () => launchUrl(
+                                                Uri.parse('tel:$mobile')),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: Container(
+                                              height: 40,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                    color:
+                                                        AppColors.cardStroke),
+                                              ),
+                                              child: const Icon(
+                                                Icons.call,
+                                                color: AppColors.green,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
                               ),
                             );
                           },

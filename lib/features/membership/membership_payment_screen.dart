@@ -32,16 +32,16 @@ class MembershipPaymentScreen extends StatefulWidget {
 class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   late int _planId;
   late int _duration;
-  late int _amount;
+  late double _amount;
   late String _title;
   late String _validTill;
 
-  int _walletAmount = 0;
+  double _walletAmount = 0;
   int _walletId = 0;
   int _countryId = 1;
   String _walletCountryName = '';
   bool _useWallet = false;
-  int _finalPayable = 0;
+  double _finalPayable = 0;
   int _paymentSelectionMethod = 1;
 
   @override
@@ -50,9 +50,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
     final b = widget.planBundle;
     _planId = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
     _duration = int.tryParse(b['duration']?.toString() ?? '1') ?? 1;
-    _amount = int.tryParse(
-            (b['amount'] ?? '0').toString().replaceAll('.0', '')) ??
-        0;
+    _amount = double.tryParse((b['amount'] ?? '0').toString()) ?? 0;
     _title = b['title']?.toString() ?? '';
     _finalPayable = _amount;
 
@@ -71,12 +69,20 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
         body: {'patient_id': AppPreferences.instance.id},
       );
       if (!mounted) return;
-      if (res is Map) {
+      final walletMap = res is Map
+          ? (res['obj'] is Map
+              ? Map<String, dynamic>.from(res['obj'] as Map)
+              : Map<String, dynamic>.from(res))
+          : null;
+      if (walletMap != null) {
         setState(() {
-          _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
-          _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
-          _countryId = int.tryParse(res['country_id']?.toString() ?? '1') ?? 1;
-          _walletCountryName = res['country']?.toString() ?? '';
+          _walletAmount =
+              double.tryParse(walletMap['amount']?.toString() ?? '0') ?? 0;
+          _walletId = int.tryParse(walletMap['id']?.toString() ?? '0') ?? 0;
+          final parsedCid =
+              int.tryParse(walletMap['country_id']?.toString() ?? '1') ?? 1;
+          _countryId = parsedCid <= 0 ? 1 : parsedCid;
+          _walletCountryName = walletMap['country']?.toString() ?? '';
           _paymentSelectionMethod = _countryId == 1 ? 1 : 3;
           _recompute();
         });
@@ -91,47 +97,12 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
 
   Future<void> _selectPaymentMethod() async {
     if (_useWallet && _finalPayable == 0) return;
-    final s = AppStrings.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              s.get('lblSelectPaymentMethod'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            if (_countryId == 1)
-              ListTile(
-                title: Text(s.get('lblSantimPay')),
-                trailing: _paymentSelectionMethod == 1
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 1);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            if (_countryId == 62 || _countryId == 63 || _countryId == 64)
-              ListTile(
-                title: Text(s.get('lblStripe')),
-                trailing: _paymentSelectionMethod == 3
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 3);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
+    await showEvmPaymentBottomSheet(
+      context,
+      showSantim: _countryId == 1,
+      showStripe: _countryId == 62 || _countryId == 63 || _countryId == 64,
+      selectedMethod: _paymentSelectionMethod,
+      onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
   }
 
@@ -157,9 +128,9 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
             int.tryParse(obj['membership_plan_id']?.toString() ?? '0') ??
                 _planId;
         final txAmount =
-            int.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
 
-        if (txAmount == 0) {
+        if (txAmount <= 0) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (_) => BookingStatusScreen(
@@ -220,7 +191,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
             }
           } else if (_paymentSelectionMethod == 3) {
             final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount);
+                .presentStripePaymentSheet(amountDollars: txAmount.round());
             if (piId != null && mounted) {
               LoadingDialog.show(context, s.get('lblPleaseWait'));
               await PaymentService.instance.updateStripePayment(
@@ -248,7 +219,23 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
               );
             }
           }
+        } else if (mounted) {
+          final errMsg = (genRes is Map
+                  ? (genRes['obj'] ?? genRes['message'])
+                  : null)
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Unable to initiate payment');
         }
+      } else if (mounted) {
+        final errMsg =
+            (res is Map ? (res['obj'] ?? res['message']) : null)?.toString();
+        showToast(
+            context,
+            (errMsg != null && errMsg.isNotEmpty) ? errMsg : 'Booking failed');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -271,6 +258,10 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
       } else {
         showToast(context, e.message);
       }
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -291,130 +282,111 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblMembershipPlanListTitle'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_title,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17,
-                                color: AppColors.primary)),
-                        const SizedBox(height: 6),
-                        Text('${s.get('lblValidTill')}: $_validTill'),
-                        const SizedBox(height: 6),
-                        Text('${s.get('lblAmount')}: $curr $_amount'),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: _useWallet,
-                          onChanged: _walletAmount > 0
-                              ? (v) => setState(() {
-                                    _useWallet = v ?? false;
-                                    _recompute();
-                                  })
-                              : null,
-                          title: Text(walletLabel,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('$curr $_walletAmount'),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblBookingOverview'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    // 1. Gradient membership plan title card
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF064E89), Color(0xFF2196BD)],
                         ),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(s.get('lblPayUsing')),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        _title,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // 2. Separate End Date bordered card
+                    EvmCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
+                              Image.asset(
+                                'assets/images/ic_timer_black.png',
+                                width: 20,
+                                height: 20,
+                              ),
+                              const SizedBox(width: 8),
                               Text(
-                                payTypeLabel,
+                                s.get('lblHealthcarePlanEndDate'),
                                 style: const TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.darkBlue,
+                                  color: AppColors.lblBlue,
                                 ),
                               ),
-                              if (!(_useWallet && _finalPayable == 0))
-                                const Icon(Icons.keyboard_arrow_up,
-                                    color: AppColors.darkBlue),
                             ],
                           ),
-                          onTap: _selectPaymentMethod,
-                        ),
-                        const Divider(),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(s.get('lblMembershipFee')),
-                            Text('$curr $_amount'),
-                          ],
-                        ),
-                        if (_useWallet) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(s.get('lblWalletAmount')),
-                              Text('- $curr $usedWallet',
-                                  style:
-                                      const TextStyle(color: AppColors.green)),
-                            ],
+                          const SizedBox(height: 6),
+                          Text(
+                            _validTill,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.lblBlue,
+                            ),
                           ),
                         ],
-                        const SizedBox(height: 6),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(s.get('lblTotalPayable'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                            Text('$curr $_finalPayable',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: AppColors.green)),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    WalletSelectionCard(
+                      countryLabel: walletLabel,
+                      walletAmount: _walletAmount,
+                      currency: curr,
+                      useWallet: _useWallet,
+                      onChanged: (v) {
+                        setState(() {
+                          _useWallet = v;
+                          _recompute();
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    BillDetailsCard(
+                      feeLabel: s.get('lblMembershipFee'),
+                      feeAmount: _amount,
+                      usedWalletAmount: usedWallet.toDouble(),
+                      finalPayable: _finalPayable,
+                      currency: curr,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.darkBlue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: _payNow,
-                  child: Text(_finalPayable == 0
-                      ? s.get('lblBookNow')
-                      : '$curr $_finalPayable  ${s.get('lblPayNow')}'),
-                ),
-              ],
-            ),
+              ),
+              StickyPayBottomBar(
+                paymentMethodLabel: payTypeLabel,
+                onSelectPaymentMethod: _selectPaymentMethod,
+                finalPayable: _finalPayable,
+                currency: curr,
+                onPayPressed: _payNow,
+              ),
+            ],
           ),
         ],
       ),

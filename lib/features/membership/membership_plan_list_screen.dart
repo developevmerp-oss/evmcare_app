@@ -90,131 +90,197 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblMembershipPlanListTitle'),
-            onMenu: widget.onMenuPressed,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset(
-                'assets/images/membership_plan_list_image.png',
-                width: double.infinity,
-                height: 115,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblMembershipPlanListTitle'),
+                onMenu: widget.onMenuPressed,
               ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadPlans,
-              child: _loading
-                  ? const EvmShimmerList(count: 4, height: 140)
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: _plans.length,
-                      itemBuilder: (_, i) {
-                        final p = _plans[i];
-                        final id =
-                            int.tryParse(p['id']?.toString() ?? '0') ?? 0;
-                        final desc = html_parser
-                                .parse(p['description']?.toString() ?? '')
-                                .body
-                                ?.text ??
-                            '';
-                        final labs = _labTests[id] ?? [];
-                        final imgs = _imagingTests[id] ?? [];
-
-                        return Card(
-                          color: Colors.white,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ExpansionTile(
-                            title: Text(
-                              p['title']?.toString() ?? '',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'ETB ${p['amount'] ?? 0} • ${p['duration'] ?? 0} Months • ${p['no_of_appointments'] ?? 0} Appointments',
-                              style: const TextStyle(
-                                  color: AppColors.darkBlue,
-                                  fontWeight: FontWeight.w600),
-                            ),
-                            children: [
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (desc.isNotEmpty) Text(desc),
-                                    if (labs.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(s.get('lblLabTestIncluded'),
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                      ...labs.map((t) => Text('• $t')),
-                                    ],
-                                    if (imgs.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(s.get('lblImagingScansIncluded'),
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.bold)),
-                                      ...imgs.map((t) => Text('• $t')),
-                                    ],
-                                    const SizedBox(height: 12),
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.darkBlue,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                MembershipPaymentScreen(
-                                              planBundle: {
-                                                'id': id,
-                                                'duration': p['duration'] ?? 1,
-                                                'title': p['title'] ?? '',
-                                                'description': desc,
-                                                'amount':
-                                                    p['amount']?.toString() ??
-                                                        '0',
-                                              },
-                                              onNavigateDestination:
-                                                  widget.onNavigateDestination,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      child: Text(s.get('lblPurchaseNow')),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadPlans,
+                  child: _loading
+                      ? const EvmShimmerList(count: 4, height: 140)
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: _plans.length + 1,
+                          itemBuilder: (_, idx) {
+                            if (idx == 0) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Image.asset(
+                                    'assets/images/membership_plan_list_image.png',
+                                    width: double.infinity,
+                                    fit: BoxFit.fitWidth,
+                                    errorBuilder: (_, __, ___) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '*Each report is available for a single redemption only.',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.blue,
                                     ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      '* Each report / consultation is covered under the plan limits.',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.greyDark,
-                                        fontStyle: FontStyle.italic,
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                              );
+                            }
+                            final p = _plans[idx - 1];
+                            final id =
+                                int.tryParse(p['id']?.toString() ?? '0') ?? 0;
+                            final desc = html_parser
+                                    .parse(p['description']?.toString() ?? '')
+                                    .body
+                                    ?.text ??
+                                '';
+                            final labs = _labTests[id] ?? [];
+                            final imgs = _imagingTests[id] ?? [];
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Theme(
+                                data: Theme.of(context)
+                                    .copyWith(dividerColor: Colors.transparent),
+                                child: ExpansionTile(
+                                  iconColor: Colors.white,
+                                  collapsedIconColor: Colors.white,
+                                  title: Text(
+                                    p['title']?.toString() ?? '',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Instant Video Consultation included: ${p['no_of_appointments'] ?? 0}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 12,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.fromLTRB(
+                                          10, 0, 10, 10),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (desc.isNotEmpty) Text(desc),
+                                          if (labs.isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            Text(s.get('lblLabTestIncluded'),
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.lblBlue)),
+                                            ...labs.map((t) => Text('→ $t')),
+                                          ],
+                                          if (imgs.isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            Text(
+                                                s.get('lblImagingScansIncluded'),
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.lblBlue)),
+                                            ...imgs.map((t) => Text('→ $t')),
+                                          ],
+                                          const SizedBox(height: 12),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      '${s.get('lblETB')} ${p['amount'] ?? 0}',
+                                                      style: const TextStyle(
+                                                        fontFamily: 'Montserrat',
+                                                        fontSize: 16,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${s.get('lblValidity')}: ${p['duration'] ?? 0} Months',
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color:
+                                                            AppColors.greyDark,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: EvmGradientButton(
+                                                  text: s.get('lblPurchaseNow'),
+                                                  uppercase: true,
+                                                  onPressed: () {
+                                                    Navigator.of(context).push(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            MembershipPaymentScreen(
+                                                          planBundle: {
+                                                            'id': id,
+                                                            'duration':
+                                                                p['duration'] ??
+                                                                    1,
+                                                            'title':
+                                                                p['title'] ?? '',
+                                                            'description': desc,
+                                                            'amount':
+                                                                p['amount']
+                                                                        ?.toString() ??
+                                                                    '0',
+                                                          },
+                                                          onNavigateDestination:
+                                                              widget
+                                                                  .onNavigateDestination,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-            ),
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

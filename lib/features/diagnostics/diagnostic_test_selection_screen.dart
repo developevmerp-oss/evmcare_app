@@ -129,8 +129,8 @@ class _DiagnosticTestSelectionScreenState
         children: [
           EvmAppHeader(
             title: widget.isImaging
-                ? s.get('lblImagineCenterListTitle')
-                : s.get('lblLaboratoryListTitle'),
+                ? s.get('lblSearchImagingCenters')
+                : s.get('lblSearchLaboratoryCenters'),
             onMenu: widget.onMenuPressed,
             onBack: () => Navigator.of(context).pop(),
           ),
@@ -138,14 +138,11 @@ class _DiagnosticTestSelectionScreenState
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: s.get('lblSearch'),
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                fillColor: Colors.white,
-                filled: true,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              decoration: evmRoundedInputDecoration(
+                hint: s.get('lblSearch'),
+                prefixIcon: const Icon(Icons.search, color: AppColors.blue),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -170,18 +167,38 @@ class _DiagnosticTestSelectionScreenState
                             final id =
                                 int.tryParse(t['id']?.toString() ?? '0') ?? 0;
                             final name = t['name']?.toString() ?? '';
+                            final desc = t['description']?.toString() ?? '';
                             final checked = _selectedItems.containsKey(id);
 
-                            return Card(
-                              color: Colors.white,
+                            return EvmCard(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               child: CheckboxListTile(
                                 value: checked,
-                                activeColor: AppColors.darkBlue,
+                                contentPadding: EdgeInsets.zero,
+                                activeColor: AppColors.blue,
                                 title: Text(
                                   name,
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
+                                    fontFamily: 'Montserrat',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: AppColors.blue,
+                                  ),
                                 ),
+                                subtitle: (desc.isNotEmpty && desc != 'null')
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          '${s.get('lblDescription')}: $desc',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.greyDark,
+                                          ),
+                                        ),
+                                      )
+                                    : null,
                                 onChanged: (v) {
                                   setState(() {
                                     if (v == true) {
@@ -197,22 +214,17 @@ class _DiagnosticTestSelectionScreenState
                         ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkBlue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: EvmGradientButton(
+                text: widget.isImaging
+                    ? s.get('lblSearchImagingCenters')
+                    : s.get('lblSearchLaboratoryCenters'),
+                trailing: const Icon(Icons.arrow_forward,
+                    color: Colors.white, size: 18),
                 onPressed: _apply,
-                child: Text(
-                  widget.isImaging
-                      ? s.get('lblSearchImagingCenters')
-                      : s.get('lblSearchLaboratoryCenters'),
-                ),
               ),
             ),
           ),

@@ -187,90 +187,107 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
           EvmAppHeader(
             title: s.get('lblSearchPharmacy'),
             onMenu: widget.onMenuPressed,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.filter_alt, color: Colors.white),
-                onPressed: () async {
-                  final changed = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => const PharmacyFilterScreen(),
-                    ),
-                  );
-                  if (changed == true) {
-                    final saved =
-                        AppPreferences.instance.getJsonMap('pharmacy_data');
-                    setState(() {
-                      _selectedRadius = int.tryParse(
-                              saved?['pharmacy_selected_radius']?.toString() ??
-                                  '0') ??
-                          0;
-                    });
-                    _loadPharmacies(isFirstLoad: true);
-                  }
-                },
-              ),
-            ],
           ),
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Row(
               children: [
-                Text(
-                  '${s.get('lblSearchWithin')}: ',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
-                  ),
-                ),
                 Expanded(
-                  child: DropdownButton<int>(
-                    isExpanded: true,
-                    value: _selectedRadius,
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('Select Radius')),
-                      DropdownMenuItem(value: 1, child: Text('1 Km')),
-                      DropdownMenuItem(value: 2, child: Text('2 Km')),
-                      DropdownMenuItem(value: 3, child: Text('3 Km')),
-                      DropdownMenuItem(value: 4, child: Text('4 Km')),
-                      DropdownMenuItem(value: 5, child: Text('5 Km')),
-                    ],
-                    onChanged: (v) async {
-                      _selectedRadius = v ?? 0;
-                      final saved =
-                          AppPreferences.instance.getJsonMap('pharmacy_data') ??
-                              {};
-                      saved['pharmacy_selected_radius'] = _selectedRadius;
-                      await AppPreferences.instance
-                          .setJsonMap('pharmacy_data', saved);
-                      _loadPharmacies(isFirstLoad: true);
-                    },
+                  flex: 8,
+                  child: Container(
+                    height: 42,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.cardStroke),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          '${s.get('lblSearchWithin')}: ',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                        Expanded(
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              isExpanded: true,
+                              value: _selectedRadius,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.black,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                    value: 0, child: Text('Select Radius')),
+                                DropdownMenuItem(value: 1, child: Text('1 Km')),
+                                DropdownMenuItem(value: 2, child: Text('2 Km')),
+                                DropdownMenuItem(value: 3, child: Text('3 Km')),
+                                DropdownMenuItem(value: 4, child: Text('4 Km')),
+                                DropdownMenuItem(value: 5, child: Text('5 Km')),
+                              ],
+                              onChanged: (v) async {
+                                _selectedRadius = v ?? 0;
+                                final saved = AppPreferences.instance
+                                        .getJsonMap('pharmacy_data') ??
+                                    {};
+                                saved['pharmacy_selected_radius'] =
+                                    _selectedRadius;
+                                await AppPreferences.instance
+                                    .setJsonMap('pharmacy_data', saved);
+                                _loadPharmacies(isFirstLoad: true);
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.tune, size: 16),
-                  label: Text(s.get('lblFilters')),
-                  onPressed: () async {
-                    final changed = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(
-                        builder: (_) => const PharmacyFilterScreen(),
+                Expanded(
+                  flex: 2,
+                  child: InkWell(
+                    onTap: () async {
+                      final changed = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => const PharmacyFilterScreen(),
+                        ),
+                      );
+                      if (changed == true) {
+                        final saved = AppPreferences.instance
+                            .getJsonMap('pharmacy_data');
+                        setState(() {
+                          _selectedRadius = int.tryParse(
+                                  saved?['pharmacy_selected_radius']
+                                          ?.toString() ??
+                                      '0') ??
+                              0;
+                        });
+                        _loadPharmacies(isFirstLoad: true);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.cardStroke),
                       ),
-                    );
-                    if (changed == true) {
-                      final saved =
-                          AppPreferences.instance.getJsonMap('pharmacy_data');
-                      setState(() {
-                        _selectedRadius = int.tryParse(
-                                saved?['pharmacy_selected_radius']
-                                        ?.toString() ??
-                                    '0') ??
-                            0;
-                      });
-                      _loadPharmacies(isFirstLoad: true);
-                    }
-                  },
+                      child: const Center(
+                        child: Icon(
+                          Icons.tune,
+                          size: 20,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -339,19 +356,27 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                                 .join(', ');
                             final geo = item['geoLocation']?.toString() ?? '';
 
-                            return Card(
-                              color: Colors.white,
+                            return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        AuthNetworkImage(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 3,
+                                        height: 50,
+                                        margin: const EdgeInsets.only(
+                                            right: 8, top: 24),
+                                        color: AppColors.red,
+                                      ),
+                                      ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(12),
+                                        child: AuthNetworkImage(
                                           endpoint: ApiEndpoints.pharmacyProfile,
                                           queryParams: {
                                             'userId': id,
@@ -359,96 +384,130 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                                           },
                                           placeholderAsset:
                                               'assets/images/pharmacy_store_default_pic.png',
-                                          width: 58,
-                                          height: 58,
+                                          width: 100,
+                                          height: 100,
+                                          circular: false,
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                item['store_name']?.toString() ??
-                                                    '',
-                                                style: const TextStyle(
-                                                  fontFamily: 'Montserrat',
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 15,
-                                                  color: AppColors.primary,
-                                                ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const DashedDividerVertical(height: 100),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item['store_name']?.toString() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                                color: AppColors.blue,
                                               ),
-                                              InkWell(
-                                                onTap: () => _openMap(geo),
-                                                child: Text(
-                                                  addr,
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    color: geo.isNotEmpty &&
-                                                            geo != 'null'
-                                                        ? AppColors.lightBlue
-                                                        : AppColors.greyDark,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              (item['public_contact_no']
+                                                              ?.toString() ??
+                                                          '')
+                                                      .isNotEmpty &&
+                                                  item['public_contact_no']
+                                                          .toString() !=
+                                                      'null'
+                                                  ? 'M : ${item['public_contact_no']}'
+                                                  : 'M : -',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.lightBlue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            InkWell(
+                                              onTap: () => _openMap(geo),
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const CircleIconBadge(
+                                                    icon: Icons.location_on,
+                                                    size: 20,
+                                                    iconSize: 12,
                                                   ),
-                                                ),
+                                                  const SizedBox(width: 5),
+                                                  Expanded(
+                                                    child: Text(
+                                                      addr,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: geo.isNotEmpty &&
+                                                                geo != 'null'
+                                                            ? AppColors
+                                                                .lightBlue
+                                                            : AppColors
+                                                                .greyDark,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              Text(
-                                                (item['public_contact_no']
-                                                                ?.toString() ??
-                                                            '')
-                                                        .isNotEmpty &&
-                                                    item['public_contact_no']
-                                                            .toString() !=
-                                                        'null'
-                                                    ? 'M : ${item['public_contact_no']}'
-                                                    : 'M : -',
-                                                style: const TextStyle(
-                                                    fontSize: 12),
-                                              ),
-                                            ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (isPreferred) ...[
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.check_circle,
+                                            color: AppColors.green, size: 18),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          s.get('lblSelectedPreferredPharmacy'),
+                                          style: const TextStyle(
+                                            color: AppColors.green,
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        if (isPreferred) ...[
-                                          const Icon(Icons.check_circle,
-                                              color: AppColors.green, size: 18),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            s.get('lblSelectedPreferredPharmacy'),
-                                            style: const TextStyle(
-                                              color: AppColors.green,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                    const SizedBox(height: 8),
+                                    SizedBox(
+                                      height: 40,
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.red,
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
                                           ),
-                                          const SizedBox(width: 10),
-                                          OutlinedButton.icon(
-                                            icon: const Icon(Icons.delete,
-                                                color: AppColors.red, size: 18),
-                                            label: Text(s.get('lblDeletePreference'),
-                                                style: const TextStyle(
-                                                    color: AppColors.red)),
-                                            onPressed: () =>
-                                                _deletePreferred(id),
+                                        ),
+                                        icon: const Icon(Icons.delete,
+                                            size: 18, color: Colors.white),
+                                        label: Text(
+                                          s.get('lblDeletePreference'),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                        ] else
-                                          ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppColors.darkBlue,
-                                              foregroundColor: Colors.white,
-                                            ),
-                                            onPressed: () => _markPreferred(id),
-                                            child: Text(
-                                                s.get('lblMarkAsPreferredPharmacy')),
-                                          ),
-                                      ],
+                                        ),
+                                        onPressed: () => _deletePreferred(id),
+                                      ),
                                     ),
-                                  ],
-                                ),
+                                  ] else
+                                    EvmGradientButton(
+                                      text: s.get('lblMarkAsPreferredPharmacy')
+                                          .toUpperCase(),
+                                      height: 40,
+                                      onPressed: () => _markPreferred(id),
+                                    ),
+                                ],
                               ),
                             );
                           },

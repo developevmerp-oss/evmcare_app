@@ -70,113 +70,161 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblMedicalHistoryListTitle'),
-            onMenu: widget.onMenuPressed,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadHistory,
-              child: _loading
-                  ? const EvmShimmerList(count: 6, height: 90)
-                  : _items.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 100),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
-                          ],
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length,
-                          itemBuilder: (_, i) {
-                            final item = _items[i];
-                            final fileName =
-                                item['file_name']?.toString() ?? 'null';
-                            final hasFile =
-                                fileName != 'null' && fileName.isNotEmpty;
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblMedicalHistoryListTitle'),
+                onMenu: widget.onMenuPressed,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadHistory,
+                  child: _loading
+                      ? const EvmShimmerList(count: 6, height: 90)
+                      : _items.isEmpty
+                          ? ListView(
+                              children: [
+                                const SizedBox(height: 100),
+                                Center(child: Text(s.get('lblRecordNotFound'))),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(12),
+                              itemCount: _items.length,
+                              itemBuilder: (_, i) {
+                                final item = _items[i];
+                                final fileName =
+                                    item['file_name']?.toString() ?? 'null';
+                                final hasFile =
+                                    fileName != 'null' && fileName.isNotEmpty;
 
-                            return Card(
-                              color: Colors.white,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                title: Text(
-                                  item['title']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary),
-                                ),
-                                subtitle: Text(item['note']?.toString() ?? ''),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (hasFile)
-                                      IconButton(
-                                        icon: const Icon(Icons.attachment,
-                                            color: AppColors.lightBlue),
-                                        onPressed: () =>
-                                            _downloadAttachment(fileName),
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: EvmCard(
+                                          borderRadius: 15,
+                                          padding: const EdgeInsets.all(14),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      (item['title']
+                                                                  ?.toString() ??
+                                                              '')
+                                                          .toUpperCase(),
+                                                      style: const TextStyle(
+                                                        fontFamily:
+                                                            'Montserrat',
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 14,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (hasFile)
+                                                    InkWell(
+                                                      onTap: () =>
+                                                          _downloadAttachment(
+                                                              fileName),
+                                                      child: Image.asset(
+                                                        'assets/images/attachment.png',
+                                                        width: 22,
+                                                        height: 22,
+                                                        errorBuilder:
+                                                            (_, __, ___) =>
+                                                                const Icon(
+                                                          Icons.attachment,
+                                                          color: AppColors
+                                                              .lightBlue,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              if ((item['note']?.toString() ??
+                                                      '')
+                                                  .isNotEmpty) ...[
+                                                const SizedBox(height: 5),
+                                                Text(
+                                                  item['note']?.toString() ??
+                                                      '',
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: AppColors.greyDark,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                       ),
-                                    IconButton(
-                                      icon: const Icon(Icons.edit,
-                                          color: AppColors.darkBlue),
-                                      onPressed: () async {
-                                        final updated =
-                                            await Navigator.of(context)
-                                                .push<bool>(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                MedicalHistoryAddScreen(
-                                              editItem: item,
+                                      const SizedBox(width: 8),
+                                      InkWell(
+                                        onTap: () async {
+                                          final updated =
+                                              await Navigator.of(context)
+                                                  .push<bool>(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  MedicalHistoryAddScreen(
+                                                editItem: item,
+                                              ),
+                                            ),
+                                          );
+                                          if (updated == true) _loadHistory();
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Image.asset(
+                                            'assets/images/update.png',
+                                            width: 24,
+                                            height: 24,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Icon(
+                                              Icons.edit,
+                                              color: AppColors.blue,
                                             ),
                                           ),
-                                        );
-                                        if (updated == true) _loadHistory();
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () async {
-                final added = await Navigator.of(context).push<bool>(
-                  MaterialPageRoute(
-                    builder: (_) => const MedicalHistoryAddScreen(),
-                  ),
-                );
-                if (added == true) _loadHistory();
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  s.get('lblAddMedicalHistory'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: EvmGradientButton(
+                    text: s.get('lblAddMedicalHistory'),
+                    onPressed: () async {
+                      final added = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => const MedicalHistoryAddScreen(),
+                        ),
+                      );
+                      if (added == true) _loadHistory();
+                    },
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),

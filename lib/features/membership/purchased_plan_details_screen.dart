@@ -108,150 +108,194 @@ class _PurchasedPlanDetailsScreenState
     final pendingAppts = int.tryParse(
             b['no_of_appointments_pending']?.toString() ?? '0') ??
         0;
-    final allLabsUsed = _labTests.isNotEmpty &&
-        _labTests.every((t) =>
-            (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
-            (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
-    final allImagingUsed = _imagingTests.isNotEmpty &&
-        _imagingTests.every((t) =>
-            (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
-            (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
+    final anyLabUsed = _labTests.any((t) =>
+        (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
+        (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
+    final anyImagingUsed = _imagingTests.any((t) =>
+        (int.tryParse(t['available_count']?.toString() ?? '0') ?? 0) ==
+        (int.tryParse(t['used_count']?.toString() ?? '0') ?? 0));
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblMyMembershipPlan'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(b['title']?.toString() ?? '',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: AppColors.primary)),
-                        Text('UID: ${b['uid'] ?? b['id'] ?? ''}'),
-                        Text('Order ID: ${b['order_id'] ?? ''}'),
-                        Text(
-                            'Date: ${b['date'] ?? ''} | Valid Till: ${b['expiry'] ?? ''}'),
-                        Text('ETB ${b['amount'] ?? 0}'),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '${s.get('lblTotalAvailableInstantConsultation')} : $pendingAppts',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblPurchasedPlanDetails'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    EvmCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'UID : ${b['uid'] ?? b['id'] ?? ''}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.lblBlue,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'Order ID : ${b['order_id'] ?? ''}',
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.lblBlue,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        if (pendingAppts > 0) ...[
-                          const SizedBox(height: 10),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.darkBlue,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Plan Name : ${b['title'] ?? ''}',
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: AppColors.primary,
                             ),
-                            onPressed: () {
-                              widget.onNavigateDestination(
-                                'InstantConsultation',
-                                args: {
-                                  'purchasedPlanLabId': _purchasedId,
-                                  'membership_plan_id': _membershipPlanId,
-                                  'amount': b['amount'] ?? 45,
-                                },
-                              );
-                            },
-                            child: Text(s.get('lblBookInstantConsultation')),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Amount : ${s.get('lblETB')} ${b['amount'] ?? 0}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.lblBlue,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Date of purchase : ${b['date'] ?? ''}',
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.greyDark),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Date of expiry : ${b['expiry'] ?? ''}',
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.greyDark),
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    EvmCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text:
+                                      '${s.get('lblTotalAvailableInstantConsultation')} : ',
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.red,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: '$pendingAppts',
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.lblBlue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (pendingAppts > 0) ...[
+                            const SizedBox(height: 10),
+                            EvmGradientButton(
+                              text: s.get('lblBookInstantConsultation'),
+                              uppercase: true,
+                              onPressed: () {
+                                widget.onNavigateDestination(
+                                  'InstantConsultation',
+                                  args: {
+                                    'purchasedPlanLabId': _purchasedId,
+                                    'membership_plan_id': _membershipPlanId,
+                                    'amount': b['amount'] ?? 45,
+                                  },
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (_labTests.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _buildTestSection(
+                        title: s.get('lblLabTestIncluded'),
+                        items: _labTests,
+                        isImaging: false,
+                        anyUsed: anyLabUsed,
+                        usedMessage: s.get('lblLabTestsAreAlreadyUsed'),
+                        selected: _selectedLab,
+                        regionId: _selectedRegionLab,
+                        cityId: _selectedCityLab,
+                        cities: _labCities,
+                        onRegion: (r) {
+                          setState(() {
+                            _selectedRegionLab = r;
+                            _selectedCityLab = 0;
+                            _labCities = [];
+                          });
+                          if (r != 0) _loadCities(r, isImaging: false);
+                        },
+                        onCity: (c) => setState(() => _selectedCityLab = c),
+                      ),
+                    ],
+                    if (_imagingTests.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _buildTestSection(
+                        title: s.get('lblImagingScansIncluded'),
+                        items: _imagingTests,
+                        isImaging: true,
+                        anyUsed: anyImagingUsed,
+                        usedMessage: s.get('lblImageScansAreAlreadyUsed'),
+                        selected: _selectedImaging,
+                        regionId: _selectedRegionImaging,
+                        cityId: _selectedCityImaging,
+                        cities: _imagingCities,
+                        onRegion: (r) {
+                          setState(() {
+                            _selectedRegionImaging = r;
+                            _selectedCityImaging = 0;
+                            _imagingCities = [];
+                          });
+                          if (r != 0) _loadCities(r, isImaging: true);
+                        },
+                        onCity: (c) =>
+                            setState(() => _selectedCityImaging = c),
+                      ),
+                    ],
+                  ],
                 ),
-                if (allLabsUsed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      s.get('lblLabTestsAreAlreadyUsed'),
-                      style: const TextStyle(
-                          color: AppColors.red, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                if (_labTests.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _buildTestSection(
-                    title: s.get('lblLabTestIncluded'),
-                    items: _labTests,
-                    isImaging: false,
-                    selected: _selectedLab,
-                    regionId: _selectedRegionLab,
-                    cityId: _selectedCityLab,
-                    cities: _labCities,
-                    onRegion: (r) {
-                      setState(() {
-                        _selectedRegionLab = r;
-                        _selectedCityLab = 0;
-                        _labCities = [];
-                      });
-                      if (r != 0) _loadCities(r, isImaging: false);
-                    },
-                    onCity: (c) => setState(() => _selectedCityLab = c),
-                  ),
-                ],
-                if (allImagingUsed)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text(
-                      'Imaging Scans are already used',
-                      style: TextStyle(
-                          color: AppColors.red, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                if (_imagingTests.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _buildTestSection(
-                    title: s.get('lblImagingScansIncluded'),
-                    items: _imagingTests,
-                    isImaging: true,
-                    selected: _selectedImaging,
-                    regionId: _selectedRegionImaging,
-                    cityId: _selectedCityImaging,
-                    cities: _imagingCities,
-                    onRegion: (r) {
-                      setState(() {
-                        _selectedRegionImaging = r;
-                        _selectedCityImaging = 0;
-                        _imagingCities = [];
-                      });
-                      if (r != 0) _loadCities(r, isImaging: true);
-                    },
-                    onCity: (c) => setState(() => _selectedCityImaging = c),
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -262,6 +306,8 @@ class _PurchasedPlanDetailsScreenState
     required String title,
     required List<Map<String, dynamic>> items,
     required bool isImaging,
+    required bool anyUsed,
+    required String usedMessage,
     required Map<int, String> selected,
     required int regionId,
     required int cityId,
@@ -270,127 +316,204 @@ class _PurchasedPlanDetailsScreenState
     required ValueChanged<int> onCity,
   }) {
     final s = AppStrings.of(context);
-    return Card(
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, color: AppColors.primary)),
-            ...items.map((t) {
-              final id = int.tryParse(t[isImaging
-                          ? 'imaging_test_category_id'
-                          : 'lab_test_category_id']
-                      ?.toString() ??
-                  '0') ??
-                  0;
-              final name = (t[isImaging
-                          ? 'imaging_test_category_name'
-                          : 'lab_test_category_name'] ??
-                      '')
-                  .toString();
-              final avail =
-                  int.tryParse(t['available_count']?.toString() ?? '0') ?? 0;
-              final used = int.tryParse(t['used_count']?.toString() ?? '0') ?? 0;
-
-              if (avail == used) {
-                return ListTile(
-                  leading:
-                      const Icon(Icons.check_circle, color: AppColors.green),
-                  title: Text(name),
-                  trailing: Text(s.get('lblCreditUsed'),
-                      style: const TextStyle(color: AppColors.green)),
-                );
-              }
-              return CheckboxListTile(
-                value: selected.containsKey(id),
-                title: Text(name),
-                subtitle: Text('Used $used / $avail'),
-                onChanged: (v) {
-                  setState(() {
-                    if (v == true) {
-                      selected[id] = name;
-                    } else {
-                      selected.remove(id);
-                    }
-                  });
-                },
-              );
-            }),
-            if (selected.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                value: _regions.any((r) =>
-                        int.tryParse(r['id']?.toString() ?? '0') == regionId)
-                    ? regionId
-                    : 0,
-                isExpanded: true,
-                items: [
-                  DropdownMenuItem(
-                      value: 0, child: Text(s.get('lblSelectRegion'))),
-                  ..._regions.map((r) => DropdownMenuItem(
-                        value: int.tryParse(r['id']?.toString() ?? '0') ?? 0,
-                        child: Text(r['name']?.toString() ?? ''),
-                      )),
-                ],
-                onChanged: (v) => onRegion(v ?? 0),
+    return EvmCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (selected.isNotEmpty) ...[
+            Text(
+              s.get('lblSelectRegion'),
+              style: const TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.red,
               ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                value: cities.any((c) =>
-                        int.tryParse(c['id']?.toString() ?? '0') == cityId)
-                    ? cityId
-                    : 0,
-                isExpanded: true,
-                items: [
-                  DropdownMenuItem(
-                      value: 0, child: Text(s.get('lblSelectCity'))),
-                  ...cities.map((c) => DropdownMenuItem(
-                        value: int.tryParse(c['id']?.toString() ?? '0') ?? 0,
-                        child: Text(c['name']?.toString() ?? ''),
-                      )),
-                ],
-                onChanged: (v) => onCity(v ?? 0),
+            ),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<int>(
+              value: _regions.any((r) =>
+                      int.tryParse(r['id']?.toString() ?? '0') == regionId)
+                  ? regionId
+                  : 0,
+              isExpanded: true,
+              decoration: evmRoundedInputDecoration(),
+              items: [
+                DropdownMenuItem(
+                    value: 0, child: Text(s.get('lblSelectRegion'))),
+                ..._regions.map((r) => DropdownMenuItem(
+                      value: int.tryParse(r['id']?.toString() ?? '0') ?? 0,
+                      child: Text(r['name']?.toString() ?? ''),
+                    )),
+              ],
+              onChanged: (v) => onRegion(v ?? 0),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.get('lblSelectCity'),
+              style: const TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.red,
               ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkBlue,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () async {
-                  if (selected.isEmpty) {
-                    showToast(context, s.get('lblSelectAtLeastOneTestCategory'));
-                    return;
-                  }
-                  if (cityId == 0) {
-                    showToast(context, s.get('lblPleaseSelectCity'));
-                    return;
-                  }
-                  final prefix = isImaging ? 'imaging' : 'laboratory';
-                  await AppPreferences.instance
-                      .setInt('${prefix}_filter_selected_city_id', cityId);
-                  await AppPreferences.instance
-                      .setInt('${prefix}_filter_selected_region_id', regionId);
-                  widget.onNavigateDestination(
-                    isImaging ? 'ImagingList' : 'LaboratoryList',
-                    args: {
-                      'selectedKeysList': selected.keys.toList(),
-                      'selectedValuesList': selected.values.toList(),
-                      'isFromPurchasedPlan': true,
-                      'purchasedPlanLabId': _purchasedId,
-                      'membership_plan_id': _membershipPlanId,
-                    },
-                  );
-                },
-                child: Text(s.get('lblBookAppointment')),
-              ),
-            ],
+            ),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<int>(
+              value: cities.any(
+                      (c) => int.tryParse(c['id']?.toString() ?? '0') == cityId)
+                  ? cityId
+                  : 0,
+              isExpanded: true,
+              decoration: evmRoundedInputDecoration(),
+              items: [
+                DropdownMenuItem(value: 0, child: Text(s.get('lblSelectCity'))),
+                ...cities.map((c) => DropdownMenuItem(
+                      value: int.tryParse(c['id']?.toString() ?? '0') ?? 0,
+                      child: Text(c['name']?.toString() ?? ''),
+                    )),
+              ],
+              onChanged: (v) => onCity(v ?? 0),
+            ),
+            const SizedBox(height: 12),
           ],
-        ),
+          Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...items.map((t) {
+            final id = int.tryParse(t[isImaging
+                        ? 'imaging_test_category_id'
+                        : 'lab_test_category_id']
+                    ?.toString() ??
+                '0') ??
+                0;
+            final name = (t[isImaging
+                        ? 'imaging_test_category_name'
+                        : 'lab_test_category_name'] ??
+                    '')
+                .toString();
+            final avail =
+                int.tryParse(t['available_count']?.toString() ?? '0') ?? 0;
+            final used = int.tryParse(t['used_count']?.toString() ?? '0') ?? 0;
+            final isExhausted = avail == used;
+
+            return EvmCard(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: InkWell(
+                onTap: isExhausted
+                    ? null
+                    : () {
+                        setState(() {
+                          if (selected.containsKey(id)) {
+                            selected.remove(id);
+                          } else {
+                            selected[id] = name;
+                          }
+                        });
+                      },
+                child: Row(
+                  children: [
+                    if (isExhausted)
+                      const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(Icons.check_circle,
+                            color: AppColors.lightBlue, size: 22),
+                      )
+                    else
+                      Checkbox(
+                        value: selected.containsKey(id),
+                        activeColor: AppColors.darkBlue,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              selected[id] = name;
+                            } else {
+                              selected.remove(id);
+                            }
+                          });
+                        },
+                      ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.lblBlue,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          if (anyUsed)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle,
+                      size: 16, color: AppColors.lightBlue),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      usedMessage,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.greyDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (selected.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            EvmGradientButton(
+              text: s.get('lblBookAppointment'),
+              uppercase: true,
+              onPressed: () async {
+                if (selected.isEmpty) {
+                  showToast(context, s.get('lblSelectAtLeastOneTestCategory'));
+                  return;
+                }
+                if (cityId == 0) {
+                  showToast(context, s.get('lblPleaseSelectCity'));
+                  return;
+                }
+                final prefix = isImaging ? 'imaging' : 'laboratory';
+                await AppPreferences.instance
+                    .setInt('${prefix}_filter_selected_city_id', cityId);
+                await AppPreferences.instance
+                    .setInt('${prefix}_filter_selected_region_id', regionId);
+                widget.onNavigateDestination(
+                  isImaging ? 'ImagingList' : 'LaboratoryList',
+                  args: {
+                    'selectedKeysList': selected.keys.toList(),
+                    'selectedValuesList': selected.values.toList(),
+                    'isFromPurchasedPlan': true,
+                    'purchasedPlanLabId': _purchasedId,
+                    'membership_plan_id': _membershipPlanId,
+                  },
+                );
+              },
+            ),
+          ],
+        ],
       ),
     );
   }

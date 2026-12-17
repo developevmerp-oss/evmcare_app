@@ -94,36 +94,53 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
     } catch (_) {}
   }
 
+  Widget _sectionLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.black,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblFilters'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblFilters'),
+                onBack: () => Navigator.of(context).pop(false),
+                rightText: s.get('lblClearFilter'),
+                onRightText: () async {
+                  await AppPreferences.instance.remove('pharmacy_data');
+                  if (mounted) Navigator.of(context).pop(true);
+                },
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _sectionLabel(s.get('lblSearchByName')),
                       TextField(
                         controller: _nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSearchByName'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSearchByName'),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectRegion')),
                       DropdownButtonFormField<int>(
                         value: _regions.any((r) =>
                                 int.tryParse(r['id']?.toString() ?? '0') ==
@@ -131,10 +148,8 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                             ? _selectedRegionId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectRegion'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectRegion'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -157,7 +172,8 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblSelectCity')),
                       DropdownButtonFormField<int>(
                         value: _cities.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
@@ -165,10 +181,8 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                             ? _selectedCityId
                             : 0,
                         isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSelectCity'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSelectCity'),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -183,13 +197,12 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedCityId = v ?? 0),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      _sectionLabel(s.get('lblRadius')),
                       DropdownButtonFormField<int>(
                         value: _selectedRadius,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblRadius'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblRadius'),
                         ),
                         items: const [
                           DropdownMenuItem(
@@ -203,49 +216,32 @@ class _PharmacyFilterScreenState extends State<PharmacyFilterScreen> {
                         onChanged: (v) =>
                             setState(() => _selectedRadius = v ?? 0),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () async {
-                                await AppPreferences.instance
-                                    .remove('pharmacy_data');
-                                if (mounted) Navigator.of(context).pop(true);
-                              },
-                              child: Text(s.get('lblClearFilter')),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.darkBlue,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () async {
-                                await AppPreferences.instance
-                                    .setJsonMap('pharmacy_data', {
-                                  'store_name': _nameCtrl.text.trim(),
-                                  'country_id': 1,
-                                  'region_id': _selectedRegionId,
-                                  'city_id': _selectedCityId,
-                                  'pharmacy_selected_radius': _selectedRadius,
-                                  'latitude': _latitude,
-                                  'longitude': _longitude,
-                                });
-                                if (mounted) Navigator.of(context).pop(true);
-                              },
-                              child: Text(s.get('lblApplyFilter')),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: EvmGradientButton(
+                    text: s.get('lblApplyFilter'),
+                    onPressed: () async {
+                      await AppPreferences.instance.setJsonMap('pharmacy_data', {
+                        'store_name': _nameCtrl.text.trim(),
+                        'country_id': 1,
+                        'region_id': _selectedRegionId,
+                        'city_id': _selectedCityId,
+                        'pharmacy_selected_radius': _selectedRadius,
+                        'latitude': _latitude,
+                        'longitude': _longitude,
+                      });
+                      if (mounted) Navigator.of(context).pop(true);
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

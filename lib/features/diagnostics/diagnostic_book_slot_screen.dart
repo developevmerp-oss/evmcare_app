@@ -184,203 +184,283 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
     final contactNo = b['public_contact_no']?.toString() ?? '';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblBookAppointment'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Card(
-            margin: const EdgeInsets.all(12),
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      AuthNetworkImage(
-                        endpoint: _isImaging
-                            ? ApiEndpoints.imagingProfilePic
-                            : ApiEndpoints.laboratoryProfilePic,
-                        queryParams: {
-                          'userId': _centerId,
-                          'docType': 'StorePic',
-                        },
-                        placeholderAsset: _isImaging
-                            ? 'assets/images/imaging_profile.png'
-                            : 'assets/images/laboratory_profile.png',
-                        width: 48,
-                        height: 48,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              b['store_name']?.toString() ?? '',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            if (centerAddr.isNotEmpty)
-                              Text(
-                                centerAddr,
-                                style: const TextStyle(
-                                    fontSize: 11.5, color: AppColors.greyDark),
-                              ),
-                            if (contactNo.isNotEmpty && contactNo != 'null')
-                              Text(
-                                contactNo,
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppColors.lightBlue),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_tests.isNotEmpty) ...[
-                    const Divider(),
-                    InkWell(
-                      onTap: () =>
-                          setState(() => _testsExpanded = !_testsExpanded),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _isImaging
-                                ? s.get('lblSearchSelectedImageScans')
-                                : s.get('lblSearchSelectedTests'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12.5,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          Icon(
-                            _testsExpanded
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                            color: AppColors.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_testsExpanded) ...[
-                      const SizedBox(height: 4),
-                      ..._tests.map((t) {
-                        final p =
-                            double.tryParse(t['pricing']?.toString() ?? '0') ??
-                                0;
-                        final disc = double.tryParse(
-                                t['discount_percentage']?.toString() ?? '0') ??
-                            0;
-                        final pay = p - (disc / 100) * p;
-                        final name = (t[_isImaging
-                                    ? 'imaging_test_category_name'
-                                    : 'lab_test_category_name'] ??
-                                '')
-                            .toString();
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                                child: Text(name,
-                                    style: const TextStyle(fontSize: 12))),
-                            Text('ETB ${pay.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w600)),
-                          ],
-                        );
-                      }),
-                    ],
-                  ],
-                ],
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblMakeAppointment'),
+                onBack: () => Navigator.of(context).pop(),
               ),
-            ),
-          ),
-          SizedBox(
-            height: 76,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: 365,
-              itemBuilder: (_, idx) {
-                final day = today.add(Duration(days: idx));
-                final sel = day.year == _selectedDay.year &&
-                    day.month == _selectedDay.month &&
-                    day.day == _selectedDay.day;
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedDay = day;
-                      _bookingDate = '${day.month}/${day.day}/${day.year}';
-                    });
-                    _loadSlots();
-                  },
-                  child: Container(
-                    width: 60,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: sel ? AppColors.darkBlue : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.blueLightStroke),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          DateFormat('MMM').format(day),
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: sel ? Colors.white70 : AppColors.greyDark),
-                        ),
-                        Text(
-                          '${day.day}',
-                          style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: sel ? Colors.white : AppColors.primary),
-                        ),
-                        Text(
-                          DateFormat('E').format(day),
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: sel ? Colors.white70 : AppColors.greyDark),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _loadingSlots
-                ? const Center(child: CircularLoader())
-                : _slots.isEmpty
-                    ? Center(child: Text(s.get('lblSlotNotAvailable')))
-                    : ListView(
-                        padding: const EdgeInsets.all(12),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    EvmCard(
+                      margin: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (earlyMorning.isNotEmpty)
-                            _bucket('Early Morning', earlyMorning),
-                          if (morning.isNotEmpty)
-                            _bucket(s.get('lblMorning'), morning),
-                          if (afternoon.isNotEmpty)
-                            _bucket(s.get('lblAfternoon'), afternoon),
-                          if (evening.isNotEmpty)
-                            _bucket(s.get('lblEvening'), evening),
-                          if (night.isNotEmpty) _bucket('Night', night),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: AuthNetworkImage(
+                                  endpoint: _isImaging
+                                      ? ApiEndpoints.imagingProfilePic
+                                      : ApiEndpoints.laboratoryProfilePic,
+                                  queryParams: {
+                                    'userId': _centerId,
+                                    'docType': 'StorePic',
+                                  },
+                                  placeholderAsset: _isImaging
+                                      ? 'assets/images/imaging_profile.png'
+                                      : 'assets/images/laboratory_profile.png',
+                                  width: 80,
+                                  height: 80,
+                                  circular: false,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const DashedDividerVertical(height: 80),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      b['store_name']?.toString() ?? '',
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    if (contactNo.isNotEmpty &&
+                                        contactNo != 'null') ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'M : $contactNo',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.lightBlue,
+                                        ),
+                                      ),
+                                    ],
+                                    if (centerAddr.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.location_on,
+                                            size: 18,
+                                            iconSize: 11,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Expanded(
+                                            child: Text(
+                                              centerAddr,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_tests.isNotEmpty) ...[
+                            const DashedDividerHorizontal(marginVertical: 10),
+                            InkWell(
+                              onTap: () => setState(
+                                  () => _testsExpanded = !_testsExpanded),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _isImaging
+                                        ? s.get(
+                                            'lblShowSelectedImageScansPrice')
+                                        : s.get('lblShowSelectedTestsPrice'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                  Text(
+                                    _testsExpanded
+                                        ? s.get('lblHide')
+                                        : s.get('lblShow'),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5,
+                                      color: AppColors.lightBlue,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_testsExpanded) ...[
+                              const SizedBox(height: 6),
+                              ..._tests.map((t) {
+                                final p = double.tryParse(
+                                        t['pricing']?.toString() ?? '0') ??
+                                    0;
+                                final disc = double.tryParse(
+                                        t['discount_percentage']?.toString() ??
+                                            '0') ??
+                                    0;
+                                final pay = p - (disc / 100) * p;
+                                final name = (t[_isImaging
+                                            ? 'imaging_test_category_name'
+                                            : 'lab_test_category_name'] ??
+                                        '')
+                                    .toString();
+                                return Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                          child: Text(name,
+                                              style: const TextStyle(
+                                                  fontSize: 12))),
+                                      Text('ETB ${pay.toStringAsFixed(2)}',
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.blue)),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                          ],
                         ],
                       ),
+                    ),
+                    Container(
+                      height: 82,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                      ),
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        itemCount: 365,
+                        itemBuilder: (_, idx) {
+                          final day = today.add(Duration(days: idx));
+                          final sel = day.year == _selectedDay.year &&
+                              day.month == _selectedDay.month &&
+                              day.day == _selectedDay.day;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedDay = day;
+                                _bookingDate =
+                                    '${day.month}/${day.day}/${day.year}';
+                              });
+                              _loadSlots();
+                            },
+                            child: Container(
+                              width: 58,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: sel
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                                border: sel
+                                    ? Border.all(color: Colors.white, width: 1.5)
+                                    : null,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    DateFormat('MMM').format(day),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: Colors.white70),
+                                  ),
+                                  Text(
+                                    DateFormat('EE').format(day),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: Colors.white),
+                                  ),
+                                  Text(
+                                    '${day.day}',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_loadingSlots)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularLoader()),
+                      )
+                    else if (_slots.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Center(
+                          child: Text(
+                            s.get('lblSlotNotAvailable'),
+                            style: const TextStyle(color: AppColors.greyLight),
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          children: [
+                            if (earlyMorning.isNotEmpty)
+                              _bucket('Early Morning', earlyMorning),
+                            if (morning.isNotEmpty)
+                              _bucket(s.get('lblMorning'), morning),
+                            if (afternoon.isNotEmpty)
+                              _bucket(s.get('lblAfternoon'), afternoon),
+                            if (evening.isNotEmpty)
+                              _bucket(s.get('lblEvening'), evening),
+                            if (night.isNotEmpty) _bucket('Night', night),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -388,55 +468,57 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
   }
 
   Widget _bucket(String title, List<Map<String, dynamic>> list) {
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, color: AppColors.primary)),
-            const SizedBox(height: 8),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: 2.3,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        children: [
+          Center(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.lblBlue,
               ),
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final slot = list[i];
-                final st =
-                    int.tryParse(slot['start_time']?.toString() ?? '0') ?? 0;
-                return InkWell(
-                  onTap: () => _onSlotTap(slot),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.darkBlue),
-                    ),
-                    child: Text(
-                      DateTimeUtils.slotIndexTo12Hour(st),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkBlue,
-                      ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 2.3,
+            ),
+            itemCount: list.length,
+            itemBuilder: (_, i) {
+              final slot = list[i];
+              final st = int.tryParse(slot['start_time']?.toString() ?? '0') ?? 0;
+              return InkWell(
+                onTap: () => _onSlotTap(slot),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.lightBlue),
+                  ),
+                  child: Text(
+                    DateTimeUtils.slotIndexTo12Hour(st),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.lightBlue,
                     ),
                   ),
-                );
-              },
-            ),
-          ],
-        ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -33,7 +33,7 @@ class _InstantConsultationCountScreenState
   String _doctorCount = '0';
   String _physicianCount = '0';
   String _nursingCount = '0';
-  int _selectedType = 1;
+  int _selectedType = 0;
   int _consultingFeesBundle = 45;
   int _purchasedPlanLabId = 0;
   int _membershipPlanId = 0;
@@ -133,16 +133,18 @@ class _InstantConsultationCountScreenState
                           fontFamily: 'Montserrat',
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
+                          color: AppColors.lblBlue,
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close, color: AppColors.lblBlue),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const Divider(height: 12, color: AppColors.greyBorder),
+                const SizedBox(height: 6),
                 Expanded(
                   child: ListView.builder(
                     itemCount: specialities.length,
@@ -156,40 +158,69 @@ class _InstantConsultationCountScreenState
                           0;
                       final selected = selectedSpecId == id;
 
-                      return Card(
-                        color: selected
-                            ? AppColors.blueLightStroke
-                            : Colors.white,
-                        child: ListTile(
-                          leading: AuthNetworkImage(
-                            endpoint: ApiEndpoints.specialityProfilePic,
-                            queryParams: {
-                              'fileName': '$id',
-                              'docType': 'ProfilePic',
-                            },
-                            requestType: 'Admin',
-                            placeholderAsset:
-                                'assets/images/doctor_profile.png',
-                            width: 40,
-                            height: 40,
-                            circular: true,
+                      return InkWell(
+                        onTap: () {
+                          setS(() {
+                            selectedSpecId = id;
+                            selectedSpecName = name;
+                            selectedAvailable = count;
+                          });
+                        },
+                        child: EvmCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          backgroundColor:
+                              selected ? AppColors.cardStroke : Colors.white,
+                          child: Row(
+                            children: [
+                              AuthNetworkImage(
+                                endpoint: ApiEndpoints.specialityProfilePic,
+                                queryParams: {
+                                  'fileName': '$id',
+                                  'docType': 'ProfilePic',
+                                },
+                                requestType: 'Admin',
+                                placeholderAsset:
+                                    'assets/images/doctor_profile.png',
+                                width: 42,
+                                height: 42,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '($count ${s.get('lblAvailable')})',
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.lightBlue,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_forward_ios,
+                                size: 16,
+                                color: AppColors.lblBlue,
+                              ),
+                            ],
                           ),
-                          title: Text(name),
-                          trailing: Text(
-                            '($count ${s.get('lblAvailable')})',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  count > 0 ? AppColors.lblBlue : AppColors.red,
-                            ),
-                          ),
-                          onTap: () {
-                            setS(() {
-                              selectedSpecId = id;
-                              selectedSpecName = name;
-                              selectedAvailable = count;
-                            });
-                          },
                         ),
                       );
                     },
@@ -200,18 +231,20 @@ class _InstantConsultationCountScreenState
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       s.get('lblNoDoctorOnlineSpeciality'),
-                      style: const TextStyle(color: AppColors.red),
+                      style: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        color: AppColors.lightBlue,
+                        fontWeight: FontWeight.w600,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 if (selectedAvailable > 0)
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.darkBlue,
-                        foregroundColor: Colors.white,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: EvmGradientButton(
+                      text: s.get('lblProceedToPay'),
+                      uppercase: true,
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _goToPayment(
@@ -220,7 +253,6 @@ class _InstantConsultationCountScreenState
                           specialityName: selectedSpecName,
                         );
                       },
-                      child: Text(s.get('lblProceedToPay')),
                     ),
                   ),
               ],
@@ -326,29 +358,35 @@ class _InstantConsultationCountScreenState
                     children: [
                       Text(
                         s.get('lblHowVideoConsultationWorks'),
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: 'Montserrat',
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: AppColors.primary,
+                          fontSize: 16,
+                          color: AppColors.lblBlue,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 120,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.asset(
-                                'assets/images/wallet_list.png',
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
-                              ),
+                      const SizedBox(height: 10),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 15, 20, 15),
+                        child: SizedBox(
+                          height: 100,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Image.asset(
+                              'assets/images/wallet_list.png',
+                              height: 100,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -422,70 +460,73 @@ class _CountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cInt = int.tryParse(count) ?? 0;
     final countColor = cInt == 0 ? AppColors.red : AppColors.lblBlue;
-    return Card(
-      color: selected ? AppColors.blueLightStroke : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              ClipOval(
-                child: Image.asset(
-                  asset,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+    return InkWell(
+      borderRadius: BorderRadius.circular(17),
+      onTap: onTap,
+      child: EvmCard(
+        borderRadius: 17,
+        backgroundColor: selected ? AppColors.blueLightStroke : Colors.white,
+        borderColor: AppColors.cardStroke,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Row(
+          children: [
+            Image.asset(
+              asset,
+              width: 38,
+              height: 40,
+              fit: BoxFit.fill,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      title,
+                      subtitle,
                       style: const TextStyle(
                         fontFamily: 'Montserrat',
                         fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: AppColors.primary,
+                        fontSize: 12,
+                        color: AppColors.blue,
                       ),
                     ),
-                    if (subtitle.isNotEmpty)
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.greyDark),
-                      ),
                   ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    count,
-                    style: TextStyle(
-                      color: countColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  Text(
-                    availableLabel,
-                    style: TextStyle(
-                      color: countColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  count,
+                  style: TextStyle(
+                    color: countColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                Text(
+                  availableLabel,
+                  style: TextStyle(
+                    color: countColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

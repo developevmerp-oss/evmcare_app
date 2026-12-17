@@ -234,289 +234,383 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                 paymentStatus == 1;
                             final claimOpen = _openClaimRows.contains(id);
 
-                            return Card(
-                              color: Colors.white,
+                            return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
+                              padding: EdgeInsets.zero,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(13),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Row(
+                                    Stack(
                                       children: [
-                                        AuthNetworkImage(
-                                          endpoint:
-                                              ApiEndpoints.homeCareProfilePic,
-                                          queryParams: {
-                                            'userId': instId,
-                                            'docType': 'PackagePic$pkgId',
-                                          },
-                                          placeholderAsset:
-                                              'assets/images/homecare_default_profile_image.png',
-                                          width: 56,
-                                          height: 56,
+                                        SizedBox(
+                                          height: 200,
+                                          width: double.infinity,
+                                          child: AuthNetworkImage(
+                                            endpoint:
+                                                ApiEndpoints.homeCareProfilePic,
+                                            queryParams: {
+                                              'userId': instId,
+                                              'docType': 'PackagePic$pkgId',
+                                            },
+                                            placeholderAsset:
+                                                'assets/images/homecare_default_profile_image.png',
+                                            width: double.infinity,
+                                            height: 200,
+                                          ),
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      item['display_name']
-                                                              ?.toString() ??
-                                                          '',
-                                                      style: const TextStyle(
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 15,
-                                                        color:
-                                                            AppColors.primary,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (cancelReq == 0 &&
-                                                      rejected == 0)
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: AppColors.green,
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(10),
-                                                      ),
-                                                      child: Text(
-                                                        s.get('lblActive'),
-                                                        style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 11,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                              Text(
-                                                item['institute_name']
-                                                        ?.toString() ??
-                                                    '',
-                                                style: const TextStyle(
-                                                    fontSize: 12,
+                                        if (cancelReq == 0 && rejected == 0)
+                                          Positioned(
+                                            top: 10,
+                                            right: 10,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
                                                     color: AppColors.lightBlue),
                                               ),
+                                              child: Text(
+                                                s.get('lblActive'),
+                                                style: const TextStyle(
+                                                  color: AppColors.lightBlue,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      color: AppColors.cardStroke,
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item['display_name']?.toString() ??
+                                                '',
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15.5,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item['institute_name']
+                                                    ?.toString() ??
+                                                '',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: AppColors.lightBlue,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        const CircleIconBadge(
+                                                          icon: Icons
+                                                              .calendar_today,
+                                                          size: 20,
+                                                          iconSize: 11,
+                                                        ),
+                                                        const SizedBox(width: 6),
+                                                        Expanded(
+                                                          child: Text(
+                                                            'Purchased: $purchasedDate',
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11.5,
+                                                              color: AppColors
+                                                                  .greyDark,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 5),
+                                                    Row(
+                                                      children: [
+                                                        const CircleIconBadge(
+                                                          icon: Icons
+                                                              .event_available,
+                                                          size: 20,
+                                                          iconSize: 11,
+                                                        ),
+                                                        const SizedBox(width: 6),
+                                                        Expanded(
+                                                          child: Text(
+                                                            'Start: $startDate',
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11.5,
+                                                              color: AppColors
+                                                                  .greyDark,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
                                               Text(
                                                 '${s.get('lblETB')} $pkgPrice',
                                                 style: const TextStyle(
-                                                  fontSize: 12.5,
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 18,
                                                   fontWeight: FontWeight.bold,
-                                                  color: AppColors.darkBlue,
+                                                  color: AppColors.blue,
                                                 ),
-                                              ),
-                                              Text(
-                                                'Purchased: $purchasedDate | Start: $startDate',
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    color: AppColors.greyDark),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                        if (phone.isNotEmpty && phone != 'null')
-                                          IconButton(
-                                            icon: const Icon(Icons.call,
-                                                color: AppColors.green),
-                                            onPressed: () => launchUrl(
-                                                Uri.parse('tel:$phone')),
-                                          ),
-                                      ],
-                                    ),
-                                    if (cancelReq == 1)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          cancelApp == 1
-                                              ? s.get(
-                                                  'lblCancellationStatusAccepted')
-                                              : s.get(
-                                                  'lblCancellationStatusPending'),
-                                          style: const TextStyle(
-                                              color: AppColors.red,
-                                              fontWeight: FontWeight.w600),
-                                        ),
-                                      )
-                                    else if (rejected == 1)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              s.get(
-                                                  'lblPackageBookingRejected'),
-                                              style: const TextStyle(
-                                                  color: AppColors.red,
-                                                  fontWeight: FontWeight.w600),
-                                            ),
-                                            if (rejectedReason.isNotEmpty &&
-                                                rejectedReason != 'null')
-                                              Text(
-                                                'Rejected Reason: $rejectedReason',
+                                          if (cancelReq == 1)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 8),
+                                              child: Text(
+                                                cancelApp == 1
+                                                    ? s.get(
+                                                        'lblCancellationStatusAccepted')
+                                                    : s.get(
+                                                        'lblCancellationStatusPending'),
                                                 style: const TextStyle(
-                                                    fontSize: 12),
+                                                  color: AppColors.red,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
-                                          ],
-                                        ),
-                                      ),
-                                    if (cancelReason.isNotEmpty &&
-                                        cancelReason != 'null')
-                                      Text(cancelReason,
-                                          style: const TextStyle(fontSize: 12)),
-                                    if (cancelApp == 1 && refundedAmount == 0)
-                                      Text(
-                                        s.get('lblNotEligibleForRefund'),
-                                        style: const TextStyle(
-                                            color: AppColors.greyDark),
-                                      ),
-                                    if (paymentStatus == -1 ||
-                                        paymentStatus == -2)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          refundType == '1'
-                                              ? '${refundAcc.replaceAll(RegExp(r'.(?=.{4})'), 'x')} ${paymentStatus == -1 ? '(Pending)' : '(Success)'}'
-                                              : s.get(
-                                                  'lblRefundToWalletSuccess'),
-                                          style: const TextStyle(
-                                              color: AppColors.green,
-                                              fontWeight: FontWeight.w600),
-                                        ),
-                                      ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        if (showClaim)
-                                          OutlinedButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                if (claimOpen) {
-                                                  _openClaimRows.remove(id);
-                                                } else {
-                                                  _openClaimRows.add(id);
-                                                }
-                                              });
-                                            },
-                                            child: Text(
-                                                '${s.get('lblClaimRefundCAPS')} (${s.get('lblETB')} $refundedAmount)'),
-                                          ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.darkBlue,
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          onPressed: () async {
-                                            final changed =
-                                                await Navigator.of(context)
-                                                    .push<bool>(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    HomeVisitPackageDetailsScreen(
-                                                  detailsBundle: {
-                                                    'list_id': id,
-                                                    'institute_id': instId,
-                                                    'institute_package_id':
-                                                        pkgId,
-                                                    'patient_address':
-                                                        item['patient_address'],
-                                                    'purchased_date':
-                                                        purchasedDate,
-                                                    'start_date': startDate,
-                                                    'cancellation_request_status':
-                                                        cancelReq,
-                                                    'cancellation_approval_status':
-                                                        cancelApp,
-                                                    'rejected': rejected,
+                                            )
+                                          else if (rejected == 1)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 8),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    s.get(
+                                                        'lblPackageBookingRejected'),
+                                                    style: const TextStyle(
+                                                      color: AppColors.red,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  if (rejectedReason
+                                                          .isNotEmpty &&
+                                                      rejectedReason != 'null')
+                                                    Text(
+                                                      'Rejected Reason: $rejectedReason',
+                                                      style: const TextStyle(
+                                                          fontSize: 12),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          if (cancelReason.isNotEmpty &&
+                                              cancelReason != 'null')
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 4),
+                                              child: Text(cancelReason,
+                                                  style: const TextStyle(
+                                                      fontSize: 12)),
+                                            ),
+                                          if (cancelApp == 1 &&
+                                              refundedAmount == 0)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 4),
+                                              child: Text(
+                                                s.get(
+                                                    'lblNotEligibleForRefund'),
+                                                style: const TextStyle(
+                                                    color: AppColors.greyDark),
+                                              ),
+                                            ),
+                                          if (paymentStatus == -1 ||
+                                              paymentStatus == -2)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 6),
+                                              child: Text(
+                                                refundType == '1'
+                                                    ? '${refundAcc.replaceAll(RegExp(r'.(?=.{4})'), 'x')} ${paymentStatus == -1 ? '(Pending)' : '(Success)'}'
+                                                    : s.get(
+                                                        'lblRefundToWalletSuccess'),
+                                                style: const TextStyle(
+                                                  color: AppColors.green,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          const SizedBox(height: 12),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                flex: 85,
+                                                child: EvmGradientButton(
+                                                  text: s.get('lblViewDetails'),
+                                                  height: 40,
+                                                  onPressed: () async {
+                                                    final changed =
+                                                        await Navigator.of(
+                                                                context)
+                                                            .push<bool>(
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            HomeVisitPackageDetailsScreen(
+                                                          detailsBundle: {
+                                                            'list_id': id,
+                                                            'institute_id':
+                                                                instId,
+                                                            'institute_package_id':
+                                                                pkgId,
+                                                            'patient_address': item[
+                                                                'patient_address'],
+                                                            'purchased_date':
+                                                                purchasedDate,
+                                                            'start_date':
+                                                                startDate,
+                                                            'cancellation_request_status':
+                                                                cancelReq,
+                                                            'cancellation_approval_status':
+                                                                cancelApp,
+                                                            'rejected':
+                                                                rejected,
+                                                          },
+                                                        ),
+                                                      ),
+                                                    );
+                                                    if (changed == true) {
+                                                      _loadPackages(
+                                                          isFirstLoad: true);
+                                                    }
                                                   },
                                                 ),
                                               ),
-                                            );
-                                            if (changed == true) {
-                                              _loadPackages(isFirstLoad: true);
-                                            }
-                                          },
-                                          child: Text(s.get('lblViewDetails')),
-                                        ),
-                                      ],
-                                    ),
-                                    if (showClaim && claimOpen) ...[
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              onPressed: () async {
-                                                final done =
-                                                    await Navigator.of(context)
-                                                        .push<bool>(
-                                                  MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        BankListScreen(
-                                                      refundBundleHomeVisitPackage:
-                                                          jsonEncode(item),
+                                              if (phone.isNotEmpty &&
+                                                  phone != 'null') ...[
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  flex: 15,
+                                                  child: InkWell(
+                                                    onTap: () => launchUrl(
+                                                        Uri.parse('tel:$phone')),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            8),
+                                                    child: Container(
+                                                      height: 40,
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.white,
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
+                                                        border: Border.all(
+                                                            color: AppColors
+                                                                .cardStroke),
+                                                      ),
+                                                      child: const Icon(
+                                                        Icons.call,
+                                                        color: AppColors.green,
+                                                        size: 20,
+                                                      ),
                                                     ),
                                                   ),
-                                                );
-                                                if (done == true) {
-                                                  _loadPackages(
-                                                      isFirstLoad: true);
-                                                }
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          if (showClaim) ...[
+                                            const SizedBox(height: 8),
+                                            EvmGradientButton(
+                                              text:
+                                                  '${s.get('lblClaimRefundCAPS')} (${s.get('lblETB')} $refundedAmount)',
+                                              height: 38,
+                                              onPressed: () {
+                                                setState(() {
+                                                  if (claimOpen) {
+                                                    _openClaimRows.remove(id);
+                                                  } else {
+                                                    _openClaimRows.add(id);
+                                                  }
+                                                });
                                               },
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(s.get('lblRefundToBank')),
-                                                  Text(
-                                                    s.get('lblWithin7Days'),
-                                                    style: const TextStyle(
-                                                        fontSize: 10),
-                                                  ),
-                                                ],
-                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: ElevatedButton(
-                                              onPressed: () =>
-                                                  _refundToWallet(id, pkgId),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(s.get(
-                                                      'lblRefundToWallet')),
-                                                  Text(
-                                                    s.get('lblInstantRefund'),
-                                                    style: const TextStyle(
-                                                        fontSize: 10),
+                                          ],
+                                          if (showClaim && claimOpen) ...[
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: EvmGradientButton(
+                                                    height: 44,
+                                                    text:
+                                                        '${s.get('lblRefundToBank')}\n(${s.get('lblWithin7Days')})',
+                                                    onPressed: () async {
+                                                      final done =
+                                                          await Navigator.of(
+                                                                  context)
+                                                              .push<bool>(
+                                                        MaterialPageRoute(
+                                                          builder: (_) =>
+                                                              BankListScreen(
+                                                            refundBundleHomeVisitPackage:
+                                                                jsonEncode(
+                                                                    item),
+                                                          ),
+                                                        ),
+                                                      );
+                                                      if (done == true) {
+                                                        _loadPackages(
+                                                            isFirstLoad: true);
+                                                      }
+                                                    },
                                                   ),
-                                                ],
-                                              ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: EvmGradientButton(
+                                                    height: 44,
+                                                    text:
+                                                        '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                    onPressed: () =>
+                                                        _refundToWallet(
+                                                            id, pkgId),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
-                                    ],
+                                    ),
                                   ],
                                 ),
                               ),

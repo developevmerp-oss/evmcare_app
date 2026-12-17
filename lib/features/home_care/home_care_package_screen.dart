@@ -68,209 +68,361 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblHomeCarePackage'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  AuthNetworkImage(
-                    endpoint: ApiEndpoints.homeCareProfilePic,
-                    queryParams: {
-                      'userId': _instituteId,
-                      'docType': 'InstitutePic',
-                    },
-                    placeholderAsset:
-                        'assets/images/homecare_default_profile_image.png',
-                    width: 56,
-                    height: 56,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          instName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        if (instMobile.isNotEmpty && instMobile != 'null')
-                          Text(
-                            instMobile,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.lightBlue),
-                          ),
-                        if (instAddr.isNotEmpty && instAddr != 'null')
-                          Text(
-                            instAddr,
-                            style: const TextStyle(
-                                fontSize: 11.5, color: AppColors.greyDark),
-                          ),
-                        if (!_loading)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${_packages.length} ${s.get('lblPackageAvailable')}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.green,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblHomeCarePackage'),
+                onBack: () => Navigator.of(context).pop(),
               ),
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const EvmShimmerList(count: 4, height: 150)
-                : _packages.isEmpty
-                    ? Center(child: Text(s.get('lblNoDataFound')))
-                    : ListView.builder(
+              Expanded(
+                child: _loading
+                    ? const EvmShimmerList(count: 4, height: 150)
+                    : ListView(
                         padding: const EdgeInsets.all(12),
-                        itemCount: _packages.length,
-                        itemBuilder: (_, i) {
-                          final p = _packages[i];
-                          final pkgId =
-                              int.tryParse(p['id']?.toString() ?? '0') ?? 0;
-                          final price =
-                              int.tryParse(p['price']?.toString() ?? '0') ?? 0;
-                          final desc = html_parser
-                                  .parse(p['description']?.toString() ?? '')
-                                  .body
-                                  ?.text ??
-                              '';
-                          final bullets = (p['bullet_points']?.toString() ?? '')
-                              .split(';')
-                              .where((b) => b.trim().isNotEmpty)
-                              .toList();
-                          final docVisits = int.tryParse(
-                                  p['doctor_visits_count']?.toString() ??
-                                      '0') ??
-                              0;
-                          final paVisits = int.tryParse(
-                                  p['physician_assistant_visits_count']
-                                          ?.toString() ??
-                                      '0') ??
-                              0;
-                          final npVisits = int.tryParse(
-                                  p['nursing_provider_visits_count']
-                                          ?.toString() ??
-                                      '0') ??
-                              0;
-
-                          return Card(
-                            color: Colors.white,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                            child: ExpansionTile(
-                              tilePadding: const EdgeInsets.all(14),
-                              leading: AuthNetworkImage(
-                                endpoint: ApiEndpoints.homeCareProfilePic,
-                                queryParams: {
-                                  'userId': _instituteId,
-                                  'docType': 'PackagePic$pkgId',
-                                },
-                                placeholderAsset:
-                                    'assets/images/homecare_default_profile_image.png',
-                                width: 52,
-                                height: 52,
-                              ),
-                              title: Text(
-                                (p['display_name'] ?? p['name'])?.toString() ??
-                                    '',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              subtitle: Text(
-                                p['institute_package_category_name']
-                                        ?.toString() ??
-                                    '',
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppColors.lightBlue),
-                              ),
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
+                        children: [
+                          EvmCard(
+                            padding: EdgeInsets.zero,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Stack(
                                     children: [
-                                      if (docVisits > 0)
-                                        Text('Doctor Visits: $docVisits'),
-                                      if (paVisits > 0)
-                                        Text(
-                                            'Physician Assistant Visits: $paVisits'),
-                                      if (npVisits > 0)
-                                        Text('Nursing Visits: $npVisits'),
-                                      if (desc.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Text(desc),
-                                      ],
-                                      if (bullets.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        ...bullets.map((b) => Text('• ${b.trim()}')),
-                                      ],
-                                      const SizedBox(height: 12),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.darkBlue,
-                                          foregroundColor: Colors.white,
+                                      AspectRatio(
+                                        aspectRatio: 1.66,
+                                        child: AuthNetworkImage(
+                                          endpoint:
+                                              ApiEndpoints.homeCareProfilePic,
+                                          queryParams: {
+                                            'userId': _instituteId,
+                                            'docType': 'InstitutePic',
+                                          },
+                                          placeholderAsset:
+                                              'assets/images/homecare_default_profile_image.png',
+                                          width: double.infinity,
+                                          height: double.infinity,
                                         ),
-                                        onPressed: () {
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  HomeCareBookingScreen(
-                                                detailsBundle: {
-                                                  ...widget.detailsBundle,
-                                                  'id': _instituteId,
-                                                  'package_id': pkgId,
-                                                  'package_name':
-                                                      p['display_name'] ??
-                                                          p['name'],
-                                                  'package_price': price,
-                                                  'isComeFromSlotListPage':
-                                                      false,
-                                                },
-                                                onNavigateDestination: widget
-                                                    .onNavigateDestination,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        child: Text('ETB $price | Purchase'),
+                                      ),
+                                      Positioned(
+                                        top: 10,
+                                        right: 10,
+                                        child: VerifiedProfileBadge(
+                                          text: s.get('lblProfileVerified'),
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
+                                  const Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: AppColors.cardStroke,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          instName,
+                                          style: const TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                            color: AppColors.blue,
+                                          ),
+                                        ),
+                                        if (instMobile.isNotEmpty &&
+                                            instMobile != 'null') ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              const CircleIconBadge(
+                                                icon: Icons.call,
+                                                size: 22,
+                                                iconSize: 12,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                instMobile,
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: AppColors.lightBlue,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                        if (instAddr.isNotEmpty &&
+                                            instAddr != 'null') ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const CircleIconBadge(
+                                                icon: Icons.location_on,
+                                                size: 22,
+                                                iconSize: 12,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  instAddr,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.greyDark,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Divider(
+                                  thickness: 1,
+                                  color: AppColors.cardStroke,
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                                child: Text(
+                                  '${_packages.length} ${s.get('lblPackageAvailable')}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                              ),
+                              const Expanded(
+                                child: Divider(
+                                  thickness: 1,
+                                  color: AppColors.cardStroke,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          if (_packages.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 60),
+                              child: Center(
+                                  child: Text(s.get('lblNoDataFound'))),
+                              ),
+                          ..._packages.map((p) {
+                            final pkgId =
+                                int.tryParse(p['id']?.toString() ?? '0') ?? 0;
+                            final price =
+                                int.tryParse(p['price']?.toString() ?? '0') ??
+                                    0;
+                            final desc = html_parser
+                                    .parse(p['description']?.toString() ?? '')
+                                    .body
+                                    ?.text ??
+                                '';
+                            final bullets = (p['bullet_points']?.toString() ??
+                                    '')
+                                .split(';')
+                                .where((b) => b.trim().isNotEmpty)
+                                .toList();
+                            final docVisits = int.tryParse(
+                                    p['doctor_visits_count']?.toString() ??
+                                        '0') ??
+                                0;
+                            final paVisits = int.tryParse(
+                                    p['physician_assistant_visits_count']
+                                            ?.toString() ??
+                                        '0') ??
+                                0;
+                            final npVisits = int.tryParse(
+                                    p['nursing_provider_visits_count']
+                                            ?.toString() ??
+                                        '0') ??
+                                0;
+
+                            return EvmCard(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: EdgeInsets.zero,
+                              child: Theme(
+                                data: Theme.of(context).copyWith(
+                                  dividerColor: Colors.transparent,
+                                ),
+                                child: ExpansionTile(
+                                  tilePadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 6),
+                                  title: Text(
+                                    (p['display_name'] ?? p['name'])
+                                            ?.toString() ??
+                                        '',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    p['institute_package_category_name']
+                                            ?.toString() ??
+                                        '',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.lightBlue,
+                                    ),
+                                  ),
+                                  children: [
+                                    Container(
+                                      height: 8,
+                                      color: const Color(0xFFF9F8FD),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            child: AuthNetworkImage(
+                                              endpoint:
+                                                  ApiEndpoints.homeCareProfilePic,
+                                              queryParams: {
+                                                'userId': _instituteId,
+                                                'docType': 'PackagePic$pkgId',
+                                              },
+                                              placeholderAsset:
+                                                  'assets/images/homecare_default_profile_image.png',
+                                              width: double.infinity,
+                                              height: 150,
+                                            ),
+                                          ),
+                                          if (desc.isNotEmpty) ...[
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              desc,
+                                              style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: AppColors.black),
+                                            ),
+                                          ],
+                                          if (bullets.isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            ...bullets
+                                                .map((b) => Text('• ${b.trim()}')),
+                                          ],
+                                          if (docVisits > 0 ||
+                                              paVisits > 0 ||
+                                              npVisits > 0) ...[
+                                            const SizedBox(height: 10),
+                                            Container(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                border: Border.all(
+                                                    color:
+                                                        AppColors.cardStroke),
+                                              ),
+                                              child: Column(
+                                                children: [
+                                                  if (docVisits > 0)
+                                                    _visitCountRow(
+                                                        'Doctor Visits',
+                                                        docVisits),
+                                                  if (paVisits > 0)
+                                                    _visitCountRow(
+                                                        'Physician Assistant Visits',
+                                                        paVisits),
+                                                  if (npVisits > 0)
+                                                    _visitCountRow(
+                                                        'Nursing Visits',
+                                                        npVisits),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 14),
+                                          EvmGradientButton(
+                                            text: 'ETB $price | Purchase',
+                                            height: 40,
+                                            onPressed: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      HomeCareBookingScreen(
+                                                    detailsBundle: {
+                                                      ...widget.detailsBundle,
+                                                      'id': _instituteId,
+                                                      'package_id': pkgId,
+                                                      'package_name':
+                                                          p['display_name'] ??
+                                                              p['name'],
+                                                      'package_price': price,
+                                                      'isComeFromSlotListPage':
+                                                          false,
+                                                    },
+                                                    onNavigateDestination: widget
+                                                        .onNavigateDestination,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
                       ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
+
+  Widget _visitCountRow(String label, int count) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.cardStroke, width: 0.6),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12.5)),
+            Text(
+              '$count',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.blue,
+              ),
+            ),
+          ],
+        ),
+      );
 }

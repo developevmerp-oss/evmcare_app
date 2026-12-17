@@ -183,198 +183,475 @@ class _HomeVisitPackageDetailsScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblHomecarePackageDetails'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: Text(s.get('lblInfo')),
-                    selected: _selectedTab == 0,
-                    onSelected: (_) => _loadTab(0),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(s.get('lblVisits')),
-                    selected: _selectedTab == 1,
-                    onSelected: (_) => _loadTab(1),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(s.get('lblDocsNotes')),
-                    selected: _selectedTab == 2,
-                    onSelected: (_) => _loadTab(2),
-                  ),
-                ],
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblHomecarePackageDetails'),
+                onBack: () => Navigator.of(context).pop(false),
               ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                if (_selectedTab == 0) ...[
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            (_packageDetail?['display_name'] ??
-                                    _packageDetail?['name'] ??
-                                    '')
-                                .toString(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          if (_instituteDetail != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              _instituteDetail!['institute_name']?.toString() ??
-                                  '',
-                              style:
-                                  const TextStyle(color: AppColors.lightBlue),
-                            ),
-                          ],
-                          const SizedBox(height: 6),
-                          Text('Address: ${b['patient_address'] ?? ''}'),
-                          Text(
-                              'Purchased: ${b['purchased_date'] ?? ''} | Start: ${b['start_date'] ?? ''}'),
-                          if (desc.isNotEmpty) ...[
-                            const Divider(),
-                            Text(desc),
-                          ],
-                          if (bullets.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            ...bullets.map((e) => Text('• ${e.trim()}')),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (cancelReq == 0 && rejected == 0) ...[
-                    const SizedBox(height: 16),
-                    OutlinedButton(
-                      style:
-                          OutlinedButton.styleFrom(foregroundColor: AppColors.red),
-                      onPressed: _requestCancellation,
-                      child: Text(s.get('lblRequestForCancellation')),
-                    ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                child: SegmentedControlRow(
+                  labels: [
+                    s.get('lblInfo'),
+                    s.get('lblVisits'),
+                    s.get('lblDocsNotes'),
                   ],
-                ],
-                if (_selectedTab == 1)
-                  if (_visits.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(s.get('lblNoVisitsScheduleCreated')),
-                      ),
-                    )
-                  else
-                    ..._visits.map((v) {
-                      final comp = int.tryParse(
-                              v['completion_status']?.toString() ?? '0') ??
-                          0;
-                      final title =
-                          '${v['provider_type_initial'] ?? ''} ${v['provider_name'] ?? ''}'
-                              .trim();
-                      final dt = DateTimeUtils.formatAppointmentDateTime(
-                          v['slot_datetime']?.toString());
-                      final qualSpec = [
-                        v['provider_qualification'],
-                        v['provider_speciality'],
-                      ]
-                          .where((e) =>
-                              e != null &&
-                              e.toString().isNotEmpty &&
-                              e.toString() != 'null')
-                          .join(' - ');
-                      return Card(
-                        color: Colors.white,
-                        child: ListTile(
-                          title: Text(title),
-                          subtitle: Text('$qualSpec\n$dt'),
-                          trailing: ElevatedButton(
-                            onPressed: comp == 0
-                                ? null
-                                : () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => HomeVisitDetailsScreen(
-                                          detailsBundle: {
-                                            'isComeFromMainList': false,
-                                            'id': v['id'],
-                                            'list_id': _listId,
-                                            'institute_package_id': _pkgId,
-                                            'institute_id': _instId,
-                                            'title': title,
-                                            'speciality':
-                                                v['provider_speciality'],
-                                            'dateTime': dt,
-                                            'desc': v['agenda'],
-                                          },
-                                        ),
-                                      ),
-                                    );
+                  selectedIndex: _selectedTab,
+                  onChanged: _loadTab,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    if (_selectedTab == 0) ...[
+                      EvmCard(
+                        padding: EdgeInsets.zero,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 170,
+                                width: double.infinity,
+                                child: AuthNetworkImage(
+                                  endpoint: ApiEndpoints.homeCareProfilePic,
+                                  queryParams: {
+                                    'userId': _instId,
+                                    'docType': 'InstitutePic',
                                   },
-                            child: Text(comp == 0
-                                ? s.get('lblVisitPending')
-                                : s.get('lblViewDetails')),
+                                  placeholderAsset:
+                                      'assets/images/homecare_default_profile_image.png',
+                                  width: double.infinity,
+                                  height: 170,
+                                ),
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.cardStroke,
+                              ),
+                              if (_instituteDetail != null)
+                                Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Text(
+                                    _instituteDetail!['institute_name']
+                                            ?.toString() ??
+                                        '',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                      );
-                    }),
-                if (_selectedTab == 2)
-                  if (_docs.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(s.get('lblNoDocsNotesUploadedYet')),
                       ),
-                    )
-                  else
-                    ..._docs.map((d) {
-                      final docId =
-                          int.tryParse(d['document_id']?.toString() ?? '0') ??
-                              0;
-                      final fileName = d['file_name']?.toString() ?? 'null';
-                      final canDownload = docId != 0 &&
-                          fileName.isNotEmpty &&
-                          fileName != 'null';
-                      final ts = DateTimeUtils.utcToEatFormatted(
-                          d['created_timestamp']?.toString(),
-                          outputPattern: 'MM/dd/yyyy');
-                      return Card(
-                        color: Colors.white,
-                        child: ListTile(
-                          title: Text(d['title']?.toString() ?? ''),
-                          subtitle: Text(
-                            '${d['description'] ?? ''}\n${s.get('lblBy')}: ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} • $ts',
-                          ),
-                          trailing: canDownload
-                              ? IconButton(
-                                  icon: const Icon(Icons.download,
-                                      color: AppColors.darkBlue),
-                                  onPressed: () => _downloadDoc(docId),
-                                )
-                              : null,
+                      const SizedBox(height: 10),
+                      EvmCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const CircleIconBadge(
+                              icon: Icons.location_on,
+                              size: 24,
+                              iconSize: 13,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.get('lblServingAddress'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.greyDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${b['patient_address'] ?? '-'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.black,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      );
-                    }),
-              ],
-            ),
+                      ),
+                      const SizedBox(height: 10),
+                      EvmCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                const CircleIconBadge(
+                                  icon: Icons.calendar_today,
+                                  size: 24,
+                                  iconSize: 13,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Purchased: ${b['purchased_date'] ?? '-'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.black,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const CircleIconBadge(
+                                  icon: Icons.event_available,
+                                  size: 24,
+                                  iconSize: 13,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Start: ${b['start_date'] ?? '-'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.black,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (cancelReq == 1 || rejected == 1) ...[
+                        const SizedBox(height: 10),
+                        EvmCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            rejected == 1
+                                ? s.get('lblPackageBookingRejected')
+                                : (int.tryParse(
+                                            b['cancellation_approval_status']
+                                                    ?.toString() ??
+                                                '0') ==
+                                        1
+                                    ? s.get('lblCancellationStatusAccepted')
+                                    : s.get('lblCancellationStatusPending')),
+                            style: const TextStyle(
+                              color: AppColors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      EvmCard(
+                        padding: EdgeInsets.zero,
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            dividerColor: Colors.transparent,
+                          ),
+                          child: ExpansionTile(
+                            initiallyExpanded: true,
+                            title: Text(
+                              (_packageDetail?['display_name'] ??
+                                      _packageDetail?['name'] ??
+                                      '')
+                                  .toString(),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.blue,
+                              ),
+                            ),
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (desc.isNotEmpty) ...[
+                                      const DashedDividerHorizontal(),
+                                      const SizedBox(height: 6),
+                                      Text(desc),
+                                    ],
+                                    if (bullets.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      ...bullets
+                                          .map((e) => Text('• ${e.trim()}')),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (cancelReq == 0 && rejected == 0) ...[
+                        const SizedBox(height: 16),
+                        EvmGradientButton(
+                          text: s.get('lblRequestForCancellation'),
+                          onPressed: _requestCancellation,
+                        ),
+                      ],
+                    ],
+                    if (_selectedTab == 1)
+                      if (_visits.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(s.get('lblNoVisitsScheduleCreated')),
+                          ),
+                        )
+                      else
+                        ..._visits.map((v) {
+                          final comp = int.tryParse(
+                                  v['completion_status']?.toString() ?? '0') ??
+                              0;
+                          final title =
+                              '${v['provider_type_initial'] ?? ''} ${v['provider_name'] ?? ''}'
+                                  .trim();
+                          final dt = DateTimeUtils.formatAppointmentDateTime(
+                              v['slot_datetime']?.toString());
+                          final qualSpec = [
+                            v['provider_qualification'],
+                            v['provider_speciality'],
+                          ]
+                              .where((e) =>
+                                  e != null &&
+                                  e.toString().isNotEmpty &&
+                                  e.toString() != 'null')
+                              .join(' - ');
+                          return EvmCard(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    const CircleIconBadge(
+                                      icon: Icons.medical_services_outlined,
+                                      size: 40,
+                                      iconSize: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    const DashedDividerVertical(height: 52),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            title,
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          if (qualSpec.isNotEmpty)
+                                            Text(
+                                              qualSpec,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.lightBlue,
+                                              ),
+                                            ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              const CircleIconBadge(
+                                                icon: Icons.calendar_today,
+                                                size: 18,
+                                                iconSize: 10,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Expanded(
+                                                child: Text(
+                                                  dt,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.greyDark,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                comp == 0
+                                    ? Container(
+                                        height: 38,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.grey,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          s.get('lblVisitPending'),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12.5,
+                                            color: AppColors.black,
+                                          ),
+                                        ),
+                                      )
+                                    : EvmGradientButton(
+                                        text: s.get('lblViewDetails'),
+                                        height: 38,
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  HomeVisitDetailsScreen(
+                                                detailsBundle: {
+                                                  'isComeFromMainList': false,
+                                                  'id': v['id'],
+                                                  'list_id': _listId,
+                                                  'institute_package_id':
+                                                      _pkgId,
+                                                  'institute_id': _instId,
+                                                  'title': title,
+                                                  'speciality':
+                                                      v['provider_speciality'],
+                                                  'dateTime': dt,
+                                                  'desc': v['agenda'],
+                                                },
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                              ],
+                            ),
+                          );
+                        }),
+                    if (_selectedTab == 2)
+                      if (_docs.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(s.get('lblNoDocsNotesUploadedYet')),
+                          ),
+                        )
+                      else
+                        ..._docs.map((d) {
+                          final docId = int.tryParse(
+                                  d['document_id']?.toString() ?? '0') ??
+                              0;
+                          final fileName = d['file_name']?.toString() ?? 'null';
+                          final canDownload = docId != 0 &&
+                              fileName.isNotEmpty &&
+                              fileName != 'null';
+                          final ts = DateTimeUtils.utcToEatFormatted(
+                              d['created_timestamp']?.toString(),
+                              outputPattern: 'MM/dd/yyyy');
+                          return EvmCard(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Image.asset(
+                                      'assets/images/pdf.png',
+                                      width: 34,
+                                      height: 34,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.picture_as_pdf,
+                                        size: 32,
+                                        color: AppColors.red,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    const DashedDividerVertical(height: 44),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            d['title']?.toString() ?? '',
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          if ((d['description']?.toString() ??
+                                                  '')
+                                              .isNotEmpty)
+                                            Text(
+                                              d['description']?.toString() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (canDownload)
+                                      IconButton(
+                                        icon: Image.asset(
+                                          'assets/images/link_view.png',
+                                          width: 24,
+                                          height: 24,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.download,
+                                                  color: AppColors.blue),
+                                        ),
+                                        onPressed: () => _downloadDoc(docId),
+                                      ),
+                                  ],
+                                ),
+                                const DashedDividerHorizontal(marginVertical: 8),
+                                Text(
+                                  '${s.get('lblBy')} ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} | $ts',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.lightBlue,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),

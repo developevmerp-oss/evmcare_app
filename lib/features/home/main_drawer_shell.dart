@@ -50,7 +50,8 @@ class MainDrawerShell extends StatefulWidget {
   State<MainDrawerShell> createState() => _MainDrawerShellState();
 }
 
-class _MainDrawerShellState extends State<MainDrawerShell> {
+class _MainDrawerShellState extends State<MainDrawerShell>
+    with WidgetsBindingObserver {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late String _currentRoute;
   Map<String, dynamic>? _currentArgs;
@@ -60,6 +61,8 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    evmGlobalOpenDrawer = _openDrawer;
     final pendingRoute = NotificationService.instance.consumePendingRoute();
     _currentRoute = pendingRoute ?? widget.initialDestination;
     _currentArgs = widget.initialArgs;
@@ -82,7 +85,23 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
     });
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      NotificationService.instance.consumePendingAlertIfAny();
+    }
+  }
+
   void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (evmGlobalOpenDrawer == _openDrawer) {
+      evmGlobalOpenDrawer = null;
+    }
+    super.dispose();
+  }
 
   void _navigate(String destination, {Map<String, dynamic>? args}) {
     if (mounted) {
@@ -362,30 +381,42 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                         child: AuthNetworkImage(
                           endpoint: ApiEndpoints.getPatientProfile,
                           queryParams: const {'docType': 'ProfilePic'},
-                          placeholderAsset: 'assets/images/user_image.png',
+                          placeholderAsset: 'assets/images/user_image.jpeg',
                           width: 96,
                           height: 96,
                           circular: true,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        name.isEmpty ? 'Your name' : name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name.isEmpty ? 'Your name' : name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              if (email.isNotEmpty && email != 'null')
+                                Text(email,
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 12)),
+                              if (mobile.isNotEmpty)
+                                Text(mobile,
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 12)),
+                            ],
+                          ),
                         ),
                       ),
-                      if (email.isNotEmpty && email != 'null')
-                        Text(email,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12)),
-                      if (mobile.isNotEmpty)
-                        Text(mobile,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12)),
-                      const Divider(color: Colors.white24, height: 20),
+                      const Divider(
+                          color: AppColors.greyBorder, height: 20, thickness: 1),
                     ],
                   ),
                 ),
@@ -393,11 +424,14 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      _drawerItem(Icons.dashboard, s.get('lblDashboard'),
-                          'DashboardNew'),
-                      _drawerItem(Icons.flash_on, s.get('InstantAppointments'),
+                      _drawerItem('assets/images/ic_dashboard.png',
+                          Icons.dashboard, s.get('lblDashboard'), 'DashboardNew'),
+                      _drawerItem('assets/images/ic_calendar.png',
+                          Icons.flash_on, s.get('InstantAppointments'),
                           'InstantConsultation'),
-                      _drawerItem(Icons.medical_services,
+                      _drawerItem(
+                          null,
+                          Icons.medical_services,
                           s.get('lblProfessionalAppointments'),
                           'ProfessionalAppointmentList',
                           onTapOverride: () {
@@ -405,66 +439,59 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
                         Navigator.of(context).pop();
                         _navigate('ProfessionalAppointmentList');
                       }),
-                      _drawerItem(Icons.biotech, s.get('InstituteAppointment'),
-                          'InstituteAppointmentList'),
-                      _drawerItem(
-                          Icons.search,
-                          s.get('lblSearchProfessionals'),
+                      _drawerItem(null, Icons.biotech,
+                          s.get('InstituteAppointment'), 'InstituteAppointmentList'),
+                      _drawerItem('assets/images/ic_stethoscope.png',
+                          Icons.search, s.get('lblSearchProfessionals'),
                           'ProfessionalList'),
-                      _drawerItem(
-                          Icons.science,
-                          s.get('lblDashboardLaboratoryCenters'),
-                          'LaboratoryFilter'),
-                      _drawerItem(
-                          Icons.medical_information,
-                          s.get('lblDashboardImagingCenters'),
-                          'ImagineCenterFilter'),
-                      _drawerItem(Icons.home_work, s.get('lblHomeCares'),
-                          'HomeCareList'),
-                      _drawerItem(Icons.local_hospital,
-                          s.get('lblHospitalsClinics'), 'HospitalList'),
-                      _drawerItem(
+                      _drawerItem(null, Icons.science,
+                          s.get('lblDashboardLaboratoryCenters'), 'LaboratoryFilter'),
+                      _drawerItem(null, Icons.medical_information,
+                          s.get('lblDashboardImagingCenters'), 'ImagineCenterFilter'),
+                      _drawerItem('assets/images/side_nav_home_care.png',
+                          Icons.home_work, s.get('lblHomeCares'), 'HomeCareList'),
+                      _drawerItem('assets/images/side_nav_hospital_icon.png',
+                          Icons.local_hospital, s.get('lblHospitalsClinics'),
+                          'HospitalList'),
+                      _drawerItem('assets/images/ic_pharmacy.png',
                           Icons.local_pharmacy,
-                          s.get('lblDashboardPharmacyStores'),
-                          'FindPharmacy'),
-                      _drawerItem(
-                          Icons.directions_walk,
-                          s.get('lblScheduledHomeVisits'),
+                          s.get('lblDashboardPharmacyStores'), 'FindPharmacy'),
+                      _drawerItem('assets/images/side_nav_home_visit_icon.png',
+                          Icons.directions_walk, s.get('lblScheduledHomeVisits'),
                           'HomeCareVisitList'),
                       _drawerItem(
+                          'assets/images/side_nav_purchase_home_care_icon.png',
                           Icons.inventory_2,
                           s.get('lblMyHomecarePackages'),
                           'PackageBookingHomeCareList'),
-                      _drawerItem(Icons.event, s.get('lblEvents'), 'EventList'),
-                      _drawerItem(Icons.notifications_active,
+                      _drawerItem(null, Icons.event, s.get('lblEvents'), 'EventList'),
+                      _drawerItem(null, Icons.notifications_active,
                           s.get('lblAlerts'), 'AlertList'),
-                      const Divider(color: Colors.white24),
-                      _drawerItem(Icons.family_restroom,
-                          s.get('lblFamilyLinking'), 'FamiliesList'),
-                      _drawerItem(Icons.account_balance_wallet,
-                          s.get('lblSearchWallet'), 'EVMWalletList'),
-                      _drawerItem(
-                          Icons.card_membership,
-                          s.get('lblMembershipPlanListTitle'),
-                          'MembershipPlanList'),
-                      _drawerItem(
-                          Icons.verified,
-                          s.get('lblMyMembershipPlan'),
-                          'MembershipPlanPurchasedList'),
-                      _drawerItem(
-                          Icons.folder_shared,
-                          s.get('lblMedicalHistoryListTitle'),
-                          'MedicalHistory'),
-                      const Divider(color: Colors.white24),
-                      _drawerItem(Icons.spa, s.get('lblWellnessCenterTitle'),
+                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
+                      _drawerItem('assets/images/family.png',
+                          Icons.family_restroom, s.get('lblFamilyLinking'),
+                          'FamiliesList'),
+                      _drawerItem('assets/images/wallet.png',
+                          Icons.account_balance_wallet, s.get('lblSearchWallet'),
+                          'EVMWalletList'),
+                      _drawerItem(null, Icons.card_membership,
+                          s.get('lblMembershipPlanListTitle'), 'MembershipPlanList'),
+                      _drawerItem(null, Icons.verified,
+                          s.get('lblMyMembershipPlan'), 'MembershipPlanPurchasedList'),
+                      _drawerItem(null, Icons.folder_shared,
+                          s.get('lblMedicalHistoryListTitle'), 'MedicalHistory'),
+                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
+                      _drawerItem('assets/images/wellness_center.png',
+                          Icons.spa, s.get('lblWellnessCenterTitle'),
                           'WellnessCenterList'),
-                      const Divider(color: Colors.white24),
-                      _drawerItem(Icons.language, s.get('TitleChooseLan'),
-                          'ChooseLanguage'),
-                      _drawerItem(Icons.support_agent, s.get('lblSupport'),
+                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
+                      _drawerItem(null, Icons.language,
+                          s.get('TitleChooseLan'), 'ChooseLanguage'),
+                      _drawerItem('assets/images/support_ticket.png',
+                          Icons.support_agent, s.get('lblSupport'),
                           'SupportTicketList'),
                       _drawerItem(
-                          Icons.settings, s.get('lblSetting'), 'Settings'),
+                          null, Icons.settings, s.get('lblSetting'), 'Settings'),
                       ListTile(
                         leading: const Icon(Icons.logout, color: Colors.white),
                         title: Text(s.get('Logout'),
@@ -490,7 +517,8 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
   }
 
   Widget _drawerItem(
-    IconData icon,
+    String? iconAsset,
+    IconData fallbackIcon,
     String title,
     String route, {
     VoidCallback? onTapOverride,
@@ -499,7 +527,16 @@ class _MainDrawerShellState extends State<MainDrawerShell> {
     return ListTile(
       selected: selected,
       selectedTileColor: Colors.white12,
-      leading: Icon(icon, color: Colors.white),
+      leading: iconAsset != null
+          ? Image.asset(
+              iconAsset,
+              width: 22,
+              height: 22,
+              color: Colors.white,
+              errorBuilder: (_, __, ___) =>
+                  Icon(fallbackIcon, color: Colors.white),
+            )
+          : Icon(fallbackIcon, color: Colors.white),
       title: Text(
         title,
         style: const TextStyle(

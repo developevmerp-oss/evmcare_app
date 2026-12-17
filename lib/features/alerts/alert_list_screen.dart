@@ -203,156 +203,177 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                 final alertType =
                                     item['type']?.toString() ?? '';
 
-                                return Container(
+                                return EvmCard(
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                          color: Colors.black12,
-                                          blurRadius: 4,
-                                          offset: Offset(0, 2)),
-                                    ],
-                                  ),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(left: 8),
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.only(
-                                        topRight: Radius.circular(12),
-                                        bottomRight: Radius.circular(12),
-                                      ),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Container(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Container(
+                                            height: 30,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: color,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              urgencyLabel,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () => _archiveAlert(id),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            child: Container(
+                                              height: 30,
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 4),
+                                                      horizontal: 10),
                                               decoration: BoxDecoration(
-                                                color: color,
+                                                color: Colors.white,
                                                 borderRadius:
-                                                    BorderRadius.circular(12),
+                                                    BorderRadius.circular(10),
+                                                border: Border.all(
+                                                    color:
+                                                        AppColors.cardStroke),
                                               ),
-                                              child: Text(
-                                                urgencyLabel,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                            OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor:
-                                                    AppColors.greyDark,
-                                                side: const BorderSide(
-                                                    color: AppColors.grey),
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                              ),
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 16,
-                                              ),
-                                              label: Text(s.get('lblArchive')),
-                                              onPressed: () =>
-                                                  _archiveAlert(id),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          item['title']?.toString() ?? '',
-                                          style: const TextStyle(
-                                            fontFamily: 'Montserrat',
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        if (alertType.isNotEmpty &&
-                                            alertType != 'null')
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 2),
-                                            child: Text(
-                                              alertType,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.lightBlue,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        const SizedBox(height: 6),
-                                        ExpandableReadMoreText(
-                                          text:
-                                              item['description']?.toString() ??
-                                                  '',
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            Image.asset(
-                                              'assets/images/timer_fill.png',
-                                              width: 16,
-                                              height: 16,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: Text(
-                                                formattedTs,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppColors.greyDark,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        if (hasLink) ...[
-                                          const SizedBox(height: 8),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: TextButton.icon(
-                                              onPressed: () async {
-                                                final url =
-                                                    webLink.startsWith('http')
-                                                        ? webLink
-                                                        : 'https://$webLink';
-                                                await launchUrl(
-                                                  Uri.parse(url),
-                                                  mode: LaunchMode
-                                                      .externalApplication,
-                                                );
-                                              },
-                                              icon: Text(
-                                                s.get('lblOpenLink'),
-                                                style: const TextStyle(
-                                                    color: AppColors.darkBlue,
-                                                    fontWeight:
-                                                        FontWeight.w600),
-                                              ),
-                                              label: const Icon(
-                                                Icons.arrow_forward_ios,
-                                                size: 13,
-                                                color: AppColors.darkBlue,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    s.get('lblArchive'),
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.greyDark,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Image.asset(
+                                                    'assets/images/delete.png',
+                                                    width: 15,
+                                                    height: 15,
+                                                    errorBuilder:
+                                                        (_, __, ___) =>
+                                                            const Icon(
+                                                      Icons.delete_outline,
+                                                      size: 16,
+                                                      color: AppColors.greyDark,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
                                         ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        item['title']?.toString() ?? '',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
+                                      if (alertType.isNotEmpty &&
+                                          alertType != 'null')
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 3),
+                                          child: Text(
+                                            alertType,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.blue,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Image.asset(
+                                            'assets/images/timer_fill.png',
+                                            width: 16,
+                                            height: 16,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              formattedTs,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ExpandableReadMoreText(
+                                        text: item['description']?.toString() ??
+                                            '',
+                                      ),
+                                      if (hasLink) ...[
+                                        const SizedBox(height: 8),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              final url =
+                                                  webLink.startsWith('http')
+                                                      ? webLink
+                                                      : 'https://$webLink';
+                                              await launchUrl(
+                                                Uri.parse(url),
+                                                mode: LaunchMode
+                                                    .externalApplication,
+                                              );
+                                            },
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  s.get('lblOpenLink'),
+                                                  style: const TextStyle(
+                                                    color: AppColors.blue,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Image.asset(
+                                                  'assets/images/icon_right_arrow.png',
+                                                  width: 15,
+                                                  height: 15,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(
+                                                    Icons.arrow_forward_ios,
+                                                    size: 13,
+                                                    color: AppColors.blue,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ],
-                                    ),
+                                    ],
                                   ),
                                 );
                               },

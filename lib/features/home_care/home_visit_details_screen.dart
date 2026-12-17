@@ -79,82 +79,215 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblHomeCareVisitDetails'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
-              children: [
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          b['title']?.toString() ?? '',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: AppColors.primary,
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblHomeCareVisitDetails'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    EvmCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: AuthNetworkImage(
+                                  endpoint: ApiEndpoints.doctorProfilePic,
+                                  queryParams: {
+                                    'userId': b['list_provider_id'] ?? 0,
+                                    'docType': 'ProfilePic',
+                                  },
+                                  placeholderAsset:
+                                      'assets/images/homecare_default_profile_image.png',
+                                  width: 100,
+                                  height: 100,
+                                  circular: false,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const DashedDividerVertical(height: 100),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      b['title']?.toString() ?? '',
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    if ((b['speciality']?.toString() ?? '')
+                                        .isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        b['speciality'].toString(),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.lightBlue,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.calendar_today,
+                                          size: 20,
+                                          iconSize: 11,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            b['dateTime']?.toString() ?? '',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.greyDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if ((b['desc']?.toString() ?? '')
+                                            .isNotEmpty &&
+                                        b['desc'].toString() != 'null') ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        b['desc'].toString(),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.black,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        if ((b['speciality']?.toString() ?? '').isNotEmpty)
+                          const DashedDividerHorizontal(marginVertical: 10),
                           Text(
-                            b['speciality'].toString(),
-                            style: const TextStyle(color: AppColors.lightBlue),
+                            s.get('lblDocsNotes'),
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: AppColors.blue,
+                            ),
                           ),
-                        const SizedBox(height: 4),
-                        Text(b['dateTime']?.toString() ?? ''),
-                        if ((b['desc']?.toString() ?? '').isNotEmpty &&
-                            b['desc'].toString() != 'null') ...[
-                          const Divider(),
-                          Text(b['desc'].toString()),
                         ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (_loading)
-                  const EvmShimmerList(count: 3, height: 80)
-                else if (_docs.isEmpty)
-                  Center(child: Text(s.get('lblNoDocumentsNotesSubmitted')))
-                else
-                  ..._docs.map((d) {
-                    final docId =
-                        int.tryParse(d['document_id']?.toString() ?? '0') ?? 0;
-                    final fileName = d['file_name']?.toString() ?? 'null';
-                    final canDownload =
-                        docId != 0 && fileName.isNotEmpty && fileName != 'null';
-                    final ts = DateTimeUtils.utcToEatFormatted(
-                        d['created_timestamp']?.toString(),
-                        outputPattern: 'MM/dd/yyyy');
-                    return Card(
-                      color: Colors.white,
-                      child: ListTile(
-                        title: Text(d['title']?.toString() ?? ''),
-                        subtitle: Text(
-                          '${d['description'] ?? ''}\n${s.get('lblBy')}: ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} • $ts',
-                        ),
-                        trailing: canDownload
-                            ? TextButton.icon(
-                                icon: const Icon(Icons.download,
-                                    color: AppColors.darkBlue, size: 18),
-                                label: Text(s.get('lblView')),
-                                onPressed: () => _downloadDoc(docId),
-                              )
-                            : null,
                       ),
-                    );
-                  }),
-              ],
-            ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_loading)
+                      const EvmShimmerList(count: 3, height: 80)
+                    else if (_docs.isEmpty)
+                      Center(child: Text(s.get('lblNoDocumentsNotesSubmitted')))
+                    else
+                      ..._docs.map((d) {
+                        final docId =
+                            int.tryParse(d['document_id']?.toString() ?? '0') ??
+                                0;
+                        final fileName = d['file_name']?.toString() ?? 'null';
+                        final canDownload = docId != 0 &&
+                            fileName.isNotEmpty &&
+                            fileName != 'null';
+                        final ts = DateTimeUtils.utcToEatFormatted(
+                            d['created_timestamp']?.toString(),
+                            outputPattern: 'MM/dd/yyyy');
+                        return EvmCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Image.asset(
+                                    'assets/images/pdf.png',
+                                    width: 34,
+                                    height: 34,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                      Icons.picture_as_pdf,
+                                      size: 32,
+                                      color: AppColors.red,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const DashedDividerVertical(height: 44),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          d['title']?.toString() ?? '',
+                                          style: const TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            color: AppColors.blue,
+                                          ),
+                                        ),
+                                        if ((d['description']?.toString() ?? '')
+                                            .isNotEmpty)
+                                          Text(
+                                            d['description']?.toString() ?? '',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.greyDark,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (canDownload)
+                                    IconButton(
+                                      icon: Image.asset(
+                                        'assets/images/link_view.png',
+                                        width: 24,
+                                        height: 24,
+                                        errorBuilder: (_, __, ___) => const Icon(
+                                            Icons.download,
+                                            color: AppColors.blue),
+                                      ),
+                                      onPressed: () => _downloadDoc(docId),
+                                    ),
+                                ],
+                              ),
+                              const DashedDividerHorizontal(marginVertical: 8),
+                              Text(
+                                '${s.get('lblBy')} ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} | $ts',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.lightBlue,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),

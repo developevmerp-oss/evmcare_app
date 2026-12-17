@@ -41,10 +41,12 @@ class _DiagnosticBookingOptionScreenState
 
   List<Map<String, dynamic>> _tests = [];
   double _totalPrice = 0;
-  int _walletAmount = 0;
+  double _walletAmount = 0;
   int _walletId = 0;
+  String _walletCountryName = '';
   bool _useWallet = false;
-  int _finalPayable = 0;
+  bool _showTestsExpanded = false;
+  double _finalPayable = 0;
   int _paymentSelectionMethod = 1; // 1 = Santim
 
   bool _forFamily = false;
@@ -115,10 +117,17 @@ class _DiagnosticBookingOptionScreenState
         body: {'country_id': 1, 'patient_id': AppPreferences.instance.id},
       );
       if (!mounted) return;
-      if (res is Map) {
+      final walletMap = res is Map
+          ? (res['obj'] is Map
+              ? Map<String, dynamic>.from(res['obj'] as Map)
+              : Map<String, dynamic>.from(res))
+          : null;
+      if (walletMap != null) {
         setState(() {
-          _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
-          _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
+          _walletAmount =
+              double.tryParse(walletMap['amount']?.toString() ?? '0') ?? 0;
+          _walletId = int.tryParse(walletMap['id']?.toString() ?? '0') ?? 0;
+          _walletCountryName = walletMap['country']?.toString() ?? '';
           _recomputePayable();
         });
       }
@@ -146,11 +155,10 @@ class _DiagnosticBookingOptionScreenState
       _finalPayable = 0;
       return;
     }
-    final priceInt = _totalPrice.round();
     if (_useWallet) {
-      _finalPayable = (priceInt - _walletAmount).clamp(0, priceInt);
+      _finalPayable = (_totalPrice - _walletAmount).clamp(0, _totalPrice);
     } else {
-      _finalPayable = priceInt;
+      _finalPayable = _totalPrice;
     }
   }
 
@@ -233,9 +241,9 @@ class _DiagnosticBookingOptionScreenState
         final bookingId = int.tryParse(obj['id']?.toString() ?? '0') ?? 0;
         final orderId = obj['order_id']?.toString() ?? '0';
         final txAmount =
-            int.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
 
-        if (txAmount == 0) {
+        if (txAmount <= 0) {
           final slotDt = DateTimeUtils.formatAppointmentDateTime(
               widget.detailsBundle['slot_datetime']?.toString());
           Navigator.of(context).pushReplacement(
@@ -303,7 +311,7 @@ class _DiagnosticBookingOptionScreenState
             }
           } else if (_paymentSelectionMethod == 3) {
             final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount);
+                .presentStripePaymentSheet(amountDollars: txAmount.round());
             if (piId != null && mounted) {
               await PaymentService.instance.updateStripePayment(
                 paymentTransactionId: paymentTxId,
@@ -328,7 +336,25 @@ class _DiagnosticBookingOptionScreenState
               );
             }
           }
+        } else if (mounted) {
+          final errMsg = (genRes is Map
+                  ? (genRes['obj'] ?? genRes['message'])
+                  : null)
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Unable to initiate payment');
         }
+      } else if (mounted) {
+        final errMsg =
+            (res is Map ? (res['obj'] ?? res['message']) : null)?.toString();
+        showToast(
+            context,
+            (errMsg != null && errMsg.isNotEmpty)
+                ? errMsg
+                : 'Booking failed');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -351,6 +377,10 @@ class _DiagnosticBookingOptionScreenState
       } else {
         showToast(context, e.message);
       }
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -360,59 +390,184 @@ class _DiagnosticBookingOptionScreenState
     final b = widget.detailsBundle;
     final slotDt =
         DateTimeUtils.formatAppointmentDateTime(b['slot_datetime']?.toString());
+    final mobile = (b['public_contact_no'] ?? '').toString().replaceAll('null', '');
+    final centerAddr = [b['shop_no'], b['street'], b['city'], b['region'], b['country']]
+        .where((e) => e != null && e.toString().isNotEmpty && e.toString() != 'null')
+        .join(', ');
+    final usedWallet =
+        _useWallet ? (_totalPrice - _finalPayable).clamp(0, _totalPrice) : 0.0;
+    final walletLabel =
+        '${_walletCountryName.isNotEmpty ? _walletCountryName : 'Ethiopia'} ${s.get('lblWallet')}';
+    final payTypeLabel = (_useWallet && _finalPayable == 0)
+        ? s.get('lblWallet')
+        : (_paymentSelectionMethod == 1 ? s.get('lblSantimPay') : 'WeBirr');
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblBookAppointment'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              AuthNetworkImage(
-                                endpoint: _isImaging
-                                    ? ApiEndpoints.imagingProfilePic
-                                    : ApiEndpoints.laboratoryProfilePic,
-                                queryParams: {
-                                  'userId': _centerId,
-                                  'docType': 'StorePic',
-                                },
-                                placeholderAsset: _isImaging
-                                    ? 'assets/images/imaging_profile.png'
-                                    : 'assets/images/laboratory_profile.png',
-                                width: 48,
-                                height: 48,
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblBookingOverview'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Center card
+                      EvmCard(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AuthNetworkImage(
+                              endpoint: _isImaging
+                                  ? ApiEndpoints.imagingProfilePic
+                                  : ApiEndpoints.laboratoryProfilePic,
+                              queryParams: {
+                                'userId': _centerId,
+                                'docType': 'StorePic',
+                              },
+                              placeholderAsset: _isImaging
+                                  ? 'assets/images/imaging_profile.png'
+                                  : 'assets/images/laboratory_profile.png',
+                              width: 80,
+                              height: 80,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            const SizedBox(width: 10),
+                            const DashedDividerVertical(height: 80),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b['store_name']?.toString() ?? '',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: AppColors.lblBlue,
+                                    ),
+                                  ),
+                                  if (mobile.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'M : $mobile',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.lightBlue,
+                                      ),
+                                    ),
+                                  ],
+                                  if (centerAddr.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const CircleIconBadge(
+                                          asset: 'assets/images/ic_place_24px.png',
+                                          fallbackIcon: Icons.location_on,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            centerAddr,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: AppColors.greyDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  b['store_name']?.toString() ?? '',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // 2. Date/Time card
+                      EvmCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Image.asset(
+                                  'assets/images/ic_timer_black.png',
+                                  width: 20,
+                                  height: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  s.get('lblAppointmentDateTime'),
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 15),
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.lblBlue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (slotDt.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                slotDt,
+                                style: const TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.lblBlue,
                                 ),
                               ),
                             ],
-                          ),
-                          if (slotDt.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text('${s.get('lblAppointment')}: $slotDt'),
                           ],
-                          const Divider(),
+                        ),
+                      ),
+                      if (_tests.isNotEmpty) ...[
+                        const Divider(height: 20, color: AppColors.grey),
+                        InkWell(
+                          onTap: () => setState(
+                              () => _showTestsExpanded = !_showTestsExpanded),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  _isImaging
+                                      ? s.get('lblSearchSelectedImageScans')
+                                      : s.get('lblSearchSelectedTests'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.lblBlue,
+                                  ),
+                                ),
+                                Icon(
+                                  _showTestsExpanded
+                                      ? Icons.keyboard_arrow_up
+                                      : Icons.keyboard_arrow_down,
+                                  color: AppColors.lblBlue,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_showTestsExpanded)
                           ..._tests.map((t) {
                             final p = double.tryParse(
                                     t['pricing']?.toString() ?? '0') ??
@@ -427,199 +582,170 @@ class _DiagnosticBookingOptionScreenState
                                         : 'lab_test_category_name'] ??
                                     '')
                                 .toString();
-                            return Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(child: Text(name)),
-                                Text('ETB ${pay.toStringAsFixed(2)}'),
-                              ],
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: RadioListTile<bool>(
-                                value: false,
-                                groupValue: _forFamily,
-                                title: Text(s.get('lblMyself')),
-                                onChanged: (v) =>
-                                    setState(() => _forFamily = false),
-                              ),
-                            ),
-                            Expanded(
-                              child: RadioListTile<bool>(
-                                value: true,
-                                groupValue: _forFamily,
-                                title: Text(s.get('lblFamilyMember')),
-                                onChanged: (v) {
-                                  setState(() => _forFamily = true);
-                                  _loadFamilies();
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_forFamily)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                            child: DropdownButtonFormField<int>(
-                              value: _selectedFamilyPatientId,
-                              isExpanded: true,
-                              items: [
-                                DropdownMenuItem(
-                                    value: 0,
-                                    child: Text(s.get('lblSelectFamilyMember'))),
-                                ..._families.map((f) {
-                                  final pid = int.tryParse(
-                                          f['patient_id']?.toString() ?? '0') ??
-                                      0;
-                                  return DropdownMenuItem(
-                                    value: pid,
-                                    child: Text(
-                                        '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
-                                  );
-                                }),
-                              ],
-                              onChanged: (v) => setState(
-                                  () => _selectedFamilyPatientId = v ?? 0),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (_purchasedPlanLabId == 0) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ethiopia ${s.get('lblWallet')}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary),
-                            ),
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _useWallet,
-                              onChanged: _walletAmount > 0
-                                  ? (v) {
-                                      setState(() {
-                                        _useWallet = v ?? false;
-                                        _recomputePayable();
-                                      });
-                                    }
-                                  : null,
-                              title: Text(s.get('lblUseWalletAmount')),
-                              secondary: Text('ETB $_walletAmount',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.darkBlue)),
-                            ),
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text('${s.get('lblPayUsing')} ^'),
-                              trailing: Text(
-                                _finalPayable == 0
-                                    ? s.get('lblWallet')
-                                    : (_paymentSelectionMethod == 1
-                                        ? s.get('lblSantimPay')
-                                        : 'WeBirr'),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.darkBlue),
-                              ),
-                              onTap: _finalPayable == 0
-                                  ? null
-                                  : () async {
-                                      await showModalBottomSheet<void>(
-                                        context: context,
-                                        builder: (ctx) => Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            ListTile(
-                                              title: Text(s.get('lblSantimPay')),
-                                              onTap: () {
-                                                setState(() =>
-                                                    _paymentSelectionMethod =
-                                                        1);
-                                                Navigator.of(ctx).pop();
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                            ),
-                            const Divider(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(s.get('lblConsultationFee')),
-                                Text('ETB ${_totalPrice.round()}'),
-                              ],
-                            ),
-                            if (_useWallet) ...[
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                            return EvmCard(
+                              margin: const EdgeInsets.only(top: 8),
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(s.get('lblWalletAmount')),
                                   Text(
-                                      '- ETB ${(_totalPrice.round() - _finalPayable).clamp(0, _totalPrice.round())}'),
+                                    name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: AppColors.lblBlue,
+                                    ),
+                                  ),
+                                  const Divider(height: 12),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'ETB ${DateTimeUtils.formatAmount(p)}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.greyDark,
+                                          decoration:
+                                              TextDecoration.lineThrough,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${DateTimeUtils.formatAmount(disc)}% OFF',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.green,
+                                        ),
+                                      ),
+                                      Text(
+                                        'ETB ${DateTimeUtils.formatAmount(pay)}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.lblBlue,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                            const Divider(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(s.get('lblTotalPayable'),
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold)),
-                                Text(
-                                  'ETB $_finalPayable',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: AppColors.green,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                            );
+                          }),
+                      ],
+                      const SizedBox(height: 14),
+                      // 3. I am booking for (uncarded)
+                      Text(
+                        s.get('lblBookingFor'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.lblBlue,
                         ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.darkBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: _payNow,
-                    child: Text(_purchasedPlanLabId != 0 || _finalPayable == 0
-                        ? s.get('lblBookNow')
-                        : s.get('lblPayNow')),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: false,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblMyself')),
+                              onChanged: (v) =>
+                                  setState(() => _forFamily = false),
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: true,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblFamilyMember')),
+                              onChanged: (v) {
+                                setState(() => _forFamily = true);
+                                _loadFamilies();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_forFamily) ...[
+                        DropdownButtonFormField<int>(
+                          value: _selectedFamilyPatientId,
+                          isExpanded: true,
+                          decoration: evmRoundedInputDecoration(),
+                          items: [
+                            DropdownMenuItem(
+                                value: 0,
+                                child: Text(s.get('lblSelectFamilyMember'))),
+                            ..._families.map((f) {
+                              final pid = int.tryParse(
+                                      f['patient_id']?.toString() ?? '0') ??
+                                  0;
+                              return DropdownMenuItem(
+                                value: pid,
+                                child: Text(
+                                    '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
+                              );
+                            }),
+                          ],
+                          onChanged: (v) => setState(
+                              () => _selectedFamilyPatientId = v ?? 0),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_purchasedPlanLabId == 0) ...[
+                        WalletSelectionCard(
+                          countryLabel: walletLabel,
+                          walletAmount: _walletAmount,
+                          currency: 'ETB',
+                          useWallet: _useWallet,
+                          onChanged: (v) {
+                            setState(() {
+                              _useWallet = v;
+                              _recomputePayable();
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      BillDetailsCard(
+                        feeLabel: s.get('lblConsultationFee'),
+                        feeAmount: _purchasedPlanLabId != 0 ? 0 : _totalPrice,
+                        usedWalletAmount: _purchasedPlanLabId != 0
+                            ? 0
+                            : usedWallet.toDouble(),
+                        finalPayable:
+                            _purchasedPlanLabId != 0 ? 0 : _finalPayable,
+                        currency: 'ETB',
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+              StickyPayBottomBar(
+                paymentMethodLabel: payTypeLabel,
+                hidePayUsing: _purchasedPlanLabId != 0,
+                forceBookNow: _purchasedPlanLabId != 0,
+                onSelectPaymentMethod: () async {
+                  await showEvmPaymentBottomSheet(
+                    context,
+                    showSantim: true,
+                    showStripe: false,
+                    selectedMethod: _paymentSelectionMethod,
+                    onSelect: (m) =>
+                        setState(() => _paymentSelectionMethod = m),
+                  );
+                },
+                finalPayable: _finalPayable,
+                currency: 'ETB',
+                onPayPressed: _payNow,
+              ),
+            ],
           ),
         ],
       ),

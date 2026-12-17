@@ -28,6 +28,7 @@ class WalletListScreen extends StatefulWidget {
 class _WalletListScreenState extends State<WalletListScreen> {
   List<Map<String, dynamic>> _wallets = [];
   bool _loading = true;
+  int _sliderIdx = 0;
 
   @override
   void initState() {
@@ -67,133 +68,181 @@ class _WalletListScreenState extends State<WalletListScreen> {
     final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblSearchWallet'),
-            onMenu: widget.onMenuPressed,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadWallets,
-              child: ListView(
-                padding: const EdgeInsets.all(14),
-                children: [
-                  CarouselSlider(
-                    options: CarouselOptions(
-                      aspectRatio: 1.54,
-                      autoPlay: true,
-                      viewportFraction: 1.0,
-                    ),
-                    items: const [
-                      'assets/images/wallet_slider_1.png',
-                      'assets/images/wallet_slider_2.png',
-                      'assets/images/wallet_slider_3.png',
-                    ].map((asset) {
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          asset,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: AppColors.darkBlue,
-                            child: const Center(
-                              child: Icon(Icons.account_balance_wallet,
-                                  color: Colors.white, size: 54),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblSearchWallet'),
+                onMenu: widget.onMenuPressed,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadWallets,
+                  child: ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      CarouselSlider(
+                        options: CarouselOptions(
+                          aspectRatio: 1.54,
+                          autoPlay: true,
+                          viewportFraction: 1.0,
+                          onPageChanged: (i, _) =>
+                              setState(() => _sliderIdx = i),
+                        ),
+                        items: const [
+                          'assets/images/wallet_slider_1.png',
+                          'assets/images/wallet_slider_2.png',
+                          'assets/images/wallet_slider_3.png',
+                        ].map((asset) {
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.asset(
+                              asset,
+                              width: double.infinity,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: AppColors.darkBlue,
+                                child: const Center(
+                                  child: Icon(Icons.account_balance_wallet,
+                                      color: Colors.white, size: 54),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          3,
+                          (i) => Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _sliderIdx == i
+                                  ? AppColors.darkBlue
+                                  : AppColors.greyBorder,
                             ),
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: ListTile(
-                      leading: const Icon(Icons.info_outline,
-                          color: AppColors.darkBlue),
-                      title: Text(
-                        s.get('lblHowToUseWallet'),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary),
                       ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(s.get('lblHowToUseWallet')),
-                          content: Text(s.get('lblWalletPopUp')),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(ctx).pop(),
-                              child: Text(s.get('lblOk')),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_loading)
-                    const EvmShimmerList(count: 2, height: 90)
-                  else if (_wallets.isEmpty)
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(s.get('lblWalletNotAvailable')),
-                      ),
-                    )
-                  else
-                    ..._wallets.map((w) {
-                      final id = int.tryParse(w['id']?.toString() ?? '0') ?? 0;
-                      final pid =
-                          int.tryParse(w['patient_id']?.toString() ?? '0') ?? 0;
-                      final cid =
-                          int.tryParse(w['country_id']?.toString() ?? '1') ?? 1;
-                      final curr = cid == 1 ? s.get('lblETB') : 'USD';
-                      return Card(
-                        color: Colors.white,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          title: Text(
-                            '${w['country'] ?? ''} ${s.get('lblWallet')}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                      const SizedBox(height: 14),
+                      if (_loading)
+                        const EvmShimmerList(count: 2, height: 90)
+                      else if (_wallets.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(s.get('lblWalletNotAvailable')),
                           ),
-                          subtitle: Text(
-                            '$curr ${w['amount'] ?? '0'}',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.green,
-                            ),
-                          ),
-                          trailing: TextButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => WalletTransactionsScreen(
-                                    walletId: id,
-                                    patientId: pid,
+                        )
+                      else
+                        ..._wallets.map((w) {
+                          final id =
+                              int.tryParse(w['id']?.toString() ?? '0') ?? 0;
+                          final pid = int.tryParse(
+                                  w['patient_id']?.toString() ?? '0') ??
+                              0;
+                          final cid = int.tryParse(
+                                  w['country_id']?.toString() ?? '1') ??
+                              1;
+                          final curr = cid == 1 ? s.get('lblETB') : 'USD';
+                          return EvmCard(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 14),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${w['country'] ?? ''} ${s.get('lblWallet')}',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '$curr ${w['amount'] ?? '0'}',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.lblBlue,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              );
-                            },
-                            child: Text(s.get('lblViewTransactions')),
-                          ),
-                        ),
-                      );
-                    }),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.darkBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: Text(s.get('lblAddWalletAmount')),
+                                const SizedBox(width: 10),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    padding: EdgeInsets.zero,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            WalletTransactionsScreen(
+                                          walletId: id,
+                                          patientId: pid,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Ink(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF064E89),
+                                          Color(0xFF2196BD)
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
+                                    child: Text(
+                                      s.get('lblViewTransactions').toUpperCase(),
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                  child: EvmGradientButton(
+                    text: s.get('lblAddWalletAmount'),
                     onPressed: () async {
                       final added = await Navigator.of(context).push<bool>(
                         MaterialPageRoute(
@@ -205,9 +254,9 @@ class _WalletListScreenState extends State<WalletListScreen> {
                       if (added == true) _loadWallets();
                     },
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

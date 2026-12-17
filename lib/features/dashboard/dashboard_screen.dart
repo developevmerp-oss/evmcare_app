@@ -205,6 +205,9 @@ class _DashboardScreenState extends State<DashboardScreen>
           sessionMetadata: meta,
           doctorName: doctorName,
         );
+        if (mounted) {
+          _refreshAll();
+        }
       }
     } catch (e) {
       if (!mounted) return;

@@ -10,6 +10,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private val chimeChannel = "com.evmcare.patient/chime"
     private val telebirrChannel = "com.evmcare.patient/telebirr"
+    private val chimeCallRequestCode = 9041
+    private var pendingCallResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -31,8 +33,10 @@ class MainActivity : FlutterFragmentActivity() {
                             putExtra("DOCTOR_NAME", call.argument<String>("doctorName") ?: "")
                             putExtra("TOKEN", call.argument<String>("token") ?: "")
                         }
-                        startActivity(intent)
-                        result.success(true)
+                        pendingCallResult?.success(false)
+                        pendingCallResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, chimeCallRequestCode)
                     }
                     "showCallEndDialog" -> {
                         val message = call.argument<String>("message")
@@ -80,5 +84,15 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == chimeCallRequestCode) {
+            pendingCallResult?.success(resultCode == RESULT_OK)
+            pendingCallResult = null
+        }
     }
 }

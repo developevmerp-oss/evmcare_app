@@ -178,17 +178,9 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
                                 controller: _mobileCtrl,
                                 keyboardType: TextInputType.phone,
                                 maxLength: 9,
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  hintText: s.get('lblMobile'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    borderSide: const BorderSide(
-                                        color: AppColors.greyBorder),
-                                  ),
-                                ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblMobile'),
+                                ).copyWith(counterText: ''),
                               ),
                             ),
                           ],
@@ -261,8 +253,6 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
   final _otpCtrl = TextEditingController();
   final _newPassCtrl = TextEditingController();
   final _confirmPassCtrl = TextEditingController();
-  bool _obscure1 = true;
-  bool _obscure2 = true;
 
   static final RegExp _passwordRegex = RegExp(
     r'^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!*])(?=\S+$).{8,}$',
@@ -473,13 +463,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                               child: TextFormField(
                                 initialValue: widget.mobile,
                                 enabled: false,
-                                decoration: InputDecoration(
-                                  hintText: s.get('lblMobile'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblMobile'),
                                 ),
                               ),
                             ),
@@ -491,21 +476,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                             Expanded(
                               child: TextField(
                                 controller: _newPassCtrl,
-                                obscureText: _obscure1,
-                                decoration: InputDecoration(
-                                  hintText: s.get('Password'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(_obscure1
-                                        ? Icons.visibility_off
-                                        : Icons.visibility),
-                                    onPressed: () =>
-                                        setState(() => _obscure1 = !_obscure1),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('Password'),
                                 ),
                               ),
                             ),
@@ -513,21 +485,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                             Expanded(
                               child: TextField(
                                 controller: _confirmPassCtrl,
-                                obscureText: _obscure2,
-                                decoration: InputDecoration(
-                                  hintText: s.get('lblReTypePassword'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(_obscure2
-                                        ? Icons.visibility_off
-                                        : Icons.visibility),
-                                    onPressed: () =>
-                                        setState(() => _obscure2 = !_obscure2),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblReTypePassword'),
                                 ),
                               ),
                             ),
@@ -555,15 +514,9 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                           controller: _otpCtrl,
                           keyboardType: TextInputType.number,
                           maxLength: 6,
-                          decoration: InputDecoration(
-                            counterText: '',
-                            hintText: s.get('lblVerificationCode'),
-                            filled: true,
-                            fillColor: const Color(0xFFF7F8FA),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
+                          decoration: evmRoundedInputDecoration(
+                            hint: s.get('lblVerificationCode'),
+                          ).copyWith(counterText: ''),
                         ),
                         const SizedBox(height: 6),
                         Align(

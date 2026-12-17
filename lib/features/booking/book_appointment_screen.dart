@@ -374,328 +374,556 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
 
     final today = DateTimeUtils.currentEatNow();
 
+    final genderLabel = gender == '1'
+        ? s.get('lblMale')
+        : (gender == '2' ? s.get('lblFemale') : gender);
+    final screenW = MediaQuery.of(context).size.width;
+    final firstInst = _institutes.isNotEmpty ? _institutes.first : null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblBookAppointment'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppColors.greyBorder),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                        children: [
-                          AuthNetworkImage(
-                            endpoint: _type == 7
-                                ? ApiEndpoints.homeCareProfilePic
-                                : (_providerTypeId == 2
-                                    ? ApiEndpoints.physicianProfilePic
-                                    : (_providerTypeId == 3
-                                        ? ApiEndpoints.nursingProfilePic
-                                        : ApiEndpoints.doctorProfilePic)),
-                            queryParams: {
-                              'userId': _providerId,
-                              'docType':
-                                  _type == 7 ? 'InstitutePic' : 'ProfilePic',
-                            },
-                            placeholderAsset: _type == 7
-                                ? 'assets/images/homecare_default_profile_image.png'
-                                : (_providerTypeId == 2
-                                    ? 'assets/images/physician_profile.png'
-                                    : (_providerTypeId == 3
-                                        ? 'assets/images/nursing_profile.png'
-                                        : 'assets/images/doctor_profile.png')),
-                            width: 68,
-                            height: 68,
-                            circular: _type != 7,
-                          ),
-                          if (gender.isNotEmpty &&
-                              gender != 'null' &&
-                              _type == 4) ...[
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.darkBlue,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                gender == '1' ? s.get('lblMale') : (gender == '2' ? s.get('lblFemale') : gender),
-                                style: const TextStyle(
-                                    color: Colors.white, fontSize: 10),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblMakeAppointment'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    if (_type == 7)
+                      EvmCard(
+                        margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                        borderRadius: 13,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              displayName,
-                              style: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: AppColors.primary,
+                            Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(13)),
+                                  child: AuthNetworkImage(
+                                    endpoint: ApiEndpoints.homeCareProfilePic,
+                                    queryParams: {
+                                      'userId': _providerId,
+                                      'docType': 'InstitutePic',
+                                    },
+                                    placeholderAsset:
+                                        'assets/images/homecare_default_profile_image.png',
+                                    width: double.infinity,
+                                    height: (screenW - 24) / 1.66,
+                                  ),
+                                ),
+                                const Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: VerifiedProfileBadge(),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 1, color: AppColors.greyBorder),
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    displayName,
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  if ((d['institute_subtype_name'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Text(
+                                      d['institute_subtype_name'].toString(),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.lightBlue),
+                                    ),
+                                  if ((d['speciality'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Text(
+                                      d['speciality'].toString(),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.greyDark),
+                                    ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      if ((d['mobile'] ??
+                                              d['public_contact_no'] ??
+                                              '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        Expanded(
+                                          child: Row(
+                                            children: [
+                                              const CircleIconBadge(
+                                                asset:
+                                                    'assets/images/ic_phone_call.png',
+                                                fallbackIcon: Icons.call,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  (d['mobile'] ??
+                                                          d['public_contact_no'])
+                                                      .toString(),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      fontSize: 12),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if ((d['email'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        Expanded(
+                                          child: Row(
+                                            children: [
+                                              const CircleIconBadge(
+                                                asset:
+                                                    'assets/images/ic_email_24.png',
+                                                fallbackIcon: Icons.email,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  d['email'].toString(),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      fontSize: 12),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (addr.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const CircleIconBadge(
+                                          asset:
+                                              'assets/images/ic_location_blue.png',
+                                          fallbackIcon: Icons.location_on,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            addr,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.greyDark),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if ((d['speciality'] ?? d['qualification'] ?? '')
-                                .toString()
-                                .isNotEmpty)
-                              Text(
-                                [
-                                  d['qualification'],
-                                  d['speciality'] ?? d['speciality_name'],
-                                ]
-                                    .where((e) =>
-                                        e != null &&
-                                        e.toString().isNotEmpty &&
-                                        e.toString() != 'null')
-                                    .join(' - '),
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppColors.lightBlue),
-                              ),
-                            if (exp.isNotEmpty && exp != 'null')
-                              Text(
-                                '$exp ${s.get('lblExYearDesc')}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.greyDark),
-                              ),
-                            if (fee != null &&
-                                fee.toString().isNotEmpty &&
-                                fee.toString() != 'null' &&
-                                _type != 7)
-                              Text(
-                                '${s.get('lblConsultationFees')}: $curr ${DateTimeUtils.formatAmount(fee)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.darkBlue,
+                          ],
+                        ),
+                      )
+                    else
+                      EvmCard(
+                        margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_type != 4)
+                              Container(
+                                  width: 3, height: 50, color: AppColors.red),
+                            SizedBox(width: _type != 4 ? 10 : 12),
+                            Stack(
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                AuthNetworkImage(
+                                  endpoint: _providerTypeId == 2
+                                      ? ApiEndpoints.physicianProfilePic
+                                      : (_providerTypeId == 3
+                                          ? ApiEndpoints.nursingProfilePic
+                                          : ApiEndpoints.doctorProfilePic),
+                                  queryParams: {
+                                    'userId': _providerId,
+                                    'docType': 'ProfilePic',
+                                  },
+                                  placeholderAsset: _providerTypeId == 2
+                                      ? 'assets/images/physician_profile.png'
+                                      : (_providerTypeId == 3
+                                          ? 'assets/images/nursing_profile.png'
+                                          : 'assets/images/doctor_profile.png'),
+                                  width: 100,
+                                  height: 100,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                if (_type == 4 &&
+                                    genderLabel.isNotEmpty &&
+                                    genderLabel != 'null')
+                                  Positioned(
+                                    bottom: 4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                            color: AppColors.cardStroke),
+                                      ),
+                                      child: Text(
+                                        genderLabel,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.black,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(width: 10),
+                            const DashedDividerVertical(height: 100),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    if ((d['speciality'] ??
+                                            d['qualification'] ??
+                                            '')
+                                        .toString()
+                                        .isNotEmpty)
+                                      Text(
+                                        [
+                                          d['qualification'],
+                                          d['speciality'] ??
+                                              d['speciality_name'],
+                                        ]
+                                            .where((e) =>
+                                                e != null &&
+                                                e.toString().isNotEmpty &&
+                                                e.toString() != 'null')
+                                            .join(' - '),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.lightBlue),
+                                      ),
+                                    if (exp.isNotEmpty && exp != 'null')
+                                      Text(
+                                        '$exp ${s.get('lblExYearDesc')}',
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.greyDark),
+                                      ),
+                                    if (_type != 4 &&
+                                        fee != null &&
+                                        fee.toString().isNotEmpty &&
+                                        fee.toString() != 'null') ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const CircleIconBadge(
+                                            asset: 'assets/images/ic_dollar.png',
+                                            fallbackIcon: Icons.attach_money,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              '${s.get('lblConsultationFees')}: $curr ${DateTimeUtils.formatAmount(fee)}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.lblBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (addr.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            asset:
+                                                'assets/images/ic_location_blue.png',
+                                            fallbackIcon: Icons.location_on,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              addr,
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: AppColors.greyDark),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-                            if (addr.isNotEmpty)
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (_type == 4 && firstInst != null) ...[
+                      Builder(builder: (_) {
+                        final st = int.tryParse(
+                                firstInst['start_time']?.toString() ?? '0') ??
+                            0;
+                        final et = int.tryParse(
+                                firstInst['end_time']?.toString() ?? '0') ??
+                            0;
+                        final iAddr = [
+                          firstInst['street'],
+                          firstInst['city'],
+                          firstInst['region'],
+                          'Ethiopia',
+                        ]
+                            .where((e) =>
+                                e != null &&
+                                e.toString().isNotEmpty &&
+                                e.toString() != 'null')
+                            .join(', ');
+                        final vf = firstInst['video_consultation_fees'];
+                        final ipf = firstInst['in_person_consultation_fees'];
+                        return EvmCard(
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Icon(Icons.location_on,
-                                      size: 13, color: AppColors.red),
-                                  const SizedBox(width: 2),
                                   Expanded(
                                     child: Text(
-                                      addr,
+                                      '${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}  ${firstInst['institute_name'] ?? ''}',
                                       style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.greyDark),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.lblBlue,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_institutes.length > 1)
+                                    InkWell(
+                                      onTap: () => _showWorksAtSheet(context),
+                                      child: Text(
+                                        s.get('lblViewMore'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.lightBlue,
+                                          decoration: TextDecoration.underline,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if (iAddr.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  iAddr,
+                                  style: const TextStyle(
+                                      fontSize: 11.5, color: AppColors.greyDark),
+                                ),
+                              ],
+                              const DashedDividerHorizontal(marginVertical: 8),
+                              Row(
+                                children: [
+                                  if (vf != null && vf.toString() != 'null')
+                                    Expanded(
+                                      child: Text(
+                                        '${s.get('lblVideoConsultation')}: $curr ${DateTimeUtils.formatAmount(vf)}',
+                                        style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.lblBlue),
+                                      ),
+                                    ),
+                                  if (ipf != null && ipf.toString() != 'null')
+                                    Expanded(
+                                      child: Text(
+                                        '${s.get('lblInPerson')}: $curr ${DateTimeUtils.formatAmount(ipf)}',
+                                        style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.lblBlue),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                    // Full-width gradient horizontal calendar bar
+                    Container(
+                      height: 82,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                        ),
+                      ),
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        itemCount: 365,
+                        itemBuilder: (_, idx) {
+                          final day = today.add(Duration(days: idx));
+                          final isSelected = day.year == _selectedDay.year &&
+                              day.month == _selectedDay.month &&
+                              day.day == _selectedDay.day;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedDay = day;
+                                _bookingDate =
+                                    '${day.month}/${day.day}/${day.year}';
+                              });
+                              _loadSlots();
+                            },
+                            child: Container(
+                              width: 58,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                                border: isSelected
+                                    ? Border.all(color: Colors.white, width: 1.5)
+                                    : null,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    DateFormat('MMM').format(day),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: Colors.white70),
+                                  ),
+                                  Text(
+                                    DateFormat('EE').format(day),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: Colors.white),
+                                  ),
+                                  Text(
+                                    '${day.day}',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ],
                               ),
-                            if (_type == 7 &&
-                                (d['public_contact_no']?.toString() ?? '')
-                                    .isNotEmpty)
-                              Text(
-                                d['public_contact_no'].toString(),
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.greyDark),
-                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (_type == 4)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                        child: SegmentedControlRow(
+                          labels: [
+                            s.get('lblVideoConsultation'),
+                            s.get('lblInPerson'),
+                          ],
+                          selectedIndex: _videoInPersonType == 2 ? 1 : 0,
+                          onChanged: (idx) {
+                            setState(
+                                () => _videoInPersonType = idx == 1 ? 2 : 1);
+                            _loadSlots();
+                          },
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    if (_loadingSlots)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: CircularLoader()),
+                      )
+                    else if (_slots.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Center(
+                          child: Text(
+                            s.get('lblSlotNotAvailable'),
+                            style: const TextStyle(color: AppColors.greyLight),
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Column(
+                          children: [
+                            if (earlyMorning.isNotEmpty)
+                              _buildSlotBucket('Early Morning', earlyMorning),
+                            if (morning.isNotEmpty)
+                              _buildSlotBucket(s.get('lblMorning'), morning),
+                            if (afternoon.isNotEmpty)
+                              _buildSlotBucket(
+                                  s.get('lblAfternoon'), afternoon),
+                            if (evening.isNotEmpty)
+                              _buildSlotBucket(s.get('lblEvening'), evening),
+                            if (night.isNotEmpty)
+                              _buildSlotBucket('Night', night),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  if (_institutes.isNotEmpty && _type == 4) ...[
-                    const Divider(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${s.get('lblWorksAt')}: ${_institutes.first['institute_name'] ?? ''}${_institutes.length > 1 ? ' +${_institutes.length - 1}' : ''}',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.darkBlue),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => _showWorksAtSheet(context),
-                          child: Text(s.get('lblViewMore')),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          SizedBox(
-            height: 78,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: 365,
-              itemBuilder: (_, idx) {
-                final day = today.add(Duration(days: idx));
-                final isSelected = day.year == _selectedDay.year &&
-                    day.month == _selectedDay.month &&
-                    day.day == _selectedDay.day;
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedDay = day;
-                      _bookingDate = '${day.month}/${day.day}/${day.year}';
-                    });
-                    _loadSlots();
-                  },
-                  child: Container(
-                    width: 62,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.darkBlue : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.blueLightStroke),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          DateFormat('MMM').format(day),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isSelected ? Colors.white70 : AppColors.greyDark,
-                          ),
-                        ),
-                        Text(
-                          '${day.day}',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: isSelected ? Colors.white : AppColors.primary,
-                          ),
-                        ),
-                        Text(
-                          DateFormat('E').format(day),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isSelected ? Colors.white70 : AppColors.greyDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (_type == 4)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(25),
-                  border: Border.all(color: AppColors.blueLightStroke),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _videoInPersonType = 1);
-                          _loadSlots();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _videoInPersonType == 1
-                                ? AppColors.darkBlue
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            s.get('lblVideoConsultation'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _videoInPersonType == 1
-                                  ? Colors.white
-                                  : AppColors.darkBlue,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _videoInPersonType = 2);
-                          _loadSlots();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _videoInPersonType == 2
-                                ? AppColors.darkBlue
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            s.get('lblInPerson'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _videoInPersonType == 2
-                                  ? Colors.white
-                                  : AppColors.darkBlue,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
-            ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _loadingSlots
-                ? const Center(child: CircularLoader())
-                : _slots.isEmpty
-                    ? Center(child: Text(s.get('lblSlotNotAvailable')))
-                    : ListView(
-                        padding: const EdgeInsets.all(12),
-                        children: [
-                          if (earlyMorning.isNotEmpty)
-                            _buildSlotBucket('Early Morning', earlyMorning),
-                          if (morning.isNotEmpty)
-                            _buildSlotBucket(s.get('lblMorning'), morning),
-                          if (afternoon.isNotEmpty)
-                            _buildSlotBucket(s.get('lblAfternoon'), afternoon),
-                          if (evening.isNotEmpty)
-                            _buildSlotBucket(s.get('lblEvening'), evening),
-                          if (night.isNotEmpty)
-                            _buildSlotBucket('Night', night),
-                        ],
-                      ),
+            ],
           ),
         ],
       ),
@@ -703,75 +931,73 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   }
 
   Widget _buildSlotBucket(String title, List<Map<String, dynamic>> list) {
-    return Card(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        children: [
+          Center(
+            child: Text(
               title,
               style: const TextStyle(
                 fontFamily: 'Montserrat',
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.lblBlue,
               ),
             ),
-            const SizedBox(height: 8),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: 2.0,
-              ),
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final slot = list[i];
-                final st = _resolveStartSlot(slot);
-                final timeLabel = DateTimeUtils.slotIndexTo12Hour(st);
-                final fee = (slot['consultation_fees']?.toString() ?? '')
-                    .replaceAll('.0', '');
-                return InkWell(
-                  onTap: () => _onSlotTapped(slot),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.darkBlue),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
+          ),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 2.0,
+            ),
+            itemCount: list.length,
+            itemBuilder: (_, i) {
+              final slot = list[i];
+              final st = _resolveStartSlot(slot);
+              final timeLabel = DateTimeUtils.slotIndexTo12Hour(st);
+              final fee = (slot['consultation_fees']?.toString() ?? '')
+                  .replaceAll('.0', '');
+              return InkWell(
+                onTap: () => _onSlotTapped(slot),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.cardStroke),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        timeLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.lightBlue,
+                        ),
+                      ),
+                      if (fee.isNotEmpty && fee != 'null')
                         Text(
-                          timeLabel,
+                          'ETB $fee',
                           style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkBlue,
+                            fontSize: 11.5,
+                            color: AppColors.lightBlue,
                           ),
                         ),
-                        if (fee.isNotEmpty && fee != 'null')
-                          Text(
-                            'ETB $fee',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: AppColors.green,
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
-          ],
-        ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -92,89 +92,108 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblFilters'),
-            onBack: () => Navigator.of(context).pop(widget.existingFilter),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblFilters'),
+                onBack: () => Navigator.of(context).pop(widget.existingFilter),
+                rightText: s.get('lblClear'),
+                onRightText: () {
+                  setState(() {
+                    _nameCtrl.clear();
+                    _fromDate = 'From Date';
+                    _toDate = 'To Date';
+                    _selectedTypes.clear();
+                  });
+                },
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextField(
-                        controller: _nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblSearchByName'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                      Text(
+                        s.get('lblAppointmentDate'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.red,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.grey),
-                        ),
-                        title: const Text('From Date'),
-                        trailing: Text(_fromDate,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        onTap: () => _pickDate(isFrom: true),
-                      ),
-                      const SizedBox(height: 10),
-                      ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: const BorderSide(color: AppColors.grey),
-                        ),
-                        title: const Text('To Date'),
-                        trailing: Text(_toDate,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        onTap: () => _pickDate(isFrom: false),
-                      ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                setState(() {
-                                  _nameCtrl.clear();
-                                  _fromDate = 'From Date';
-                                  _toDate = 'To Date';
-                                  _selectedTypes.clear();
-                                });
-                              },
-                              child: Text(s.get('lblClearFilter')),
+                            child: InkWell(
+                              onTap: () => _pickDate(isFrom: true),
+                              borderRadius: BorderRadius.circular(11),
+                              child: InputDecorator(
+                                decoration: evmRoundedInputDecoration(
+                                  hint: 'From Date',
+                                  suffixIcon: const Icon(Icons.calendar_today,
+                                      size: 16, color: AppColors.blue),
+                                ),
+                                child: Text(
+                                  _fromDate,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.darkBlue,
-                                foregroundColor: Colors.white,
+                            child: InkWell(
+                              onTap: () => _pickDate(isFrom: false),
+                              borderRadius: BorderRadius.circular(11),
+                              child: InputDecorator(
+                                decoration: evmRoundedInputDecoration(
+                                  hint: 'To Date',
+                                  suffixIcon: const Icon(Icons.calendar_today,
+                                      size: 16, color: AppColors.blue),
+                                ),
+                                child: Text(
+                                  _toDate,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                              onPressed: _apply,
-                              child: Text(s.get('lblApplyFilter')),
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _nameCtrl,
+                        decoration: evmRoundedInputDecoration(
+                          hint: s.get('lblSearchByName'),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: EvmGradientButton(
+                    text: s.get('lblApplyFilter').toUpperCase(),
+                    onPressed: _apply,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -96,234 +96,308 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
     final b = widget.grantAccessBundle;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
+      backgroundColor: AppColors.white,
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblgrantMedicalRecord'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Card(
-            margin: const EdgeInsets.all(12),
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: _type == 6
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AuthNetworkImage(
-                          endpoint: _picEndpoint(),
-                          queryParams: {
-                            'userId': _providerId,
-                            'docType': 'InstitutePic',
-                          },
-                          placeholderAsset:
-                              'assets/images/homecare_default_profile_image.png',
-                          width: 68,
-                          height: 68,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                b['DoctorName']?.toString() ?? '',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: AppColors.primary,
+          const EvmPlusRedWatermark(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EvmAppHeader(
+                title: s.get('lblgrantMedicalRecord'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              EvmCard(
+                margin: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(12),
+                child: _type == 6
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: AuthNetworkImage(
+                              endpoint: _picEndpoint(),
+                              queryParams: {
+                                'userId': _providerId,
+                                'docType': 'InstitutePic',
+                              },
+                              placeholderAsset:
+                                  'assets/images/homecare_default_profile_image.png',
+                              width: 100,
+                              height: 90,
+                              circular: false,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const DashedDividerVertical(height: 90),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  b['DoctorName']?.toString() ?? '',
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: AppColors.blue,
+                                  ),
                                 ),
-                              ),
-                              if ((b['city']?.toString() ?? '').isNotEmpty ||
-                                  (b['region']?.toString() ?? '').isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    [b['city'], b['region']]
+                                if ((b['city']?.toString() ?? '').isNotEmpty ||
+                                    (b['region']?.toString() ?? '').isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      [b['city'], b['region']]
+                                          .where((e) =>
+                                              e != null &&
+                                              e.toString().isNotEmpty &&
+                                              e.toString() != 'null')
+                                          .join(', '),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.greyDark,
+                                      ),
+                                    ),
+                                  ),
+                                if ((b['home_care_date']?.toString() ?? '')
+                                        .isNotEmpty ||
+                                    (b['slot_date']?.toString() ?? '')
+                                        .isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Row(
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.calendar_today,
+                                          size: 20,
+                                          iconSize: 11,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            b['home_care_date']
+                                                        ?.toString()
+                                                        .isNotEmpty ==
+                                                    true
+                                                ? b['home_care_date'].toString()
+                                                : (b['slot_date']?.toString() ??
+                                                    ''),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: AuthNetworkImage(
+                              endpoint: _picEndpoint(),
+                              queryParams: {
+                                'userId': _providerId,
+                                'docType': 'ProfilePic',
+                              },
+                              placeholderAsset: _type == 2
+                                  ? 'assets/images/physician_profile.png'
+                                  : _type == 3
+                                      ? 'assets/images/nursing_profile.png'
+                                      : 'assets/images/doctor_profile.png',
+                              width: 100,
+                              height: 90,
+                              circular: false,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const DashedDividerVertical(height: 90),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
+                                      .trim(),
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                                if ((b['qualification']?.toString() ?? '')
+                                            .isNotEmpty &&
+                                        b['qualification'].toString() !=
+                                            'null' ||
+                                    (b['speciality']?.toString() ?? '')
+                                            .isNotEmpty &&
+                                        b['speciality'].toString() != 'null')
+                                  Text(
+                                    [b['qualification'], b['speciality']]
                                         .where((e) =>
                                             e != null &&
                                             e.toString().isNotEmpty &&
                                             e.toString() != 'null')
-                                        .join(', '),
+                                        .join(' - '),
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.greyDark,
+                                      color: AppColors.lightBlue,
                                     ),
                                   ),
-                                ),
-                              if ((b['home_care_date']?.toString() ?? '')
-                                      .isNotEmpty ||
-                                  (b['slot_date']?.toString() ?? '').isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    b['home_care_date']?.toString().isNotEmpty ==
-                                            true
-                                        ? b['home_care_date'].toString()
-                                        : (b['slot_date']?.toString() ?? ''),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.darkBlue,
+                                if ((b['slot_date']?.toString() ?? '')
+                                    .isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 5),
+                                    child: Row(
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.calendar_today,
+                                          size: 20,
+                                          iconSize: 11,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Expanded(
+                                          child: Text(
+                                            b['slot_date'].toString(),
+                                            style: const TextStyle(fontSize: 12),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                            ],
+                                if ((b['Time']?.toString() ?? '').isNotEmpty &&
+                                    b['Time'].toString() != 'null')
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(
+                                      b['Time'].toString(),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AuthNetworkImage(
-                          endpoint: _picEndpoint(),
-                          queryParams: {
-                            'userId': _providerId,
-                            'docType': 'ProfilePic',
-                          },
-                          placeholderAsset: _type == 2
-                              ? 'assets/images/physician_profile.png'
-                              : _type == 3
-                                  ? 'assets/images/nursing_profile.png'
-                                  : 'assets/images/doctor_profile.png',
-                          width: 56,
-                          height: 56,
-                          circular: true,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${b['provider_type_initial'] ?? ''} ${b['DoctorName'] ?? ''}'
-                                    .trim(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              if ((b['qualification']?.toString() ?? '')
-                                          .isNotEmpty &&
-                                      b['qualification'].toString() != 'null' ||
-                                  (b['speciality']?.toString() ?? '')
-                                          .isNotEmpty &&
-                                      b['speciality'].toString() != 'null')
-                                Text(
-                                  [b['qualification'], b['speciality']]
-                                      .where((e) =>
-                                          e != null &&
-                                          e.toString().isNotEmpty &&
-                                          e.toString() != 'null')
-                                      .join(' - '),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.lightBlue,
+                        ],
+                      ),
+              ),
+              Container(
+                width: double.infinity,
+                color: AppColors.blue,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  s.get('lblMedicalHistory').toUpperCase(),
+                  style: const TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadMedicalHistory,
+                  child: _loading
+                      ? const EvmShimmerList(count: 5, height: 80)
+                      : _records.isEmpty
+                          ? ListView(
+                              children: [
+                                const SizedBox(height: 80),
+                                Center(child: Text(s.get('lblRecordNotFound'))),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              itemCount: _records.length,
+                              itemBuilder: (_, i) {
+                                final r = _records[i];
+                                final granted = (int.tryParse(
+                                            r['access_granted']?.toString() ??
+                                                '0') ??
+                                        0) ==
+                                    1;
+                                return EvmCard(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  child: CheckboxListTile(
+                                    value: granted,
+                                    contentPadding: EdgeInsets.zero,
+                                    activeColor: AppColors.blue,
+                                    title: Text(
+                                      r['title']?.toString() ?? '',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.blue,
+                                      ),
+                                    ),
+                                    subtitle:
+                                        Text(r['note']?.toString() ?? ''),
+                                    onChanged: (v) {
+                                      setState(() {
+                                        r['access_granted'] =
+                                            (v == true) ? 1 : 0;
+                                      });
+                                    },
                                   ),
-                                ),
-                              if ((b['slot_date']?.toString() ?? '').isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  child: Text(
-                                    b['slot_date'].toString(),
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              if ((b['Time']?.toString() ?? '').isNotEmpty &&
-                                  b['Time'].toString() != 'null')
-                                Text(
-                                  b['Time'].toString(),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.darkBlue,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadMedicalHistory,
-              child: _loading
-                  ? const EvmShimmerList(count: 5, height: 80)
-                  : _records.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 80),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
-                          ],
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          itemCount: _records.length,
-                          itemBuilder: (_, i) {
-                            final r = _records[i];
-                            final granted = (int.tryParse(
-                                        r['access_granted']?.toString() ??
-                                            '0') ??
-                                    0) ==
-                                1;
-                            return Card(
-                              color: Colors.white,
-                              child: CheckboxListTile(
-                                value: granted,
-                                activeColor: AppColors.darkBlue,
-                                title: Text(
-                                  r['title']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
-                                ),
-                                subtitle: Text(r['note']?.toString() ?? ''),
-                                onChanged: (v) {
-                                  setState(() {
-                                    r['access_granted'] = (v == true) ? 1 : 0;
-                                  });
-                                },
+                                );
+                              },
+                            ),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: EvmGradientButton(
+                          text: s.get('lblAddMoreRecords'),
+                          height: 40,
+                          onPressed: () async {
+                            final added = await Navigator.of(context).push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) => const MedicalHistoryAddScreen(),
                               ),
                             );
+                            if (added == true) _loadMedicalHistory();
                           },
                         ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      final added = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => const MedicalHistoryAddScreen(),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: EvmGradientButton(
+                          text: s.get('lblGiveAccess'),
+                          height: 40,
+                          onPressed: _saveAccess,
                         ),
-                      );
-                      if (added == true) _loadMedicalHistory();
-                    },
-                    child: Text(s.get('lblAddMoreRecords')),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.darkBlue,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: _saveAccess,
-                    child: Text(s.get('lblGiveAccess')),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

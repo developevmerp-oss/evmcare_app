@@ -22,8 +22,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _retypeCtrl = TextEditingController();
 
   bool _otpSent = false;
-  bool _obscure1 = true;
-  bool _obscure2 = true;
 
   static final RegExp _passwordRegex = RegExp(
     r'^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!*])(?=\S+$).{8,}$',
@@ -182,10 +180,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       clipBehavior: Clip.none,
                       children: [
                         Container(
-                          height: 180,
+                          height: 185,
                           width: double.infinity,
-                          padding: EdgeInsets.only(
-                              top: MediaQuery.of(context).padding.top + 14),
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
                               colors: [Color(0xFF064E89), Color(0xFF2196BD)],
@@ -195,24 +191,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               bottomRight: Radius.circular(40),
                             ),
                           ),
-                          child: Text(
-                            s.get('lblRegistrationAllCaps'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              color: Colors.white,
-                            ),
-                          ),
                         ),
                         Positioned(
                           top: 0,
                           left: 0,
                           child: Image.asset(
                             'assets/images/plus_1.png',
-                            width: 175,
-                            height: 175,
+                            width: 170,
+                            height: 170,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
@@ -223,7 +209,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           left: 28,
                           right: 28,
                           child: Container(
-                            height: 150,
+                            height: 200,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 24, vertical: 14),
                             decoration: BoxDecoration(
@@ -283,15 +269,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _firstNameCtrl,
-                                decoration: InputDecoration(
-                                  hintText: s.get('lblFirstName'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    borderSide: const BorderSide(
-                                        color: AppColors.greyBorder),
-                                  ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblFirstName'),
                                 ),
                               ),
                             ),
@@ -299,15 +278,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _lastNameCtrl,
-                                decoration: InputDecoration(
-                                  hintText: s.get('lblLastName'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    borderSide: const BorderSide(
-                                        color: AppColors.greyBorder),
-                                  ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblLastName'),
                                 ),
                               ),
                             ),
@@ -333,17 +305,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 controller: _mobileCtrl,
                                 keyboardType: TextInputType.phone,
                                 maxLength: 9,
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  hintText: s.get('lblMobile'),
-                                  filled: true,
-                                  fillColor: const Color(0xFFF7F8FA),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                    borderSide: const BorderSide(
-                                        color: AppColors.greyBorder),
-                                  ),
-                                ),
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblMobile'),
+                                ).copyWith(counterText: ''),
                               ),
                             ),
                           ],
@@ -377,21 +341,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _passwordCtrl,
-                                  obscureText: _obscure1,
-                                  decoration: InputDecoration(
-                                    hintText: s.get('Password'),
-                                    filled: true,
-                                    fillColor: const Color(0xFFF7F8FA),
-                                    suffixIcon: IconButton(
-                                      icon: Icon(_obscure1
-                                          ? Icons.visibility_off
-                                          : Icons.visibility),
-                                      onPressed: () => setState(
-                                          () => _obscure1 = !_obscure1),
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
+                                  decoration: evmRoundedInputDecoration(
+                                    hint: s.get('Password'),
                                   ),
                                 ),
                               ),
@@ -399,21 +350,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _retypeCtrl,
-                                  obscureText: _obscure2,
-                                  decoration: InputDecoration(
-                                    hintText: s.get('lblReTypePassword'),
-                                    filled: true,
-                                    fillColor: const Color(0xFFF7F8FA),
-                                    suffixIcon: IconButton(
-                                      icon: Icon(_obscure2
-                                          ? Icons.visibility_off
-                                          : Icons.visibility),
-                                      onPressed: () => setState(
-                                          () => _obscure2 = !_obscure2),
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
+                                  decoration: evmRoundedInputDecoration(
+                                    hint: s.get('lblReTypePassword'),
                                   ),
                                 ),
                               ),
@@ -441,15 +379,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             controller: _otpCtrl,
                             keyboardType: TextInputType.number,
                             maxLength: 6,
-                            decoration: InputDecoration(
-                              counterText: '',
-                              hintText: s.get('lblOtp'),
-                              filled: true,
-                              fillColor: const Color(0xFFF7F8FA),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
+                            decoration: evmRoundedInputDecoration(
+                              hint: s.get('lblOtp'),
+                            ).copyWith(counterText: ''),
                           ),
                           const SizedBox(height: 6),
                           Align(
@@ -490,7 +422,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           children: [
                             Text(
                               '${s.get('lblAlreadyHaveAnAccount')} ',
-                              style: const TextStyle(color: AppColors.greyDark),
+                              style: const TextStyle(color: AppColors.blue),
                             ),
                             InkWell(
                               onTap: () => Navigator.of(context).pop(),

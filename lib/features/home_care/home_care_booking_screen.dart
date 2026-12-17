@@ -36,17 +36,14 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
   late int _id; // slot id when from slot page, or package_id/institute_id
   late int _packageId;
   late int _countryId;
-  late int _packagePrice;
+  late double _packagePrice;
 
-  int _walletAmount = 0;
+  double _walletAmount = 0;
   int _walletId = 0;
+  String _walletCountryName = '';
   bool _useWallet = false;
-  int _finalPayable = 0;
+  double _finalPayable = 0;
   int _paymentSelectionMethod = 1;
-
-  bool _forFamily = false;
-  List<Map<String, dynamic>> _families = [];
-  int _selectedFamilyPatientId = 0;
 
   String _displayDate = '';
   String _packageStartDate = ''; // yyyy-MM-dd
@@ -59,7 +56,9 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
     _id = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
     _packageId = int.tryParse(b['package_id']?.toString() ?? '$_id') ?? _id;
     _countryId = int.tryParse(b['country_id']?.toString() ?? '1') ?? 1;
-    _packagePrice = int.tryParse(b['package_price']?.toString() ?? '0') ?? 0;
+    if (_countryId <= 0) _countryId = 1;
+    _packagePrice =
+        double.tryParse(b['package_price']?.toString() ?? '0') ?? 0;
 
     final now = DateTime.now();
     _displayDate = DateFormat('MM/dd/yyyy').format(now);
@@ -83,27 +82,18 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
         body: {'country_id': _countryId, 'patient_id': AppPreferences.instance.id},
       );
       if (!mounted) return;
-      if (res is Map) {
+      final walletMap = res is Map
+          ? (res['obj'] is Map
+              ? Map<String, dynamic>.from(res['obj'] as Map)
+              : Map<String, dynamic>.from(res))
+          : null;
+      if (walletMap != null) {
         setState(() {
-          _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
-          _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
+          _walletAmount =
+              double.tryParse(walletMap['amount']?.toString() ?? '0') ?? 0;
+          _walletId = int.tryParse(walletMap['id']?.toString() ?? '0') ?? 0;
+          _walletCountryName = walletMap['country']?.toString() ?? '';
           _recomputePayable();
-        });
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _loadFamilies() async {
-    try {
-      final res = await ApiClient.instance.post(ApiEndpoints.familyList, body: {});
-      if (!mounted) return;
-      if (res is List) {
-        setState(() {
-          _families = res
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .where((f) =>
-                  int.tryParse(f['approval_status']?.toString() ?? '0') == 1)
-              .toList();
         });
       }
     } catch (_) {}
@@ -128,10 +118,7 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
-      final patientId =
-          _forFamily && _selectedFamilyPatientId != 0
-              ? _selectedFamilyPatientId
-              : AppPreferences.instance.id;
+      final patientId = AppPreferences.instance.id;
 
       final dynamic res;
       if (_isComeFromSlotListPage) {
@@ -176,9 +163,9 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
             int.tryParse(obj['institute_package_id']?.toString() ?? '0') ??
                 _packageId;
         final txAmount =
-            int.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
 
-        if (txAmount == 0) {
+        if (txAmount <= 0) {
           final slotBoth = DateTimeUtils.formatAppointmentDateTime(
               widget.detailsBundle['slot_datetimeBoth']?.toString());
           Navigator.of(context).pushReplacement(
@@ -251,7 +238,7 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
             }
           } else if (_paymentSelectionMethod == 3) {
             final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount);
+                .presentStripePaymentSheet(amountDollars: txAmount.round());
             if (piId != null && mounted) {
               await PaymentService.instance.updateStripePayment(
                 paymentTransactionId: paymentTxId,
@@ -276,7 +263,23 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
               );
             }
           }
+        } else if (mounted) {
+          final errMsg = (genRes is Map
+                  ? (genRes['obj'] ?? genRes['message'])
+                  : null)
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Unable to initiate payment');
         }
+      } else if (mounted) {
+        final errMsg =
+            (res is Map ? (res['obj'] ?? res['message']) : null)?.toString();
+        showToast(
+            context,
+            (errMsg != null && errMsg.isNotEmpty) ? errMsg : 'Booking failed');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -299,6 +302,10 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
       } else {
         showToast(context, e.message);
       }
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -367,355 +374,298 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: _isComeFromSlotListPage
-                ? s.get('lblFreeVideoConsultation')
-                : s.get('lblHomeCareService'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          AuthNetworkImage(
-                            endpoint: ApiEndpoints.homeCareProfilePic,
-                            queryParams: {
-                              'userId': b['institute_id'] ?? b['id'] ?? 0,
-                              'docType': 'InstitutePic',
-                            },
-                            placeholderAsset:
-                                'assets/images/homecare_default_profile_image.png',
-                            width: 60,
-                            height: 60,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  b['name']?.toString() ?? '',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: AppColors.primary),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: _isComeFromSlotListPage
+                    ? s.get('lblFreeVideoConsultation')
+                    : s.get('lblHomeCareService'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EvmCard(
+                        padding: EdgeInsets.zero,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 200,
+                                width: double.infinity,
+                                child: AuthNetworkImage(
+                                  endpoint: ApiEndpoints.homeCareProfilePic,
+                                  queryParams: {
+                                    'userId': b['institute_id'] ?? b['id'] ?? 0,
+                                    'docType': 'InstitutePic',
+                                  },
+                                  placeholderAsset:
+                                      'assets/images/homecare_default_profile_image.png',
+                                  width: double.infinity,
+                                  height: 200,
                                 ),
-                                if (!_isComeFromSlotListPage) ...[
-                                  if ((b['package_name']?.toString() ?? '')
-                                      .isNotEmpty)
+                              ),
+                              const Divider(
+                                height: 1,
+                                thickness: 1,
+                                color: AppColors.cardStroke,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      b['package_name'].toString(),
+                                      b['name']?.toString() ?? '',
                                       style: const TextStyle(
-                                          color: AppColors.lightBlue),
+                                        fontFamily: 'Montserrat',
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: AppColors.blue,
+                                      ),
                                     ),
+                                    if (!_isComeFromSlotListPage &&
+                                        (b['package_name']?.toString() ?? '')
+                                            .isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        b['package_name'].toString(),
+                                        style: const TextStyle(
+                                          color: AppColors.lightBlue,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                    if ((b['address']?.toString() ?? '')
+                                            .isNotEmpty &&
+                                        b['address'].toString() != 'null') ...[
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.location_on,
+                                            size: 20,
+                                            iconSize: 12,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              b['address'].toString(),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (!_isComeFromSlotListPage) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '${s.get('lblPackagePrice')}: $curr ${DateTimeUtils.formatAmount(_packagePrice)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      EvmCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            const CircleIconBadge(
+                              icon: Icons.calendar_today,
+                              size: 28,
+                              iconSize: 15,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    '${s.get('lblPackagePrice')}: $curr $_packagePrice',
+                                    _isComeFromSlotListPage
+                                        ? s.get('lblAppointmentDateTime')
+                                        : s.get('lblPackagePurchasingDate'),
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.darkBlue),
+                                      fontSize: 12,
+                                      color: AppColors.greyDark,
+                                    ),
                                   ),
-                                ] else ...[
+                                  const SizedBox(height: 2),
                                   Text(
-                                    '${s.get('lblAppointmentDateTime')}: ${DateTimeUtils.formatAppointmentDateTime(b['slot_datetimeBoth']?.toString())}',
-                                    style: const TextStyle(fontSize: 12),
+                                    _isComeFromSlotListPage
+                                        ? DateTimeUtils
+                                            .formatAppointmentDateTime(
+                                                b['slot_datetimeBoth']
+                                                    ?.toString())
+                                        : _displayDate,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.5,
+                                      color: AppColors.blue,
+                                    ),
                                   ),
                                 ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: RadioListTile<bool>(
-                                value: false,
-                                groupValue: _forFamily,
-                                title: Text(s.get('lblMyself')),
-                                onChanged: (v) => setState(() {
-                                  _forFamily = false;
-                                  _selectedFamilyPatientId = 0;
-                                }),
-                              ),
-                            ),
-                            Expanded(
-                              child: RadioListTile<bool>(
-                                value: true,
-                                groupValue: _forFamily,
-                                title: Text(s.get('lblFamilyMember')),
-                                onChanged: (v) {
-                                  setState(() => _forFamily = true);
-                                  _loadFamilies();
-                                },
                               ),
                             ),
                           ],
                         ),
-                        if (_forFamily)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                            child: DropdownButtonFormField<int>(
-                              value: _families.isEmpty
-                                  ? 0
-                                  : _selectedFamilyPatientId,
-                              isExpanded: true,
-                              items: _families.isEmpty
-                                  ? [
-                                      DropdownMenuItem(
-                                          value: 0,
-                                          child:
-                                              Text(s.get('lblNoFamilyMember'))),
-                                    ]
-                                  : [
-                                      DropdownMenuItem(
-                                          value: 0,
-                                          child: Text(
-                                              s.get('lblSelectFamilyMember'))),
-                                      ..._families.map((f) {
-                                        final pid = int.tryParse(
-                                                f['patient_id']?.toString() ??
-                                                    '0') ??
-                                            0;
-                                        return DropdownMenuItem(
-                                          value: pid,
-                                          child: Text(
-                                              '${f['patient'] ?? ''} (${f['patient_relation'] ?? ''})'),
-                                        );
-                                      }),
+                      ),
+                      if (!_isComeFromSlotListPage) ...[
+                        const SizedBox(height: 12),
+                        EvmCard(
+                          padding: const EdgeInsets.all(14),
+                          child: InkWell(
+                            onTap: () async {
+                              final now = DateTime.now();
+                              final d = await showDatePicker(
+                                context: context,
+                                initialDate: now,
+                                firstDate:
+                                    DateTime(now.year, now.month, now.day),
+                                lastDate: DateTime(now.year + 2),
+                              );
+                              if (d != null && mounted) {
+                                setState(() {
+                                  _displayDate =
+                                      DateFormat('MM/dd/yyyy').format(d);
+                                  _packageStartDate =
+                                      DateFormat('yyyy-MM-dd').format(d);
+                                });
+                              }
+                            },
+                            child: Row(
+                              children: [
+                                const CircleIconBadge(
+                                  icon: Icons.timer,
+                                  size: 28,
+                                  iconSize: 15,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.get('lblStartDate'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.greyDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _displayDate,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13.5,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
                                     ],
-                              onChanged: _families.isEmpty
-                                  ? null
-                                  : (v) => setState(
-                                      () => _selectedFamilyPatientId = v ?? 0),
+                                  ),
+                                ),
+                                const Icon(Icons.edit_calendar,
+                                    size: 18, color: AppColors.lightBlue),
+                              ],
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                  if (!_isComeFromSlotListPage) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          children: [
-                            ListTile(
-                              title: Text(s.get('lblStartDate')),
-                              trailing: Text(_displayDate,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.darkBlue)),
-                              onTap: () async {
-                                final now = DateTime.now();
-                                final d = await showDatePicker(
-                                  context: context,
-                                  initialDate: now,
-                                  firstDate:
-                                      DateTime(now.year, now.month, now.day),
-                                  lastDate: DateTime(now.year + 2),
-                                );
-                                if (d != null && mounted) {
-                                  setState(() {
-                                    _displayDate =
-                                        DateFormat('MM/dd/yyyy').format(d);
-                                    _packageStartDate =
-                                        DateFormat('yyyy-MM-dd').format(d);
-                                  });
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _addressCtrl,
-                              maxLines: 2,
-                              decoration: InputDecoration(
-                                labelText: s.get('lblAddress'),
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                          ],
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_countryId == 1 ? 'Ethiopia' : ''} ${s.get('lblWallet')}'
-                                  .trim(),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary),
-                            ),
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _useWallet,
-                              onChanged: _walletAmount > 0
-                                  ? (v) {
-                                      setState(() {
-                                        _useWallet = v ?? false;
-                                        _recomputePayable();
-                                      });
-                                    }
-                                  : null,
-                              title: Text(s.get('lblUseWalletAmount')),
-                              secondary: Text(
-                                '$curr $_walletAmount',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: _walletAmount > 0
-                                      ? AppColors.darkBlue
-                                      : AppColors.greyLight,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.get('lblBillDetails'),
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(s.get('lblPackagePrice')),
-                                Text('$curr $_packagePrice'),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(s.get('lblWalletAmount')),
-                                Text('- $curr $walletDeduction'),
-                              ],
-                            ),
-                            const Divider(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(s.get('lblTotalPayable'),
+                        const SizedBox(height: 12),
+                        EvmCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const CircleIconBadge(
+                                    icon: Icons.location_on,
+                                    size: 26,
+                                    iconSize: 14,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    s.get('lblAddress'),
                                     style: const TextStyle(
-                                        fontWeight: FontWeight.bold)),
-                                Text(
-                                  '$curr $_finalPayable',
-                                  style: const TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: AppColors.green),
+                                      fontSize: 13.5,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _addressCtrl,
+                                maxLines: 2,
+                                decoration: evmRoundedInputDecoration(
+                                  hint: s.get('lblAddress'),
                                 ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 6,
-                    offset: Offset(0, -2)),
-              ],
-            ),
-            child: Row(
-              children: [
-                if (!_isComeFromSlotListPage)
-                  Expanded(
-                    child: InkWell(
-                      onTap: _finalPayable == 0 ? null : _showPaymentMethodSheet,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${s.get('lblPayUsing')} ^',
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.greyDark),
-                          ),
-                          Text(
-                            payTypeLabel,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.darkBlue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  flex: _isComeFromSlotListPage ? 1 : 2,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: _bookNow,
-                      child: Text(
-                        _isComeFromSlotListPage || _finalPayable == 0
-                            ? s.get('lblBookNow')
-                            : '$curr $_finalPayable  •  ${s.get('lblPayNow')}',
-                      ),
-                    ),
+                        const SizedBox(height: 12),
+                        WalletSelectionCard(
+                          countryLabel:
+                              '${_walletCountryName.isNotEmpty ? _walletCountryName : (_countryId == 1 ? 'Ethiopia' : '')} ${s.get('lblWallet')}'
+                                  .trim(),
+                          walletAmount: _walletAmount,
+                          currency: curr,
+                          useWallet: _useWallet,
+                          onChanged: (v) {
+                            setState(() {
+                              _useWallet = v;
+                              _recomputePayable();
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        BillDetailsCard(
+                          feeLabel: s.get('lblPackagePrice'),
+                          feeAmount: _packagePrice,
+                          usedWalletAmount: walletDeduction.toDouble(),
+                          finalPayable: _finalPayable,
+                          currency: curr,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              StickyPayBottomBar(
+                paymentMethodLabel: payTypeLabel,
+                finalPayable: _finalPayable,
+                currency: curr,
+                forceBookNow: _isComeFromSlotListPage,
+                hidePayUsing: _isComeFromSlotListPage,
+                onSelectPaymentMethod:
+                    _finalPayable == 0 ? null : _showPaymentMethodSheet,
+                onPayPressed: _bookNow,
+              ),
+            ],
           ),
         ],
       ),

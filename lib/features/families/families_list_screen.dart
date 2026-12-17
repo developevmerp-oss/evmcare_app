@@ -136,28 +136,26 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Step 1',
+                'Step 1: Search Family Member',
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.lightBlue),
+                    color: AppColors.blue),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: nationalIdCtrl,
-                decoration: InputDecoration(
-                  labelText: s.get('lblNationalityIdOrMobileNumber'),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                decoration: evmRoundedInputDecoration(
+                  hint: s.get('lblNationalityIdOrMobileNumber'),
                 ),
               ),
               const SizedBox(height: 12),
               const Text(
-                'Step 2',
+                'Step 2: My Relation with above person',
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.lightBlue),
+                    color: AppColors.blue),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
@@ -251,258 +249,301 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblFamilyLinking'),
-            onMenu: widget.onMenuPressed,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset(
-                'assets/images/familty_list_image.png',
-                width: double.infinity,
-                height: 110,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblFamilyLinking'),
+                onMenu: widget.onMenuPressed,
               ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadFamilies,
-              child: _loading
-                  ? const EvmShimmerList(count: 5, height: 100)
-                  : _families.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 100),
-                            Center(
-                                child: Text(s.get('lblNoFamiliesRegisteredForSelectedFilterOptions'))),
-                          ],
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadFamilies,
+                  child: ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      Image.asset(
+                        'assets/images/familty_list_image.png',
+                        width: double.infinity,
+                        height: 130,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_loading)
+                        const EvmShimmerList(count: 5, height: 100)
+                      else if (_families.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 70),
+                          child: Center(
+                            child: Text(
+                              s.get('lblNoFamiliesRegisteredForSelectedFilterOptions'),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _families.length,
-                          itemBuilder: (_, i) {
-                            final f = _families[i];
-                            final id =
-                                int.tryParse(f['id']?.toString() ?? '0') ?? 0;
-                            final patientId = int.tryParse(
-                                    f['patient_id']?.toString() ?? '0') ??
-                                0;
-                            final p1 = int.tryParse(
-                                    f['patient_id_1']?.toString() ?? '0') ??
-                                0;
-                            final approval = int.tryParse(
-                                    f['approval_status']?.toString() ?? '0') ??
-                                0;
+                      else
+                        ..._families.map((f) {
+                          final id =
+                              int.tryParse(f['id']?.toString() ?? '0') ?? 0;
+                          final patientId = int.tryParse(
+                                  f['patient_id']?.toString() ?? '0') ??
+                              0;
+                          final p1 = int.tryParse(
+                                  f['patient_id_1']?.toString() ?? '0') ??
+                              0;
+                          final approval = int.tryParse(
+                                  f['approval_status']?.toString() ?? '0') ??
+                              0;
 
-                            return Card(
-                              color: Colors.white,
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Row(
-                                  children: [
-                                    AuthNetworkImage(
-                                      endpoint:
-                                          ApiEndpoints.getPatientProfileFamily,
-                                      queryParams: {
-                                        'userId': patientId,
-                                        'docType': 'ProfilePic',
-                                      },
-                                      placeholderAsset:
-                                          'assets/images/doctor_selection_inactive.png',
-                                      width: 52,
-                                      height: 52,
-                                      circular: true,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            f['patient']?.toString() ?? '',
+                          return EvmCard(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: AuthNetworkImage(
+                                    endpoint:
+                                        ApiEndpoints.getPatientProfileFamily,
+                                    queryParams: {
+                                      'userId': patientId,
+                                      'docType': 'ProfilePic',
+                                    },
+                                    placeholderAsset:
+                                        'assets/images/doctor_selection_inactive.png',
+                                    width: 70,
+                                    height: 70,
+                                    circular: false,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const DashedDividerVertical(height: 70),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        f['patient']?.toString() ?? '',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                          color: AppColors.blue,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${s.get('lblRelation')} : ${f['patient_relation'] ?? ''}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.greyDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      if (approval == 1)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.greenPillBg,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            s.get('lblConnected'),
                                             style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
+                                              color: AppColors.green,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                          Text(
-                                            '${s.get('lblRelation')} : ${f['patient_relation'] ?? ''}',
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.greyDark),
+                                        )
+                                      else if (p1 == myId)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.orange
+                                                .withValues(alpha: 0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
                                           ),
-                                          const SizedBox(height: 4),
-                                          if (approval == 1)
-                                            Text(s.get('lblConnected'),
-                                                style: const TextStyle(
-                                                    color: AppColors.green,
-                                                    fontWeight:
-                                                        FontWeight.w600))
-                                          else if (p1 == myId)
-                                            Text(s.get('lblPending'),
-                                                style: const TextStyle(
-                                                    color: Colors.orange,
-                                                    fontWeight:
-                                                        FontWeight.w600))
-                                          else
-                                            Row(
-                                              children: [
-                                                TextButton(
-                                                  onPressed: () async {
-                                                    final ok =
-                                                        await showDialog<bool>(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          AlertDialog(
-                                                        content: Text(
-                                                            '${s.get('lblAccept')} ${f['patient'] ?? ''}?'),
-                                                        actions: [
-                                                          TextButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                        ctx)
-                                                                    .pop(false),
-                                                            child: Text(
-                                                                s.get('lblNo')),
-                                                          ),
-                                                          TextButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                        ctx)
-                                                                    .pop(true),
-                                                            child: Text(s.get(
-                                                                'lblYes')),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    );
-                                                    if (ok == true) {
-                                                      _callAction(
-                                                          ApiEndpoints
-                                                              .approveFamily,
-                                                          id);
-                                                    }
-                                                  },
-                                                  child:
-                                                      Text(s.get('lblAccept')),
-                                                ),
-                                                TextButton(
-                                                  style: TextButton.styleFrom(
-                                                      foregroundColor:
-                                                          AppColors.red),
-                                                  onPressed: () async {
-                                                    final ok =
-                                                        await showDialog<bool>(
-                                                      context: context,
-                                                      builder: (ctx) =>
-                                                          AlertDialog(
-                                                        content: Text(
-                                                            '${s.get('lblReject')} ${f['patient'] ?? ''}?'),
-                                                        actions: [
-                                                          TextButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                        ctx)
-                                                                    .pop(false),
-                                                            child: Text(
-                                                                s.get('lblNo')),
-                                                          ),
-                                                          TextButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                        ctx)
-                                                                    .pop(true),
-                                                            child: Text(s.get(
-                                                                'lblYes')),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    );
-                                                    if (ok == true) {
-                                                      _callAction(
-                                                          ApiEndpoints
-                                                              .rejectFamily,
-                                                          id);
-                                                    }
-                                                  },
-                                                  child:
-                                                      Text(s.get('lblReject')),
-                                                ),
-                                              ],
+                                          child: Text(
+                                            s.get('lblPending'),
+                                            style: const TextStyle(
+                                              color: Colors.orange,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
                                             ),
+                                          ),
+                                        )
+                                      else
+                                        Wrap(
+                                          spacing: 8,
+                                          children: [
+                                            InkWell(
+                                              onTap: () async {
+                                                final ok =
+                                                    await showDialog<bool>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    content: Text(
+                                                        '${s.get('lblAccept')} ${f['patient'] ?? ''}?'),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(ctx)
+                                                                .pop(false),
+                                                        child: Text(
+                                                            s.get('lblNo')),
+                                                      ),
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(ctx)
+                                                                .pop(true),
+                                                        child: Text(
+                                                            s.get('lblYes')),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (ok == true) {
+                                                  _callAction(
+                                                      ApiEndpoints
+                                                          .approveFamily,
+                                                      id);
+                                                }
+                                              },
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.blue,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  s.get('lblAccept'),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            InkWell(
+                                              onTap: () async {
+                                                final ok =
+                                                    await showDialog<bool>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    content: Text(
+                                                        '${s.get('lblReject')} ${f['patient'] ?? ''}?'),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(ctx)
+                                                                .pop(false),
+                                                        child: Text(
+                                                            s.get('lblNo')),
+                                                      ),
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(ctx)
+                                                                .pop(true),
+                                                        child: Text(
+                                                            s.get('lblYes')),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (ok == true) {
+                                                  _callAction(
+                                                      ApiEndpoints.rejectFamily,
+                                                      id);
+                                                }
+                                              },
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.red,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  s.get('lblReject'),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: AppColors.red),
+                                  onPressed: () async {
+                                    final ok = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        content: Text(s.get(
+                                            'lblAreYouSureYouWantToDeleteThisFamily')),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(ctx).pop(false),
+                                            child: Text(s.get('lblCancel')),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(ctx).pop(true),
+                                            child: Text(s.get('lblYes')),
+                                          ),
                                         ],
                                       ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline,
-                                          color: AppColors.red),
-                                      onPressed: () async {
-                                        final ok = await showDialog<bool>(
-                                          context: context,
-                                          builder: (ctx) => AlertDialog(
-                                            content: Text(
-                                                s.get('lblAreYouSureYouWantToDeleteThisFamily')),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.of(ctx).pop(false),
-                                                child: Text(s.get('lblCancel')),
-                                              ),
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.of(ctx).pop(true),
-                                                child: Text(s.get('lblYes')),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (ok == true) {
-                                          _callAction(
-                                              ApiEndpoints.delinkFamily, id);
-                                        }
-                                      },
-                                    ),
-                                  ],
+                                    );
+                                    if (ok == true) {
+                                      _callAction(
+                                          ApiEndpoints.delinkFamily, id);
+                                    }
+                                  },
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: _openAddFamilySheet,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  s.get('lblLinkNewFamilyMember'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
                   ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: EvmGradientButton(
+                    text: s.get('lblLinkNewFamilyMember'),
+                    onPressed: _openAddFamilySheet,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

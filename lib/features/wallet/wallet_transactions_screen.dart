@@ -144,101 +144,143 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblWalletTransactions'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          if (_txs.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  hintText: 'MM/dd/yyyy',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  fillColor: Colors.white,
-                  filled: true,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                onChanged: (_) => setState(() {}),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblWalletTransactions'),
+                onBack: () => Navigator.of(context).pop(),
               ),
-            ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadTxs,
-              child: _loading
-                  ? const EvmShimmerList(count: 6, height: 80)
-                  : filtered.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 100),
-                            Center(
-                                child: Text(
-                                    s.get('lblWalletTransactionsNotAvailable'))),
-                          ],
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          itemCount: filtered.length,
-                          itemBuilder: (_, i) {
-                            final tx = filtered[i];
-                            final type =
-                                int.tryParse(tx['type']?.toString() ?? '0') ??
+              if (_txs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    decoration: evmRoundedInputDecoration(
+                      hintText: s.get('lblSearch'),
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _loadTxs,
+                  child: _loading
+                      ? const EvmShimmerList(count: 6, height: 80)
+                      : filtered.isEmpty
+                          ? ListView(
+                              children: [
+                                const SizedBox(height: 100),
+                                Center(
+                                    child: Text(s.get(
+                                        'lblWalletTransactionsNotAvailable'))),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              itemCount: filtered.length,
+                              itemBuilder: (_, i) {
+                                final tx = filtered[i];
+                                final type = int.tryParse(
+                                        tx['type']?.toString() ?? '0') ??
                                     0;
-                            final pType = int.tryParse(
-                                    tx['provider_type']?.toString() ?? '0') ??
-                                0;
-                            final isCredit = type == 1 || type == 3;
-                            final dateOnly = _formatDateOnly(
-                                tx['created_timestamp']?.toString());
-                            final mappedTitle = type == 1
-                                ? (pType == 6
-                                    ? s.get('lblHomecarePackageRefund')
-                                    : s.get('lblAppointmentRefunds'))
-                                : type == 2
-                                    ? s.get('lblCreditUsed')
-                                    : type == 3
-                                        ? s.get('lblWalletPopUp')
-                                        : (tx['name']?.toString() ?? '');
+                                final pType = int.tryParse(
+                                        tx['provider_type']?.toString() ??
+                                            '0') ??
+                                    0;
+                                final isCredit = type == 1 || type == 3;
+                                final dateOnly = _formatDateOnly(
+                                    tx['created_timestamp']?.toString());
+                                final mappedTitle = type == 1
+                                    ? (pType == 6
+                                        ? s.get('lblHomecarePackageRefund')
+                                        : s.get('lblAppointmentRefunds'))
+                                    : type == 2
+                                        ? s.get('lblCreditUsed')
+                                        : type == 3
+                                            ? s.get('lblWalletPopUp')
+                                            : (tx['name']?.toString() ?? '');
 
-                            return Card(
-                              color: Colors.white,
-                              child: ListTile(
-                                title: Text(
-                                  mappedTitle,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                subtitle: Text(dateOnly),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '${tx['amount'] ?? 0} ${isCredit ? 'Cr' : 'Dr'}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: isCredit
-                                            ? AppColors.green
-                                            : AppColors.red,
+                                return EvmCard(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              dateOnly,
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.lblBlue,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              mappedTitle,
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 12,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    if (type != 3)
-                                      IconButton(
-                                        icon: const Icon(Icons.info_outline,
-                                            color: AppColors.darkBlue),
-                                        onPressed: () => _showInfoDialog(tx),
+                                      Text(
+                                        '${DateTimeUtils.formatAmount(tx['amount'] ?? 0)} ',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: AppColors.lblBlue,
+                                        ),
                                       ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
+                                      Text(
+                                        isCredit ? 'Cr' : 'Dr',
+                                        style: TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: isCredit
+                                              ? AppColors.green
+                                              : AppColors.red,
+                                        ),
+                                      ),
+                                      if (type != 3) ...[
+                                        const SizedBox(width: 8),
+                                        InkWell(
+                                          onTap: () => _showInfoDialog(tx),
+                                          child: Image.asset(
+                                            'assets/images/ic_info.png',
+                                            width: 20,
+                                            height: 20,
+                                            color: AppColors.lblBlue,
+                                            errorBuilder: (_, __, ___) =>
+                                                const Icon(Icons.info_outline,
+                                                    size: 20,
+                                                    color: AppColors.lblBlue),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

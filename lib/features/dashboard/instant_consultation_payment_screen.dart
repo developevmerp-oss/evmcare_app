@@ -33,7 +33,7 @@ class _InstantConsultationPaymentScreenState
   late int _type;
   late int _specialityId;
   late String _specialityName;
-  late int _fee;
+  late double _fee;
   late int _purchasedPlanLabId;
   late int _membershipPlanId;
 
@@ -43,11 +43,12 @@ class _InstantConsultationPaymentScreenState
   int _selectedReasonId = 0;
   String _selectedReasonText = '';
 
-  int _walletAmount = 0;
+  double _walletAmount = 0;
   int _walletId = 0;
   int _countryId = 1;
+  String _walletCountryName = '';
   bool _useWallet = false;
-  int _finalPayableAmount = 0;
+  double _finalPayableAmount = 0;
   int _paymentSelectionMethod = 1;
 
   late String _slotTimeStr;
@@ -59,7 +60,7 @@ class _InstantConsultationPaymentScreenState
     _type = int.tryParse(b['type']?.toString() ?? '1') ?? 1;
     _specialityId = int.tryParse(b['speciality_id']?.toString() ?? '0') ?? 0;
     _specialityName = b['speciality_name']?.toString() ?? '';
-    _fee = int.tryParse(b['consulting_fees']?.toString() ?? '45') ?? 45;
+    _fee = double.tryParse(b['consulting_fees']?.toString() ?? '45') ?? 45;
     _purchasedPlanLabId =
         int.tryParse(b['purchasedPlanLabId']?.toString() ?? '0') ?? 0;
     _membershipPlanId =
@@ -112,12 +113,20 @@ class _InstantConsultationPaymentScreenState
         body: {'patient_id': AppPreferences.instance.id},
       );
       if (!mounted) return;
-      if (res is Map) {
+      final walletMap = res is Map
+          ? (res['obj'] is Map
+              ? Map<String, dynamic>.from(res['obj'] as Map)
+              : Map<String, dynamic>.from(res))
+          : null;
+      if (walletMap != null) {
         setState(() {
-          _walletAmount = int.tryParse(res['amount']?.toString() ?? '0') ?? 0;
-          _walletId = int.tryParse(res['id']?.toString() ?? '0') ?? 0;
-          _countryId =
-              int.tryParse(res['country_id']?.toString() ?? '1') ?? 1;
+          _walletAmount =
+              double.tryParse(walletMap['amount']?.toString() ?? '0') ?? 0;
+          _walletId = int.tryParse(walletMap['id']?.toString() ?? '0') ?? 0;
+          final parsedCid =
+              int.tryParse(walletMap['country_id']?.toString() ?? '1') ?? 1;
+          _countryId = parsedCid <= 0 ? 1 : parsedCid;
+          _walletCountryName = walletMap['country']?.toString() ?? '';
           _paymentSelectionMethod = _countryId == 1 ? 1 : 3;
           _recomputePayable();
         });
@@ -152,51 +161,12 @@ class _InstantConsultationPaymentScreenState
 
   Future<void> _showPaymentMethodSheet() async {
     if (_useWallet && _finalPayableAmount == 0) return;
-    final s = AppStrings.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              s.get('lblSelectPaymentMethod'),
-              style: const TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (_countryId == 1)
-              ListTile(
-                title: Text(s.get('lblSantimPay')),
-                trailing: _paymentSelectionMethod == 1
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 1);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            if (_countryId == 62 || _countryId == 63)
-              ListTile(
-                title: Text(s.get('lblStripe')),
-                trailing: _paymentSelectionMethod == 3
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 3);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
+    await showEvmPaymentBottomSheet(
+      context,
+      showSantim: _countryId == 1,
+      showStripe: _countryId == 62 || _countryId == 63,
+      selectedMethod: _paymentSelectionMethod,
+      onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
   }
 
@@ -238,9 +208,9 @@ class _InstantConsultationPaymentScreenState
         final bookingId = int.tryParse(obj['id']?.toString() ?? '0') ?? 0;
         final orderId = obj['order_id']?.toString() ?? '0';
         final txAmount =
-            int.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['transaction_amount']?.toString() ?? '0') ?? 0;
 
-        if (txAmount == 0) {
+        if (txAmount <= 0) {
           final prefix =
               _type == 1 ? 'Dr.: ' : (_type == 2 ? 'P.A.: ' : 'N.P.: ');
           Navigator.of(context).pushReplacement(
@@ -301,7 +271,23 @@ class _InstantConsultationPaymentScreenState
               ),
             );
           }
+        } else if (mounted) {
+          final errMsg = (genRes is Map
+                  ? (genRes['obj'] ?? genRes['message'])
+                  : null)
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Unable to initiate payment');
         }
+      } else if (mounted) {
+        final errMsg =
+            (res is Map ? (res['obj'] ?? res['message']) : null)?.toString();
+        showToast(
+            context,
+            (errMsg != null && errMsg.isNotEmpty) ? errMsg : 'Booking failed');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -349,392 +335,273 @@ class _InstantConsultationPaymentScreenState
             ? s.get('lblPhysicianAssignText')
             : s.get('lblNursingAssignText'));
 
+    final walletCountryLabel =
+        '${_walletCountryName.isNotEmpty ? _walletCountryName : (_countryId == 1 ? 'Ethiopia' : '')} ${s.get('lblWallet')}'
+            .trim();
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblBookingOverview'),
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_type == 1 && _specialityName.isNotEmpty) ...[
-                    Text(
-                      '${s.get('lblSelectedSpeciality')} - $_specialityName',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                  Text(
-                    assignText,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.darkBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_doctors.isEmpty)
-                    Card(
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          _type == 1
-                              ? s.get('lblNoDoctorAvailableToast')
-                              : (_type == 2
-                                  ? s.get('lblNoPhysicianAvailableToast')
-                                  : s.get('lblNoNursingAvailableToast')),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblBookingOverview'),
+                onBack: () => Navigator.of(context).pop(),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_type == 1 && _specialityName.isNotEmpty) ...[
+                        Text(
+                          '${s.get('lblSelectedSpeciality')} - $_specialityName',
                           style: const TextStyle(
-                              color: AppColors.red,
-                              fontWeight: FontWeight.w600),
+                            fontFamily: 'Montserrat',
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                      Text(
+                        assignText,
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.greyDark,
                         ),
                       ),
-                    )
-                  else ...[
-                    SizedBox(
-                      height: 112,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _doctors.length,
-                        itemBuilder: (_, i) {
-                          final d = _doctors[i];
-                          final exp =
-                              d['years_of_experience']?.toString() ?? '';
-                          return Container(
-                            width: 230,
-                            margin: const EdgeInsets.only(right: 10),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border:
-                                  Border.all(color: AppColors.blueLightStroke),
+                      const SizedBox(height: 10),
+                      if (_doctors.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            _type == 1
+                                ? s.get('lblNoDoctorAvailableToast')
+                                : (_type == 2
+                                    ? s.get('lblNoPhysicianAvailableToast')
+                                    : s.get('lblNoNursingAvailableToast')),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              color: AppColors.greyDark,
+                              fontWeight: FontWeight.w600,
                             ),
-                            child: Row(
+                          ),
+                        )
+                      else ...[
+                        SizedBox(
+                          height: 104,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _doctors.length,
+                            itemBuilder: (_, i) {
+                              final d = _doctors[i];
+                              final exp =
+                                  d['years_of_experience']?.toString() ?? '';
+                              final prefix = _type == 2
+                                  ? 'P.A.'
+                                  : (_type == 3 ? 'N.P.' : 'Dr.');
+                              return EvmCard(
+                                width: 250,
+                                margin: const EdgeInsets.only(right: 10),
+                                padding: const EdgeInsets.all(10),
+                                child: Row(
+                                  children: [
+                                    AuthNetworkImage(
+                                      endpoint: _type == 2
+                                          ? ApiEndpoints.physicianProfilePic
+                                          : (_type == 3
+                                              ? ApiEndpoints.nursingProfilePic
+                                              : ApiEndpoints.doctorProfilePic),
+                                      queryParams: {
+                                        'userId': d['id'],
+                                        'docType': 'ProfilePic',
+                                      },
+                                      placeholderAsset: _type == 2
+                                          ? 'assets/images/physician_profile.png'
+                                          : (_type == 3
+                                              ? 'assets/images/nursing_profile.png'
+                                              : 'assets/images/doctor_profile.png'),
+                                      width: 56,
+                                      height: 56,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const DashedDividerVertical(height: 70),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '$prefix ${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'
+                                                .trim(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                          Text(
+                                            [
+                                              d['qualification'],
+                                              d['speciality_name'],
+                                            ]
+                                                .where((e) =>
+                                                    e != null &&
+                                                    e.toString().isNotEmpty &&
+                                                    e.toString() != 'null')
+                                                .join(' - '),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: AppColors.lightBlue),
+                                          ),
+                                          if (exp.isNotEmpty && exp != 'null')
+                                            Text(
+                                              '$exp ${s.get('lblExYearDesc')}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontSize: 10,
+                                                  color: AppColors.greyDark),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      // Date/Time bordered card (vertical matching XML)
+                      EvmCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                AuthNetworkImage(
-                                  endpoint: _type == 2
-                                      ? ApiEndpoints.physicianProfilePic
-                                      : (_type == 3
-                                          ? ApiEndpoints.nursingProfilePic
-                                          : ApiEndpoints.doctorProfilePic),
-                                  queryParams: {
-                                    'userId': d['id'],
-                                    'docType': 'ProfilePic',
-                                  },
-                                  placeholderAsset: _type == 2
-                                      ? 'assets/images/physician_profile.png'
-                                      : (_type == 3
-                                          ? 'assets/images/nursing_profile.png'
-                                          : 'assets/images/doctor_profile.png'),
-                                  width: 48,
-                                  height: 48,
-                                  circular: true,
+                                Image.asset(
+                                  'assets/images/ic_timer_black.png',
+                                  width: 20,
+                                  height: 20,
                                 ),
                                 const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Dr. ${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'
-                                            .trim(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                      Text(
-                                        [
-                                          d['qualification'],
-                                          d['speciality_name'],
-                                        ]
-                                            .where((e) =>
-                                                e != null &&
-                                                e.toString().isNotEmpty &&
-                                                e.toString() != 'null')
-                                            .join(' - '),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.lightBlue),
-                                      ),
-                                      if (exp.isNotEmpty && exp != 'null')
-                                        Text(
-                                          '$exp ${s.get('lblExYearDesc')}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                              fontSize: 10,
-                                              color: AppColors.greyDark),
-                                        ),
-                                    ],
+                                Text(
+                                  s.get('lblAppointmentDateTime'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.lblBlue,
                                   ),
                                 ),
                               ],
                             ),
-                          );
+                            const SizedBox(height: 6),
+                            Text(
+                              _slotTimeStr,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.lblBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      // Uncarded Reason for Booking *
+                      RequiredLabel(s.get('lblReasonForBooking')),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<int>(
+                        value: _selectedReasonId,
+                        isExpanded: true,
+                        decoration: evmRoundedInputDecoration(),
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(s.get('lblSelectReason')),
+                          ),
+                          ..._reasons.map((r) {
+                            final id =
+                                int.tryParse(r['id']?.toString() ?? '0') ?? 0;
+                            return DropdownMenuItem(
+                              value: id,
+                              child: Text(r['text']?.toString() ?? ''),
+                            );
+                          }),
+                        ],
+                        onChanged: (v) {
+                          setState(() {
+                            _selectedReasonId = v ?? 0;
+                            _selectedReasonText = _reasons
+                                    .firstWhere(
+                                      (r) =>
+                                          int.tryParse(
+                                              r['id']?.toString() ?? '0') ==
+                                          _selectedReasonId,
+                                      orElse: () => {},
+                                    )['text']
+                                    ?.toString() ??
+                                '';
+                          });
                         },
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Image.asset(
-                            'assets/images/ic_timer_black.png',
-                            width: 22,
-                            height: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.get('lblAppointmentDateTime'),
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppColors.greyDark),
-                                ),
-                                Text(
-                                  _slotTimeStr,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 14),
+                      WalletSelectionCard(
+                        countryLabel: walletCountryLabel,
+                        walletAmount: _walletAmount,
+                        currency: currency,
+                        useWallet: _useWallet,
+                        onChanged: (v) {
+                          setState(() {
+                            _useWallet = v;
+                            _recomputePayable();
+                          });
+                        },
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          RequiredLabel(s.get('lblReasonForBooking')),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<int>(
-                            value: _selectedReasonId,
-                            isExpanded: true,
-                            items: [
-                              DropdownMenuItem(
-                                value: 0,
-                                child: Text(s.get('lblSelectReason')),
-                              ),
-                              ..._reasons.map((r) {
-                                final id =
-                                    int.tryParse(r['id']?.toString() ?? '0') ??
-                                        0;
-                                return DropdownMenuItem(
-                                  value: id,
-                                  child: Text(r['text']?.toString() ?? ''),
-                                );
-                              }),
-                            ],
-                            onChanged: (v) {
-                              setState(() {
-                                _selectedReasonId = v ?? 0;
-                                _selectedReasonText = _reasons
-                                        .firstWhere(
-                                          (r) =>
-                                              int.tryParse(
-                                                  r['id']?.toString() ?? '0') ==
-                                              _selectedReasonId,
-                                          orElse: () => {},
-                                        )['text']
-                                        ?.toString() ??
-                                    '';
-                              });
-                            },
-                          ),
-                        ],
+                      const SizedBox(height: 10),
+                      BillDetailsCard(
+                        feeLabel: s.get('lblConsultationFees'),
+                        feeAmount: _fee,
+                        usedWalletAmount: walletDeduction.toDouble(),
+                        finalPayable: _finalPayableAmount,
+                        currency: currency,
                       ),
-                    ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_countryId == 1 ? 'Ethiopia' : ''} ${s.get('lblWallet')}'
-                                .trim(),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary),
-                          ),
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _useWallet,
-                            onChanged: _walletAmount > 0
-                                ? (v) {
-                                    setState(() {
-                                      _useWallet = v ?? false;
-                                      _recomputePayable();
-                                    });
-                                  }
-                                : null,
-                            title: Text(s.get('lblUseWalletAmount')),
-                            secondary: Text(
-                              '$currency $_walletAmount',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.darkBlue),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.get('lblBillDetails'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(s.get('lblConsultationFees')),
-                              Text('$currency $_fee'),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(s.get('lblWalletAmount')),
-                              Text('- $currency $walletDeduction'),
-                            ],
-                          ),
-                          const Divider(),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                s.get('lblTotalPayable'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              Text(
-                                '$currency $_finalPayableAmount',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: AppColors.green,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+              if (_doctors.isNotEmpty)
+                StickyPayBottomBar(
+                  paymentMethodLabel: payTypeLabel,
+                  onSelectPaymentMethod: _showPaymentMethodSheet,
+                  finalPayable: _finalPayableAmount,
+                  currency: currency,
+                  onPayPressed: _payNow,
+                ),
+            ],
           ),
-          if (_doctors.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 6,
-                      offset: Offset(0, -2)),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: _showPaymentMethodSheet,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('${s.get('lblPayUsing')} ^',
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.greyDark)),
-                          Text(
-                            payTypeLabel,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.darkBlue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: _payNow,
-                        child: Text(
-                          _finalPayableAmount == 0
-                              ? s.get('lblBookNow')
-                              : '$currency $_finalPayableAmount  •  ${s.get('lblPayNow')}',
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );

@@ -304,11 +304,13 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
       canPop: false,
       child: Scaffold(
         body: Container(
+          width: double.infinity,
+          height: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.bottomLeft,
+              end: Alignment.topRight,
             ),
           ),
           child: SafeArea(
@@ -318,110 +320,131 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                   )
                 : Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 28, vertical: 20),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          if (_showMainCard)
-                            Card(
-                              color: Colors.white,
-                              elevation: 6,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Image.asset(
-                                      isSuccess
-                                          ? 'assets/images/gif_right.gif'
-                                          : 'assets/images/gif_cancel.gif',
-                                      width: 110,
-                                      height: 110,
-                                      errorBuilder: (_, __, ___) => Icon(
-                                        isSuccess
-                                            ? Icons.check_circle
-                                            : Icons.cancel,
-                                        size: 88,
-                                        color: isSuccess
-                                            ? AppColors.green
-                                            : AppColors.red,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      _bookingStatusTitle,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontFamily: 'Montserrat',
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: isSuccess
-                                            ? AppColors.green
-                                            : AppColors.red,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    if (_doctorText.isNotEmpty)
-                                      Text(
-                                        _doctorText,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontFamily: 'Montserrat',
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    if (_showAppointmentType) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _appointmentTypeText,
-                                        style: const TextStyle(
-                                          fontFamily: 'Montserrat',
-                                          fontSize: 13,
-                                          color: AppColors.darkBlue,
-                                        ),
-                                      ),
-                                    ],
-                                    if (_showDateLabel &&
-                                        _appointmentDateText.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        '$_dateLabel$_appointmentDateText',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontFamily: 'Montserrat',
-                                          fontSize: 13,
-                                          color: AppColors.greyDark,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                          if (_showMainCard) ...[
+                            Image.asset(
+                              isSuccess
+                                  ? 'assets/images/gif_right.gif'
+                                  : 'assets/images/gif_cancel.gif',
+                              width: 100,
+                              height: 100,
+                              errorBuilder: (_, __, ___) => Icon(
+                                isSuccess
+                                    ? Icons.check_circle
+                                    : Icons.cancel,
+                                size: 96,
+                                color: Colors.white,
                               ),
                             ),
-                          const SizedBox(height: 24),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppColors.primary,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                            const SizedBox(height: 14),
+                            Text(
+                              _bookingStatusTitle,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 50),
+                            if (_doctorText.isNotEmpty)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _doctorText,
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                              onPressed: _onClosePressed,
-                              child: Text(
-                                s.get('lblClose'),
-                                style: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontWeight: FontWeight.bold,
+                            if (_showDateLabel &&
+                                _appointmentDateText.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: RichText(
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: _dateLabel,
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: _appointmentDateText,
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 18,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                              ),
+                            ],
+                            if (_showAppointmentType &&
+                                _appointmentTypeText.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: RichText(
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${s.get('lblAppointmentType')}: ',
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: _appointmentTypeText,
+                                        style: const TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontSize: 18,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                          const SizedBox(height: 36),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 36, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: _onClosePressed,
+                            child: Text(
+                              s.get('lblClose'),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),

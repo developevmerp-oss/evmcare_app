@@ -67,7 +67,7 @@ class _ChooseLanguageScreenState extends State<ChooseLanguageScreen> {
     final isAmharic = context.watch<LocaleProvider>().isAmharic;
 
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
           Positioned(

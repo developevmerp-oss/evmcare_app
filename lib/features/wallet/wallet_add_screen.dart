@@ -5,6 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/payment_service.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../booking/booking_status_screen.dart';
@@ -78,46 +79,12 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
   }
 
   Future<void> _selectPaymentMethod() async {
-    final s = AppStrings.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(s.get('lblSelectPaymentMethod'),
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            if (_selectedCountryId == 1)
-              ListTile(
-                title: Text(s.get('lblSantimPay')),
-                trailing: _paymentSelectionMethod == 1
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 1);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            if (_selectedCountryId == 62 || _selectedCountryId == 63)
-              ListTile(
-                title: Text(s.get('lblStripe')),
-                trailing: _paymentSelectionMethod == 3
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 3);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
+    await showEvmPaymentBottomSheet(
+      context,
+      showSantim: _selectedCountryId == 1,
+      showStripe: _selectedCountryId == 62 || _selectedCountryId == 63,
+      selectedMethod: _paymentSelectionMethod,
+      onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
   }
 
@@ -142,7 +109,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
         final walletId =
             int.tryParse(obj['wallet_id']?.toString() ?? '0') ?? _selectedWalletId;
         final txAmount =
-            int.tryParse(obj['amount']?.toString() ?? '0') ?? 0;
+            double.tryParse(obj['amount']?.toString() ?? '0') ?? 0;
 
         final gateway = _selectedCountryId == 1
             ? (_paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr')
@@ -183,7 +150,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
             );
           } else if (_paymentSelectionMethod == 3) {
             final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount);
+                .presentStripePaymentSheet(amountDollars: txAmount.round());
             if (piId != null && mounted) {
               LoadingDialog.show(context, s.get('lblPleaseWait'));
               await PaymentService.instance.updateStripePayment(
@@ -210,12 +177,34 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
               );
             }
           }
+        } else if (mounted) {
+          final errMsg = (genRes is Map
+                  ? (genRes['obj'] ?? genRes['message'])
+                  : null)
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Unable to initiate payment');
         }
+      } else if (mounted) {
+        final errMsg =
+            (res is Map ? (res['obj'] ?? res['message']) : null)?.toString();
+        showToast(
+            context,
+            (errMsg != null && errMsg.isNotEmpty)
+                ? errMsg
+                : 'Wallet request failed');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -224,31 +213,44 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
     final s = AppStrings.of(context);
     final showPay =
         _selectedWalletId != 0 && _amountCtrl.text.trim().isNotEmpty;
+    final curr = _selectedCountryId == 1 ? s.get('lblETB') : 'USD';
+    final amountVal = double.tryParse(_amountCtrl.text.trim()) ?? 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Column(
+      body: Stack(
         children: [
-          EvmAppHeader(
-            title: s.get('lblAddWalletAmount'),
-            onBack: () => Navigator.of(context).pop(false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+          const EvmPlusRedWatermark(),
+          Column(
+            children: [
+              EvmAppHeader(
+                title: s.get('lblAddWalletAmount'),
+                onBack: () => Navigator.of(context).pop(false),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Text(
+                        s.get('lblAddWalletAmountInto'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
                       Row(
                         children: [
                           Expanded(
                             child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
                               value: false,
                               groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
                               title: Text(s.get('lblMyWallet')),
                               onChanged: (_) {
                                 setState(() => _forFamily = false);
@@ -258,8 +260,10 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                           ),
                           Expanded(
                             child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
                               value: true,
                               groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
                               title: Text(s.get('lblFamilyMember')),
                               onChanged: (_) {
                                 setState(() {
@@ -278,6 +282,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                         DropdownButtonFormField<int>(
                           value: _selectedFamilyPatientId,
                           isExpanded: true,
+                          decoration: evmRoundedInputDecoration(),
                           items: [
                             DropdownMenuItem(
                                 value: 0,
@@ -303,7 +308,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             }
                           },
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                       ],
                       DropdownButtonFormField<int>(
                         value: _wallets.any((w) =>
@@ -312,6 +317,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             ? _selectedWalletId
                             : 0,
                         isExpanded: true,
+                        decoration: evmRoundedInputDecoration(),
                         items: [
                           DropdownMenuItem(
                               value: 0, child: Text(s.get('lblSelectWallet'))),
@@ -321,11 +327,11 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             final cid = int.tryParse(
                                     w['country_id']?.toString() ?? '1') ??
                                 1;
-                            final curr = cid == 1 ? s.get('lblETB') : 'USD';
+                            final wCurr = cid == 1 ? s.get('lblETB') : 'USD';
                             return DropdownMenuItem(
                               value: id,
                               child: Text(
-                                  '${w['country'] ?? ''} - $curr ${w['amount'] ?? 0}'),
+                                  '${w['country'] ?? ''} - $wCurr ${DateTimeUtils.formatAmount(w['amount'])}'),
                             );
                           }),
                         ],
@@ -345,50 +351,40 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                           });
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
+                      Text(
+                        s.get('lblAmount'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       TextField(
                         controller: _amountCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: s.get('lblAmount'),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                        decoration: evmRoundedInputDecoration(
+                          hintText: s.get('lblAmount'),
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
-                      if (showPay) ...[
-                        const SizedBox(height: 14),
-                        ListTile(
-                          title: Text(s.get('lblPayUsing')),
-                          trailing: Text(
-                            _paymentSelectionMethod == 1
-                                ? s.get('lblSantimPay')
-                                : s.get('lblStripe'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.darkBlue,
-                            ),
-                          ),
-                          onTap: _selectPaymentMethod,
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.darkBlue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          onPressed: _payNow,
-                          child: Text(
-                            '${_selectedCountryId == 1 ? s.get('lblETB') : 'USD'} ${_amountCtrl.text.trim()}  ${s.get('lblPayNow')}',
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ),
-            ),
+              if (showPay)
+                StickyPayBottomBar(
+                  paymentMethodLabel: _paymentSelectionMethod == 1
+                      ? s.get('lblSantimPay')
+                      : s.get('lblStripe'),
+                  onSelectPaymentMethod: _selectPaymentMethod,
+                  finalPayable: amountVal,
+                  currency: curr,
+                  onPayPressed: _payNow,
+                ),
+            ],
           ),
         ],
       ),

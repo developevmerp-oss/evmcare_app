@@ -5,8 +5,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../constants/api_endpoints.dart';
 import '../constants/app_colors.dart';
 import '../l10n/app_localizations.dart';
+import '../network/api_client.dart';
 import '../storage/app_preferences.dart';
 import '../utils/date_time_utils.dart';
 import 'chime_service.dart';
@@ -60,7 +62,8 @@ class NotificationService {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit =
+          AndroidInitializationSettings('@drawable/ic_baseline_notifications_24');
       const darwinInit = DarwinInitializationSettings();
       await _localNotifications.initialize(
         const InitializationSettings(android: androidInit, iOS: darwinInit),
@@ -72,6 +75,7 @@ class NotificationService {
               final map = jsonDecode(payload);
               if (map is Map<String, dynamic>) {
                 await _saveNotificationData(map);
+                await _queueOrHandleAlert(map);
               }
             } catch (_) {}
           }
@@ -98,11 +102,21 @@ class NotificationService {
         sound: true,
       );
 
+      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+        if (newToken.isEmpty || AppPreferences.instance.token.isEmpty) return;
+        try {
+          await ApiClient.instance.post(
+            ApiEndpoints.tokenGenerator,
+            body: {'android_token': newToken},
+          );
+        } catch (_) {}
+      });
+
       FirebaseMessaging.onMessage.listen(_onForegroundMessage);
       FirebaseMessaging.onMessageOpenedApp.listen((msg) async {
         await AppPreferences.instance.reload();
         await _saveNotificationData(msg.data);
-        _queueOrHandleAlert(msg.data);
+        await _queueOrHandleAlert(msg.data);
         _handleNotificationTap();
       });
 
@@ -110,7 +124,7 @@ class NotificationService {
       if (initial != null) {
         await AppPreferences.instance.reload();
         await _saveNotificationData(initial.data);
-        _queueOrHandleAlert(initial.data);
+        await _queueOrHandleAlert(initial.data);
         _pendingRoute = routeForType(initial.data['type']?.toString() ?? '');
       } else {
         final launch =
@@ -123,7 +137,7 @@ class NotificationService {
               final map = jsonDecode(payload);
               if (map is Map<String, dynamic>) {
                 await _saveNotificationData(map);
-                _queueOrHandleAlert(map);
+                await _queueOrHandleAlert(map);
               }
             } catch (_) {}
           }
@@ -214,43 +228,60 @@ class NotificationService {
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
     final body = data['msg']?.toString() ?? message.notification?.body ?? '';
+    final displayTitle =
+        title.isEmpty ? 'You have a new notification.' : title;
 
     await AppPreferences.instance.setFirebaseNotificationType(type);
     await AppPreferences.instance.setFirebaseNotificationTitle(title);
 
     if (type == 'Alert') {
+      Map<String, dynamic> dataObj = {};
       try {
-        final dataObj = jsonDecode(data['data']?.toString() ?? '{}')
-            as Map<String, dynamic>;
-        await AppPreferences.instance.setString(
-          _pendingAlertPrefsKey,
-          jsonEncode({
-            'title': title,
-            'msg': body,
-            'web_link': dataObj['web_link']?.toString() ?? '',
-            'created_timestamp': dataObj['created_timestamp']?.toString() ?? '',
-            'urgency_level': dataObj['urgency_level']?.toString() ?? '1',
-          }),
-        );
+        final decoded = jsonDecode(data['data']?.toString() ?? '{}');
+        if (decoded is Map<String, dynamic>) dataObj = decoded;
       } catch (_) {}
+      await AppPreferences.instance.setString(
+        _pendingAlertPrefsKey,
+        jsonEncode({
+          'title': displayTitle,
+          'msg': body,
+          'web_link': dataObj['web_link']?.toString() ?? '',
+          'created_timestamp': dataObj['created_timestamp']?.toString() ?? '',
+          'urgency_level': dataObj['urgency_level']?.toString() ?? '1',
+        }),
+      );
     }
 
     // If backend sent data-only FCM while app is in background/terminated,
     // Android won't auto-display it — match CustomMessagingService.showNotification().
-    if (message.notification == null && (title.isNotEmpty || body.isNotEmpty)) {
+    if (message.notification == null && (displayTitle.isNotEmpty || body.isNotEmpty)) {
       final plugin = FlutterLocalNotificationsPlugin();
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit =
+          AndroidInitializationSettings('@drawable/ic_baseline_notifications_24');
       await plugin.initialize(
         const InitializationSettings(android: androidInit),
       );
+      final channel = AndroidNotificationChannel(
+        channelId,
+        'My Notification Channel',
+        description: 'Description of my notification channel',
+        importance: Importance.high,
+        sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
+        vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
+      );
+      await plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
       await plugin.show(
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
-        title,
+        displayTitle,
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
             channelId,
             'My Notification Channel',
+            icon: '@drawable/ic_baseline_notifications_24',
             importance: Importance.high,
             priority: Priority.high,
             onlyAlertOnce: true,
@@ -282,32 +313,33 @@ class NotificationService {
     await AppPreferences.instance.setFirebaseNotificationTitle(title);
   }
 
-  void _queueOrHandleAlert(Map<String, dynamic> data) {
+  Future<void> _queueOrHandleAlert(Map<String, dynamic> data) async {
     if (data['type']?.toString() != 'Alert') return;
+    Map<String, dynamic> dataObj = {};
     try {
-      final dataObj = jsonDecode(data['data']?.toString() ?? '{}')
-          as Map<String, dynamic>;
-      final title = data['title']?.toString() ?? '';
-      final body = data['msg']?.toString() ?? '';
-      final webLink = dataObj['web_link']?.toString() ?? '';
-      final createdTs = dataObj['created_timestamp']?.toString() ?? '';
-      final urgencyLevel =
-          int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
-      if (navigatorKey?.currentContext != null) {
-        showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
-      } else {
-        AppPreferences.instance.setString(
-          _pendingAlertPrefsKey,
-          jsonEncode({
-            'title': title,
-            'msg': body,
-            'web_link': webLink,
-            'created_timestamp': createdTs,
-            'urgency_level': urgencyLevel,
-          }),
-        );
-      }
+      final decoded = jsonDecode(data['data']?.toString() ?? '{}');
+      if (decoded is Map<String, dynamic>) dataObj = decoded;
     } catch (_) {}
+    final title = data['title']?.toString() ?? 'You have a new notification.';
+    final body = data['msg']?.toString() ?? '';
+    final webLink = dataObj['web_link']?.toString() ?? '';
+    final createdTs = dataObj['created_timestamp']?.toString() ?? '';
+    final urgencyLevel =
+        int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
+    if (navigatorKey?.currentContext != null) {
+      showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
+    } else {
+      await AppPreferences.instance.setString(
+        _pendingAlertPrefsKey,
+        jsonEncode({
+          'title': title,
+          'msg': body,
+          'web_link': webLink,
+          'created_timestamp': createdTs,
+          'urgency_level': urgencyLevel,
+        }),
+      );
+    }
   }
 
   static String routeForType(String type) {
@@ -323,23 +355,26 @@ class NotificationService {
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
     final body = data['msg']?.toString() ?? message.notification?.body ?? '';
+    final displayTitle =
+        title.isEmpty ? 'You have a new notification.' : title;
 
     await _saveNotificationData(data);
 
     if (type == 'Alert') {
+      Map<String, dynamic> dataObj = {};
       try {
-        final dataObj = jsonDecode(data['data']?.toString() ?? '{}')
-            as Map<String, dynamic>;
-        final webLink = dataObj['web_link']?.toString() ?? '';
-        final createdTs = dataObj['created_timestamp']?.toString() ?? '';
-        final urgencyLevel =
-            int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
-        if (navigatorKey?.currentContext != null) {
-          showAlertPopup(title, body, webLink, urgencyLevel, createdTs);
-        } else {
-          await showLocalNotification(title, body, payload: jsonEncode(data));
-        }
+        final decoded = jsonDecode(data['data']?.toString() ?? '{}');
+        if (decoded is Map<String, dynamic>) dataObj = decoded;
       } catch (_) {}
+      final webLink = dataObj['web_link']?.toString() ?? '';
+      final createdTs = dataObj['created_timestamp']?.toString() ?? '';
+      final urgencyLevel =
+          int.tryParse(dataObj['urgency_level']?.toString() ?? '1') ?? 1;
+      if (navigatorKey?.currentContext != null) {
+        showAlertPopup(displayTitle, body, webLink, urgencyLevel, createdTs);
+      } else {
+        await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
+      }
       return;
     }
 
@@ -353,16 +388,16 @@ class NotificationService {
       if (onNavigate != null) {
         onNavigate!('professional_appointments');
       } else {
-        await showLocalNotification(title, body, payload: jsonEncode(data));
+        await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
       }
     } else if (_instTypes.contains(type)) {
       if (onNavigate != null) {
         onNavigate!('institute_appointments');
       } else {
-        await showLocalNotification(title, body, payload: jsonEncode(data));
+        await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
       }
     } else {
-      await showLocalNotification(title, body, payload: jsonEncode(data));
+      await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
     }
   }
 
@@ -390,6 +425,7 @@ class NotificationService {
         android: AndroidNotificationDetails(
           channelId,
           'My Notification Channel',
+          icon: '@drawable/ic_baseline_notifications_24',
           importance: Importance.high,
           priority: Priority.high,
           onlyAlertOnce: true,

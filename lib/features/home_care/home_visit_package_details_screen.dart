@@ -307,7 +307,7 @@ class _HomeVisitPackageDetailsScreenState
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Purchased: ${b['purchased_date'] ?? '-'}',
+                                    '${b['purchased_date'] ?? '-'}',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.black,
@@ -327,7 +327,7 @@ class _HomeVisitPackageDetailsScreenState
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Start: ${b['start_date'] ?? '-'}',
+                                    '${b['start_date'] ?? '-'}',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.black,
@@ -568,9 +568,8 @@ class _HomeVisitPackageDetailsScreenState
                           final canDownload = docId != 0 &&
                               fileName.isNotEmpty &&
                               fileName != 'null';
-                          final ts = DateTimeUtils.utcToEatFormatted(
-                              d['created_timestamp']?.toString(),
-                              outputPattern: 'MM/dd/yyyy');
+                          final ts = DateTimeUtils.formatDateOnly(
+                              d['created_timestamp']?.toString());
                           return EvmCard(
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(14),

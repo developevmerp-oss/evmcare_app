@@ -1098,6 +1098,10 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                           item['years_of_experience'],
                                       'consulting_fees':
                                           item['consulting_fees'],
+                                      'video_consultation_fees':
+                                          item['video_consultation_fees'],
+                                      'in_person_consultation_fees':
+                                          item['in_person_consultation_fees'],
                                       'street': item['street'],
                                       'city': item['city'],
                                       'region': item['region'],
@@ -1296,7 +1300,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                   const SizedBox(width: 6),
                                                   Expanded(
                                                     child: Text(
-                                                      'Video: $curr ${item['video_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
+                                                      'Video: $curr ${DateTimeUtils.formatAmount(item['video_consultation_fees'] ?? item['consulting_fees'] ?? 0)}',
                                                       style: const TextStyle(
                                                         fontSize: 12,
                                                         fontWeight:
@@ -1337,7 +1341,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                   const SizedBox(width: 6),
                                                   Expanded(
                                                     child: Text(
-                                                      'In-Person: $curr ${item['in_person_consultation_fees'] ?? item['consulting_fees'] ?? 0}',
+                                                      'In-Person: $curr ${DateTimeUtils.formatAmount(item['in_person_consultation_fees'] ?? item['consulting_fees'] ?? 0)}',
                                                       style: const TextStyle(
                                                         fontSize: 12,
                                                         fontWeight:
@@ -1519,7 +1523,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                                 const SizedBox(width: 5),
                                                 Expanded(
                                                   child: Text(
-                                                    '$curr ${item['consulting_fees'] ?? item['video_consultation_fees'] ?? 0}',
+                                                    '$curr ${DateTimeUtils.formatAmount(item['consulting_fees'] ?? item['video_consultation_fees'] ?? 0)}',
                                                     style: const TextStyle(
                                                       fontSize: 12,
                                                       fontWeight:

@@ -48,7 +48,7 @@ class _InstantConsultationCountScreenState
       _membershipPlanId =
           int.tryParse(args['membership_plan_id']?.toString() ?? '0') ?? 0;
       _consultingFeesBundle =
-          int.tryParse(args['amount']?.toString() ?? '45') ?? 45;
+          (double.tryParse(args['amount']?.toString() ?? '45') ?? 45).round();
     }
     _loadCounts();
   }

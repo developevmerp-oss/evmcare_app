@@ -206,9 +206,8 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                         final canDownload = docId != 0 &&
                             fileName.isNotEmpty &&
                             fileName != 'null';
-                        final ts = DateTimeUtils.utcToEatFormatted(
-                            d['created_timestamp']?.toString(),
-                            outputPattern: 'MM/dd/yyyy');
+                        final ts = DateTimeUtils.formatDateOnly(
+                            d['created_timestamp']?.toString());
                         return EvmCard(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),

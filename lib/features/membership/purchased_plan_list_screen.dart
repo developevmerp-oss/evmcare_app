@@ -90,16 +90,15 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
                                 final duration = int.tryParse(
                                         p['duration']?.toString() ?? '0') ??
                                     0;
-                                String dateOnly = createdStr.split(' ').first;
+                                final dateOnly =
+                                    DateTimeUtils.formatDateOnly(createdStr);
                                 String expiry = '';
                                 try {
                                   final dt = DateFormat('MM/dd/yyyy', 'en_US')
                                       .parse(dateOnly);
-                                  final expDt = DateTime(
-                                          dt.year, dt.month + duration, dt.day)
-                                      .subtract(const Duration(days: 1));
-                                  expiry = DateFormat('MM/dd/yyyy', 'en_US')
-                                      .format(expDt);
+                                  expiry = DateTimeUtils
+                                      .addMonthsMinusOneDayFormatted(
+                                          dt, duration);
                                 } catch (_) {}
 
                                 return EvmCard(

@@ -398,36 +398,49 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                           circular: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name.isEmpty ? 'Your name' : name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              if (email.isNotEmpty && email != 'null')
-                                Text(email,
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 12)),
-                              if (mobile.isNotEmpty)
-                                Text(mobile,
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 12)),
-                            ],
+                      const SizedBox(height: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            name.isEmpty ? 'Your name' : name,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Montserrat',
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
-                        ),
+                          if (email.isNotEmpty && email != 'null') ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              email,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          if (mobile.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              mobile,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const Divider(
-                          color: AppColors.greyBorder, height: 20, thickness: 1),
+                          color: Colors.white54, height: 22, thickness: 1),
                     ],
                   ),
                 ),
@@ -475,9 +488,10 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                           Icons.inventory_2,
                           s.get('lblMyHomecarePackages'),
                           'PackageBookingHomeCareList'),
-                      _drawerItem(null, Icons.event, s.get('lblEvents'), 'EventList'),
-                      _drawerItem(null, Icons.notifications_active,
-                          s.get('lblAlerts'), 'AlertList'),
+                      _drawerItem('assets/images/side_nav_home_care.png',
+                          Icons.event, s.get('lblEvents'), 'EventList'),
+                      _drawerItem('assets/images/side_nav_home_care.png',
+                          Icons.notifications_active, s.get('lblAlerts'), 'AlertList'),
                       const Divider(color: AppColors.greyBorder, thickness: 0.7),
                       _drawerItem('assets/images/family.png',
                           Icons.family_restroom, s.get('lblFamilyLinking'),
@@ -504,9 +518,19 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                       _drawerItem(
                           null, Icons.settings, s.get('lblSetting'), 'Settings'),
                       ListTile(
-                        leading: const Icon(Icons.logout, color: Colors.white),
-                        title: Text(s.get('Logout'),
-                            style: const TextStyle(color: Colors.white)),
+                        dense: true,
+                        visualDensity: const VisualDensity(vertical: -1),
+                        minLeadingWidth: 26,
+                        horizontalTitleGap: 14,
+                        leading: const Icon(Icons.logout, color: Colors.white, size: 22),
+                        title: Text(
+                          s.get('Logout'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontFamily: 'Montserrat',
+                            fontSize: 13.5,
+                          ),
+                        ),
                         onTap: () {
                           Navigator.of(context).pop();
                           _confirmLogout();
@@ -536,6 +560,10 @@ class _MainDrawerShellState extends State<MainDrawerShell>
   }) {
     final selected = _currentRoute == route;
     return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -1),
+      minLeadingWidth: 26,
+      horizontalTitleGap: 14,
       selected: selected,
       selectedTileColor: Colors.white12,
       leading: iconAsset != null
@@ -545,9 +573,9 @@ class _MainDrawerShellState extends State<MainDrawerShell>
               height: 22,
               color: Colors.white,
               errorBuilder: (_, __, ___) =>
-                  Icon(fallbackIcon, color: Colors.white),
+                  Icon(fallbackIcon, color: Colors.white, size: 22),
             )
-          : Icon(fallbackIcon, color: Colors.white),
+          : Icon(fallbackIcon, color: Colors.white, size: 22),
       title: Text(
         title,
         style: const TextStyle(

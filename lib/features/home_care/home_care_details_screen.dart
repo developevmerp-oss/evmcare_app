@@ -407,12 +407,20 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                                   HomeCarePackageScreen(
                                                 detailsBundle: {
                                                   ...b,
-                                                  'type': 7,
+                                                  'type': _type,
                                                   'id': _id,
+                                                  'country_id':
+                                                      _detail?['country_id'] ??
+                                                          b['country_id'] ??
+                                                          1,
                                                   'name': name,
                                                   'mobile': mobile,
                                                   'email': email,
                                                   'address': address,
+                                                  'institute_subtype_name':
+                                                      subType,
+                                                  'speciality':
+                                                      specList.join(', '),
                                                 },
                                                 onNavigateDestination: widget
                                                     .onNavigateDestination,

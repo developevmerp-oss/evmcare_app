@@ -209,8 +209,20 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     }
 
     final d = widget.detailsBundle ?? widget.appointmentDetailsBundle ?? {};
-    final fee = (slot['consultation_fees']?.toString() ?? '')
-        .replaceAll('.0', '');
+    final slotFeeRaw = slot['consultation_fees']?.toString().trim() ?? '';
+    final fallbackFeeRaw = (_type == 4
+            ? (_videoInPersonType == 2
+                ? (d['in_person_consultation_fees'] ?? d['consulting_fees'])
+                : (d['video_consultation_fees'] ?? d['consulting_fees']))
+            : d['consulting_fees'])
+        ?.toString()
+        .trim();
+    final chosenFeeRaw = (slotFeeRaw.isNotEmpty && slotFeeRaw != 'null')
+        ? slotFeeRaw
+        : (fallbackFeeRaw ?? '');
+    final fee = (chosenFeeRaw.isNotEmpty && chosenFeeRaw != 'null')
+        ? DateTimeUtils.formatAmount(chosenFeeRaw)
+        : '';
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookAppointmentOptionScreen(
@@ -961,8 +973,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               final slot = list[i];
               final st = _resolveStartSlot(slot);
               final timeLabel = DateTimeUtils.slotIndexTo12Hour(st);
-              final fee = (slot['consultation_fees']?.toString() ?? '')
-                  .replaceAll('.0', '');
+              final rawSlotFee = slot['consultation_fees']?.toString().trim() ?? '';
+              final fee = (rawSlotFee.isNotEmpty && rawSlotFee != 'null')
+                  ? DateTimeUtils.formatAmount(rawSlotFee)
+                  : '';
               return InkWell(
                 onTap: () => _onSlotTapped(slot),
                 child: Container(

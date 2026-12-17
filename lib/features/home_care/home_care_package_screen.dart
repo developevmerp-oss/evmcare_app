@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'home_care_booking_screen.dart';
 
@@ -64,7 +65,18 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
     final b = widget.detailsBundle;
     final instName = b['name']?.toString() ?? '';
     final instMobile = b['mobile']?.toString() ?? '';
+    final instEmail = b['email']?.toString() ?? '';
     final instAddr = b['address']?.toString() ?? '';
+    final instSubType = b['institute_subtype_name']?.toString() ?? '';
+    final rawSpec = b['speciality'];
+    final instSpec = rawSpec is List
+        ? rawSpec
+            .map((e) =>
+                (e is Map ? (e['display_name'] ?? e['name']) : e)?.toString() ??
+                '')
+            .where((t) => t.isNotEmpty && t != 'null')
+            .join(', ')
+        : (rawSpec?.toString() ?? '');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -121,7 +133,7 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                     thickness: 1,
                                     color: AppColors.cardStroke,
                                   ),
-                                  Padding(
+                                      Padding(
                                     padding: const EdgeInsets.all(14),
                                     child: Column(
                                       crossAxisAlignment:
@@ -136,31 +148,100 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                             color: AppColors.blue,
                                           ),
                                         ),
-                                        if (instMobile.isNotEmpty &&
-                                            instMobile != 'null') ...[
+                                        if (instSubType.isNotEmpty &&
+                                            instSubType != 'null') ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            instSubType,
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                              color: AppColors.lightBlue,
+                                            ),
+                                          ),
+                                        ],
+                                        if (instSpec.isNotEmpty &&
+                                            instSpec != 'null') ...[
                                           const SizedBox(height: 6),
+                                          Text(
+                                            instSpec,
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                        ],
+                                        if ((instMobile.isNotEmpty &&
+                                                instMobile != 'null') ||
+                                            (instEmail.isNotEmpty &&
+                                                instEmail != 'null')) ...[
+                                          const SizedBox(height: 8),
                                           Row(
                                             children: [
-                                              const CircleIconBadge(
-                                                icon: Icons.call,
-                                                size: 22,
-                                                iconSize: 12,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                instMobile,
-                                                style: const TextStyle(
-                                                  fontSize: 12.5,
-                                                  color: AppColors.lightBlue,
-                                                  fontWeight: FontWeight.w600,
+                                              if (instMobile.isNotEmpty &&
+                                                  instMobile != 'null')
+                                                Expanded(
+                                                  flex: 4,
+                                                  child: Row(
+                                                    children: [
+                                                      const CircleIconBadge(
+                                                        icon: Icons.call,
+                                                        size: 22,
+                                                        iconSize: 12,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Expanded(
+                                                        child: Text(
+                                                          instMobile,
+                                                          style: const TextStyle(
+                                                            fontSize: 12,
+                                                            color: AppColors.blue,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
+                                              if (instEmail.isNotEmpty &&
+                                                  instEmail != 'null')
+                                                Expanded(
+                                                  flex: 6,
+                                                  child: Row(
+                                                    children: [
+                                                      const CircleIconBadge(
+                                                        icon: Icons
+                                                            .email_outlined,
+                                                        size: 22,
+                                                        iconSize: 12,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Expanded(
+                                                        child: Text(
+                                                          instEmail,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 12,
+                                                            color: AppColors.blue,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         ],
                                         if (instAddr.isNotEmpty &&
                                             instAddr != 'null') ...[
-                                          const SizedBox(height: 6),
+                                          const SizedBox(height: 8),
                                           Row(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -176,7 +257,8 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                                   instAddr,
                                                   style: const TextStyle(
                                                     fontSize: 12,
-                                                    color: AppColors.greyDark,
+                                                    color: AppColors.blue,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
                                               ),
@@ -190,36 +272,38 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              const Expanded(
-                                child: Divider(
-                                  thickness: 1,
-                                  color: AppColors.cardStroke,
-                                ),
-                              ),
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 10),
-                                child: Text(
-                                  '${_packages.length} ${s.get('lblPackageAvailable')}',
-                                  style: const TextStyle(
-                                    fontFamily: 'Montserrat',
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.blue,
+                          if (_packages.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Divider(
+                                    thickness: 1,
+                                    color: AppColors.cardStroke,
                                   ),
                                 ),
-                              ),
-                              const Expanded(
-                                child: Divider(
-                                  thickness: 1,
-                                  color: AppColors.cardStroke,
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
+                                  child: Text(
+                                    '${_packages.length} ${s.get('lblPackageAvailable')}',
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.lightBlue,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
+                                const Expanded(
+                                  child: Divider(
+                                    thickness: 1,
+                                    color: AppColors.cardStroke,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 10),
                           if (_packages.isEmpty)
                             Padding(
@@ -230,9 +314,15 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                           ..._packages.map((p) {
                             final pkgId =
                                 int.tryParse(p['id']?.toString() ?? '0') ?? 0;
-                            final price =
-                                int.tryParse(p['price']?.toString() ?? '0') ??
-                                    0;
+                            final rawPrice = (p['price'] ??
+                                    p['package_price'] ??
+                                    0)
+                                .toString()
+                                .replaceAll(',', '')
+                                .trim();
+                            final price = double.tryParse(rawPrice) ?? 0;
+                            final priceLabel =
+                                DateTimeUtils.formatAmount(price);
                             final desc = html_parser
                                     .parse(p['description']?.toString() ?? '')
                                     .body
@@ -266,6 +356,7 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                   dividerColor: Colors.transparent,
                                 ),
                                 child: ExpansionTile(
+                                  initiallyExpanded: true,
                                   tilePadding: const EdgeInsets.symmetric(
                                       horizontal: 14, vertical: 6),
                                   title: Text(
@@ -275,19 +366,27 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                     style: const TextStyle(
                                       fontFamily: 'Montserrat',
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       color: AppColors.blue,
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    p['institute_package_category_name']
-                                            ?.toString() ??
-                                        '',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.lightBlue,
-                                    ),
-                                  ),
+                                  subtitle: (p['institute_package_category_name']
+                                                  ?.toString() ??
+                                              '')
+                                          .isNotEmpty &&
+                                      p['institute_package_category_name']
+                                              .toString() !=
+                                          'null'
+                                      ? Text(
+                                          p['institute_package_category_name']
+                                              .toString(),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.blue,
+                                          ),
+                                        )
+                                      : null,
                                   children: [
                                     Container(
                                       height: 8,
@@ -301,7 +400,7 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                         children: [
                                           ClipRRect(
                                             borderRadius:
-                                                BorderRadius.circular(10),
+                                                BorderRadius.circular(14),
                                             child: AuthNetworkImage(
                                               endpoint:
                                                   ApiEndpoints.homeCareProfilePic,
@@ -316,52 +415,47 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                             ),
                                           ),
                                           if (desc.isNotEmpty) ...[
-                                            const SizedBox(height: 10),
+                                            const SizedBox(height: 12),
                                             Text(
                                               desc,
                                               style: const TextStyle(
                                                   fontSize: 12.5,
-                                                  color: AppColors.black),
+                                                  color: AppColors.blue),
                                             ),
                                           ],
                                           if (bullets.isNotEmpty) ...[
-                                            const SizedBox(height: 8),
-                                            ...bullets
-                                                .map((b) => Text('• ${b.trim()}')),
-                                          ],
-                                          if (docVisits > 0 ||
-                                              paVisits > 0 ||
-                                              npVisits > 0) ...[
                                             const SizedBox(height: 10),
-                                            Container(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                border: Border.all(
-                                                    color:
-                                                        AppColors.cardStroke),
-                                              ),
-                                              child: Column(
-                                                children: [
-                                                  if (docVisits > 0)
-                                                    _visitCountRow(
-                                                        'Doctor Visits',
-                                                        docVisits),
-                                                  if (paVisits > 0)
-                                                    _visitCountRow(
-                                                        'Physician Assistant Visits',
-                                                        paVisits),
-                                                  if (npVisits > 0)
-                                                    _visitCountRow(
-                                                        'Nursing Visits',
-                                                        npVisits),
-                                                ],
-                                              ),
-                                            ),
+                                            ...bullets
+                                                .map((b) => Text('• ${b.trim()}',
+                                                    style: const TextStyle(
+                                                        fontSize: 12.5,
+                                                        color:
+                                                            AppColors.blue))),
+                                          ],
+                                          if (docVisits > 0) ...[
+                                            const SizedBox(height: 8),
+                                            _visitCountRow(
+                                                s.get('lblDoctorVisits'),
+                                                docVisits),
+                                          ],
+                                          if (paVisits > 0) ...[
+                                            const SizedBox(height: 8),
+                                            _visitCountRow(
+                                                s.get(
+                                                    'lblPhysicianAssistantVisits'),
+                                                paVisits),
+                                          ],
+                                          if (npVisits > 0) ...[
+                                            const SizedBox(height: 8),
+                                            _visitCountRow(
+                                                s.get(
+                                                    'lblNursingPractitionerVisits'),
+                                                npVisits),
                                           ],
                                           const SizedBox(height: 14),
                                           EvmGradientButton(
-                                            text: 'ETB $price | Purchase',
+                                            text:
+                                                'ETB $priceLabel | ${s.get('lblPurchase')}',
                                             height: 40,
                                             onPressed: () {
                                               Navigator.of(context).push(
@@ -405,20 +499,30 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
   }
 
   Widget _visitCountRow(String label, int count) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: const BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: AppColors.cardStroke, width: 0.6),
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.cardStroke),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(fontSize: 12.5)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.blue,
+              ),
+            ),
             Text(
               '$count',
               style: const TextStyle(
-                fontWeight: FontWeight.bold,
+                fontFamily: 'Montserrat',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
                 color: AppColors.blue,
               ),
             ),

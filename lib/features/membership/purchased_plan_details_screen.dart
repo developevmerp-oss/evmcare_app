@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 
 /// Exact port of Android `Fragment_Purchased_Plan_Details.java`.
@@ -172,7 +173,7 @@ class _PurchasedPlanDetailsScreenState
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Amount : ${s.get('lblETB')} ${b['amount'] ?? 0}',
+                            'Amount : ${s.get('lblETB')} ${DateTimeUtils.formatAmount(b['amount'] ?? 0)}',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -236,7 +237,7 @@ class _PurchasedPlanDetailsScreenState
                                   args: {
                                     'purchasedPlanLabId': _purchasedId,
                                     'membership_plan_id': _membershipPlanId,
-                                    'amount': b['amount'] ?? 45,
+                                    'amount': 0,
                                   },
                                 );
                               },

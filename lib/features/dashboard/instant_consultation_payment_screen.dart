@@ -66,7 +66,7 @@ class _InstantConsultationPaymentScreenState
     _membershipPlanId =
         int.tryParse(b['membership_plan_id']?.toString() ?? '0') ?? 0;
     _finalPayableAmount = _fee;
-    _slotTimeStr = DateFormat('MM/dd/yyyy hh:mm:ss a').format(DateTime.now());
+    _slotTimeStr = DateFormat('MM/dd/yyyy hh:mm:ss a', 'en_US').format(DateTime.now());
     _loadInitialData();
   }
 

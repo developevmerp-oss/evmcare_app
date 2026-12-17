@@ -57,6 +57,25 @@ void main() {
       expect(DateTimeUtils.currencyForCountryId(62), 'USD');
       expect(DateTimeUtils.currencyForCountryId(63), 'USD');
     });
+
+    test('formats appointment date-times and date-only strings matching Android', () {
+      expect(
+        DateTimeUtils.formatAppointmentDateTime('2026-12-17 15:15:00'),
+        '12/17/2026 03:15 PM',
+      );
+      expect(
+        DateTimeUtils.formatAppointmentDateTime('12-17-2026 03:15:00 PM'),
+        '12/17/2026 03:15 PM',
+      );
+      expect(
+        DateTimeUtils.formatDateOnly('05/10/2026 22:30:00'),
+        '05/10/2026',
+      );
+      expect(
+        DateTimeUtils.addMonthsMinusOneDayFormatted(DateTime(2026, 1, 31), 1),
+        '02/27/2026',
+      );
+    });
   });
 
   group('PaymentService CyberSource HMAC', () {

@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../appointments/bank_list_screen.dart';
@@ -215,13 +216,10 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                 item['cancellation_reason']?.toString() ?? '';
                             final rejectedReason =
                                 item['rejected_reason']?.toString() ?? '';
-                            final pkgPrice =
-                                (item['package_price'] ?? item['price'] ?? 0)
-                                    .toString();
-                            final purchasedDate =
-                                (item['created_timestamp']?.toString() ?? '')
-                                    .split(' ')
-                                    .first;
+                            final pkgPrice = DateTimeUtils.formatAmount(
+                                item['package_price'] ?? item['price'] ?? 0);
+                            final purchasedDate = DateTimeUtils.formatDateOnly(
+                                item['created_timestamp']?.toString());
                             final startDate = _formatStartDate(
                                 item['start_date']?.toString());
                             final phone = item['institute_public_contact_no']
@@ -494,9 +492,9 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                             'patient_address': item[
                                                                 'patient_address'],
                                                             'purchased_date':
-                                                                purchasedDate,
+                                                                '${s.get('lblPurchasedDate')}: $purchasedDate',
                                                             'start_date':
-                                                                startDate,
+                                                                '${s.get('lblStartDate')}: $startDate',
                                                             'cancellation_request_status':
                                                                 cancelReq,
                                                             'cancellation_approval_status':

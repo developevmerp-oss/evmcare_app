@@ -3,6 +3,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../medical_history/medical_history_add_screen.dart';
@@ -191,9 +192,14 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
                                                         ?.toString()
                                                         .isNotEmpty ==
                                                     true
-                                                ? b['home_care_date'].toString()
-                                                : (b['slot_date']?.toString() ??
-                                                    ''),
+                                                ? DateTimeUtils
+                                                    .formatAppointmentDateTime(
+                                                        b['home_care_date']
+                                                            .toString())
+                                                : DateTimeUtils
+                                                    .formatAppointmentDateTime(
+                                                        b['slot_date']
+                                                            ?.toString()),
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
@@ -280,7 +286,9 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
                                         const SizedBox(width: 5),
                                         Expanded(
                                           child: Text(
-                                            b['slot_date'].toString(),
+                                            DateTimeUtils
+                                                .formatAppointmentDateTime(
+                                                    b['slot_date']?.toString()),
                                             style: const TextStyle(fontSize: 12),
                                           ),
                                         ),

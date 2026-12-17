@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'membership_payment_screen.dart';
 
@@ -216,7 +217,7 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                                       CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
-                                                      '${s.get('lblETB')} ${p['amount'] ?? 0}',
+                                                      '${s.get('lblETB')} ${DateTimeUtils.formatAmount(p['amount'] ?? 0)}',
                                                       style: const TextStyle(
                                                         fontFamily: 'Montserrat',
                                                         fontSize: 16,

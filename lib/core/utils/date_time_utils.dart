@@ -45,21 +45,67 @@ class DateTimeUtils {
     return '$hStr:$mStr $amPm';
   }
 
-  /// Parses `"MM/dd/yyyy HH:mm:ss"` or `"yyyy-MM-dd HH:mm:ss"` to `"MM/dd/yyyy hh:mm a"`.
+  /// Parses `"MM/dd/yyyy HH:mm:ss"`, `"yyyy-MM-dd HH:mm:ss"`, etc. to `"MM/dd/yyyy hh:mm a"`.
   static String formatAppointmentDateTime(String? raw) {
     if (raw == null || raw.isEmpty || raw == 'null') return '';
-    for (final pattern in [
-      'MM/dd/yyyy HH:mm:ss',
-      'yyyy-MM-dd HH:mm:ss',
-      'MM-dd-yyyy hh:mm:ss a',
-      'MM-dd-yyyy HH:mm:ss',
-    ]) {
-      try {
-        final dt = DateFormat(pattern, 'en_US').parse(raw);
+    final clean = raw.trim();
+      final dt = _tryParsePatterns(clean, const [
+        'MM/dd/yyyy hh:mm a',
+        'MM-dd-yyyy hh:mm:ss a',
+        'MM/dd/yyyy hh:mm:ss a',
+        'MM/dd/yyyy HH:mm:ss',
+        'M/d/yyyy HH:mm:ss',
+        'MM-dd-yyyy HH:mm:ss',
+        'yyyy-MM-dd HH:mm:ss',
+        "yyyy-MM-dd'T'HH:mm:ss",
+      ]);
+      if (dt != null) {
         return DateFormat('MM/dd/yyyy hh:mm a', 'en_US').format(dt);
+      }
+    return clean;
+  }
+
+  /// Parses date/timestamp without timezone shift and formats as `"MM/dd/yyyy"`, matching Android `SimpleDateFormat("MM/dd/yyyy")`.
+  static String formatDateOnly(String? raw) {
+    if (raw == null || raw.isEmpty || raw == 'null') return '';
+    final clean = raw.trim();
+    final dt = _tryParsePatterns(clean, const [
+      'MM/dd/yyyy HH:mm:ss',
+      'M/d/yyyy HH:mm:ss',
+      'MM/dd/yyyy hh:mm:ss a',
+      'MM-dd-yyyy HH:mm:ss',
+      'MM-dd-yyyy hh:mm:ss a',
+      'yyyy-MM-dd HH:mm:ss',
+      'MM/dd/yyyy',
+      'M/d/yyyy',
+      'MM-dd-yyyy',
+      'yyyy-MM-dd',
+    ]);
+    if (dt != null) {
+      return DateFormat('MM/dd/yyyy', 'en_US').format(dt);
+    }
+    return clean.split(' ').first;
+  }
+
+  static DateTime? _tryParsePatterns(String input, List<String> patterns) {
+    for (final pattern in patterns) {
+      try {
+        return DateFormat(pattern, 'en_US').parseStrict(input);
       } catch (_) {}
     }
-    return raw;
+    return null;
+  }
+
+  /// Mirrors Android `LocalDate.plusMonths(months).minusDays(1)` / `Calendar.add(MONTH, ...)` without day-31 overflow.
+  static String addMonthsMinusOneDayFormatted(DateTime base, int months) {
+    final totalMonths = (base.month - 1) + months;
+    final targetYear = base.year + (totalMonths ~/ 12);
+    final targetMonth = (totalMonths % 12) + 1;
+    final daysInTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final clampedDay = base.day <= daysInTargetMonth ? base.day : daysInTargetMonth;
+    final expiry =
+        DateTime(targetYear, targetMonth, clampedDay).subtract(const Duration(days: 1));
+    return DateFormat('MM/dd/yyyy', 'en_US').format(expiry);
   }
 
   /// Parses UTC `"MM/dd/yyyy HH:mm:ss"` and converts to EAT (`Africa/Addis_Ababa`) `"MM/dd/yyyy hh:mm a"`.
@@ -76,16 +122,20 @@ class DateTimeUtils {
     }
   }
 
-  /// Parses `"MM/dd/yyyy HH:mm:ss"` and adds +3 hours (mirrors Android Calendar.HOUR_OF_DAY + 3).
+  /// Parses `"MM/dd/yyyy HH:mm:ss"` (or `"yyyy-MM-dd HH:mm:ss"`) and adds +3 hours (mirrors Android Calendar.HOUR_OF_DAY + 3).
   static String addThreeHoursFormatted(String? raw) {
     if (raw == null || raw.isEmpty || raw == 'null') return '';
-    try {
-      final dt = DateFormat('MM/dd/yyyy HH:mm:ss', 'en_US').parse(raw);
+    final clean = raw.trim();
+    final dt = _tryParsePatterns(clean, const [
+      'MM/dd/yyyy HH:mm:ss',
+      'M/d/yyyy HH:mm:ss',
+      'yyyy-MM-dd HH:mm:ss',
+    ]);
+    if (dt != null) {
       final shifted = dt.add(const Duration(hours: 3));
       return DateFormat('MM/dd/yyyy hh:mm a', 'en_US').format(shifted);
-    } catch (_) {
-      return raw;
     }
+    return clean;
   }
 
   /// Formats epoch millis in `Africa/Nairobi` to `"MM/dd/yyyy hh:mm a"`.

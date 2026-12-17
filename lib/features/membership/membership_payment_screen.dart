@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../booking/booking_status_screen.dart';
@@ -54,9 +54,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
     _finalPayable = _amount;
 
     final now = DateTime.now();
-    final expiry = DateTime(now.year, now.month + _duration, now.day)
-        .subtract(const Duration(days: 1));
-    _validTill = DateFormat('MM/dd/yyyy').format(expiry);
+    _validTill = DateTimeUtils.addMonthsMinusOneDayFormatted(now, _duration);
 
     _loadWallet();
   }

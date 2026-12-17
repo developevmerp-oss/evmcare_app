@@ -468,7 +468,7 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                                 const SizedBox(width: 5),
                                                 Expanded(
                                                   child: Text(
-                                                    '${b['slot_date'] ?? ''} | $curr ${b['fees'] ?? 0}',
+                                                    '${(b['date_time']?.toString() ?? '').isNotEmpty ? b['date_time'] : DateTimeUtils.formatAppointmentDateTime(b['slot_date']?.toString())} | $curr ${DateTimeUtils.formatAmount(b['fees'] ?? 0)}',
                                                     style: const TextStyle(
                                                       fontSize: 12,
                                                       fontWeight:

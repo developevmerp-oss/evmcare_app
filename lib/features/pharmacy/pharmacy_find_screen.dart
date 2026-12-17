@@ -295,6 +295,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
+                setState(() => _selectedRadius = 0);
                 await AppPreferences.instance.remove('pharmacy_data');
                 await _loadPharmacies(isFirstLoad: true);
               },
@@ -311,6 +312,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                                   const SizedBox(height: 10),
                                   ElevatedButton(
                                     onPressed: () async {
+                                      setState(() => _selectedRadius = 0);
                                       await AppPreferences.instance
                                           .remove('pharmacy_data');
                                       _loadPharmacies(isFirstLoad: true);

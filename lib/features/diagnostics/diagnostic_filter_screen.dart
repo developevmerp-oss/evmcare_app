@@ -14,6 +14,7 @@ class DiagnosticFilterScreen extends StatefulWidget {
   final bool isImaging;
   final List<int>? initialKeys;
   final List<String>? initialValues;
+  final bool fromCenterList;
   final VoidCallback onMenuPressed;
   final VoidCallback? onBack;
   final void Function(String destination, {Map<String, dynamic>? args})
@@ -24,6 +25,7 @@ class DiagnosticFilterScreen extends StatefulWidget {
     required this.isImaging,
     this.initialKeys,
     this.initialValues,
+    this.fromCenterList = false,
     required this.onMenuPressed,
     this.onBack,
     required this.onNavigateDestination,
@@ -169,12 +171,13 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
     }
 
     final hasKeys = widget.initialKeys != null && widget.initialKeys!.isNotEmpty;
-    if (!hasKeys) {
+    final shouldPopToList = widget.fromCenterList || hasKeys;
+    if (!shouldPopToList) {
       await prefs.remove('${_prefix}_selected_radius');
     }
     if (!mounted) return;
 
-    if (hasKeys) {
+    if (shouldPopToList) {
       Navigator.of(context).pop(true);
     } else {
       Navigator.of(context).push(

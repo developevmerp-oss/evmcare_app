@@ -178,13 +178,10 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
 
   void _loadPaymentForm() {
     if (widget.paymentSelectionMethod == 'Santim' ||
-        widget.paymentSelectionMethod == 'Telebirr' ||
-        widget.paymentSelectionMethod == 'Stripe') {
+        widget.paymentSelectionMethod == 'Telebirr') {
       final path = widget.paymentSelectionMethod == 'Santim'
           ? ApiEndpoints.paymentSantim
-          : (widget.paymentSelectionMethod == 'Telebirr'
-              ? ApiEndpoints.paymentWebirr
-              : ApiEndpoints.paymentStripe);
+          : ApiEndpoints.paymentWebirr;
       final actionUrl = '${ApiEndpoints.baseUrl}$path';
       _controller.loadHtmlString(
         _autoSubmitHtml(actionUrl, {'id': '${widget.webIrrId}'}),

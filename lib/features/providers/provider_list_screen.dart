@@ -1138,6 +1138,13 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
+                                        Container(
+                                          width: 3,
+                                          height: 50,
+                                          margin: const EdgeInsets.only(
+                                              right: 6, top: 24),
+                                          color: AppColors.red,
+                                        ),
                                         Stack(
                                           clipBehavior: Clip.none,
                                           alignment: Alignment.bottomCenter,

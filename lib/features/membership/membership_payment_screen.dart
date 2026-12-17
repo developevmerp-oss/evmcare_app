@@ -4,7 +4,6 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
-import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/widgets/circular_loader.dart';
@@ -100,7 +99,6 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
     await showEvmPaymentBottomSheet(
       context,
       showSantim: _countryId == 1,
-      showStripe: _countryId == 62 || _countryId == 63 || _countryId == 64,
       selectedMethod: _paymentSelectionMethod,
       onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
@@ -108,6 +106,10 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
 
   Future<void> _payNow() async {
     final s = AppStrings.of(context);
+    if (_finalPayable > 0 && _countryId != 1) {
+      showToast(context, s.get('lblPleaseSelectPaymentMethod'));
+      return;
+    }
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       final res = await ApiClient.instance.post(
@@ -149,9 +151,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
         }
 
         LoadingDialog.show(context, s.get('lblPleaseWait'));
-        final gateway = _countryId == 1
-            ? (_paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr')
-            : 'Stripe';
+        final gateway = _paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr';
         final genRes = await ApiClient.instance.post(
           ApiEndpoints.paymentTransactionGenerate,
           body: {
@@ -169,7 +169,6 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
             int.tryParse(genRes['response_code']?.toString() ?? '0') == 200) {
           final genObj = Map<String, dynamic>.from(genRes['obj'] as Map);
           final txId = int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
-          final genOrderId = genObj['order_id']?.toString() ?? '';
           if (_paymentSelectionMethod == 1) {
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(
@@ -188,35 +187,6 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
                 (tRes is Map ? tRes['receive_code']?.toString() : null) ?? '';
             if (code.isNotEmpty) {
               await TelebirrService.instance.startPayment(receiveCode: code);
-            }
-          } else if (_paymentSelectionMethod == 3) {
-            final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount.round());
-            if (piId != null && mounted) {
-              LoadingDialog.show(context, s.get('lblPleaseWait'));
-              await PaymentService.instance.updateStripePayment(
-                paymentTransactionId: txId,
-                orderId: genOrderId,
-                traceNumber: piId,
-              );
-              if (!mounted) return;
-              LoadingDialog.hide(context);
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => BookingStatusScreen(
-                    bookingBundle: {
-                      'is_amount_0': true,
-                      'callUpdate': true,
-                      'order_id': genOrderId,
-                      'status': 'success',
-                      'appointment_date': _validTill,
-                      'type': 6,
-                      'provider_name': _title,
-                    },
-                    onNavigateDestination: widget.onNavigateDestination,
-                  ),
-                ),
-              );
             }
           }
         } else if (mounted) {
@@ -273,9 +243,7 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
         _useWallet ? (_amount - _finalPayable).clamp(0, _amount) : 0;
     final payTypeLabel = (_useWallet && _finalPayable == 0)
         ? s.get('lblWallet')
-        : (_paymentSelectionMethod == 1
-            ? s.get('lblSantimPay')
-            : s.get('lblStripe'));
+        : s.get('lblSantimPay');
     final walletLabel = _walletCountryName.isNotEmpty
         ? '$_walletCountryName ${s.get('lblWallet')}'
         : s.get('lblWallet');

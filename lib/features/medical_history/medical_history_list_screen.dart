@@ -162,8 +162,10 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
                                                   item['note']?.toString() ??
                                                       '',
                                                   style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
                                                     fontSize: 12.5,
-                                                    color: AppColors.greyDark,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.lblBlue,
                                                   ),
                                                 ),
                                               ],

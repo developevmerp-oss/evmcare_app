@@ -299,12 +299,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     LoadingDialog.hide(context);
 
     String selectedReason = s.get('lblSelectReason');
-    final reasonItems = <String>[
-      s.get('lblSelectReason'),
-      ...reasons
-          .map((r) => r['text']?.toString() ?? '')
-          .where((t) => t.isNotEmpty),
-    ];
+    final seenReasons = <String>{selectedReason};
+    final reasonItems = <String>[selectedReason];
+    for (final r in reasons) {
+      final t = r['text']?.toString().trim() ?? '';
+      if (t.isNotEmpty && seenReasons.add(t)) {
+        reasonItems.add(t);
+      }
+    }
 
     final confirm = await showDialog<bool>(
       context: context,

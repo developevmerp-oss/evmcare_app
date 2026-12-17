@@ -668,21 +668,25 @@ class _InstituteAppointmentListScreenState
                                                       Row(
                                                         children: [
                                                           const CircleIconBadge(
-                                                            icon: Icons
-                                                                .medical_information_outlined,
-                                                            size: 18,
-                                                            iconSize: 10,
+                                                            asset:
+                                                                'assets/images/ic_dollar.png',
+                                                            fallbackIcon: Icons
+                                                                .attach_money,
+                                                            size: 20,
+                                                            iconSize: 12,
                                                           ),
                                                           const SizedBox(
                                                               width: 5),
                                                           Expanded(
                                                             child: Text(
-                                                              '${s.get('lblInPersonVisit')} • ${s.get('lblETB')} ${DateTimeUtils.formatAmount(item['total_amount'], oneDecimal: true)}',
+                                                              '${s.get('lblConsultationFees')}: ${s.get('lblETB')} ${DateTimeUtils.formatAmount(item['total_amount'], oneDecimal: true)}',
                                                               style:
                                                                   const TextStyle(
+                                                                fontFamily:
+                                                                    'Montserrat',
                                                                 fontSize: 12,
                                                                 color: AppColors
-                                                                    .lightBlue,
+                                                                    .primary,
                                                                 fontWeight:
                                                                     FontWeight
                                                                         .w600,
@@ -691,14 +695,16 @@ class _InstituteAppointmentListScreenState
                                                           ),
                                                         ],
                                                       ),
-                                                      const SizedBox(height: 4),
+                                                      const SizedBox(height: 5),
                                                       Row(
                                                         children: [
                                                           const CircleIconBadge(
-                                                            icon: Icons
+                                                            asset:
+                                                                'assets/images/ic_calendar_tool.png',
+                                                            fallbackIcon: Icons
                                                                 .calendar_today,
-                                                            size: 18,
-                                                            iconSize: 10,
+                                                            size: 20,
+                                                            iconSize: 12,
                                                           ),
                                                           const SizedBox(
                                                               width: 5),
@@ -707,51 +713,19 @@ class _InstituteAppointmentListScreenState
                                                               formattedDate,
                                                               style:
                                                                   const TextStyle(
+                                                                fontFamily:
+                                                                    'Montserrat',
                                                                 fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
                                                                 color: AppColors
-                                                                    .greyDark,
+                                                                    .primary,
                                                               ),
                                                             ),
                                                           ),
                                                         ],
                                                       ),
-                                                      if (_showFamilyBookings ==
-                                                              1 &&
-                                                          patientName
-                                                              .isNotEmpty &&
-                                                          patientName !=
-                                                              'null') ...[
-                                                        const SizedBox(
-                                                            height: 3),
-                                                        Text(
-                                                          '${s.get('lblBookedFor')}: $patientName',
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 11.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      if (isMembership)
-                                                        Padding(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .only(top: 3),
-                                                          child: Text(
-                                                            s.get(
-                                                                'lblBookedviaHealthcarePlan'),
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 11.5,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .bold,
-                                                              color: AppColors
-                                                                  .green,
-                                                            ),
-                                                          ),
-                                                        ),
                                                     ],
                                                   ),
                                                 ),
@@ -759,215 +733,321 @@ class _InstituteAppointmentListScreenState
                                             ),
                                             if (providerAddr.isNotEmpty &&
                                                 providerAddr != 'null') ...[
+                                              const SizedBox(height: 8),
                                               const Divider(
-                                                height: 16,
+                                                height: 1,
                                                 color: AppColors.cardStroke,
                                               ),
-                                              InkWell(
-                                                onTap: (geo.isNotEmpty &&
-                                                        geo != 'null')
-                                                    ? () {
-                                                        final parts =
-                                                            geo.split(',');
-                                                        if (parts.length == 2) {
-                                                          launchUrl(
-                                                            Uri.parse(
-                                                                'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
-                                                            mode: LaunchMode
-                                                                .externalApplication,
-                                                          );
-                                                        }
-                                                      }
-                                                    : null,
-                                                child: Row(
-                                                  children: [
-                                                    Image.asset(
-                                                      'assets/images/map.png',
-                                                      width: 18,
-                                                      height: 18,
-                                                      errorBuilder: (_, __,
-                                                              ___) =>
-                                                          const Icon(Icons.map,
-                                                              size: 18,
-                                                              color: AppColors
-                                                                  .red),
-                                                    ),
-                                                    const SizedBox(width: 6),
-                                                    Expanded(
-                                                      child: Text(
-                                                        providerAddr,
-                                                        style: const TextStyle(
-                                                          fontSize: 12,
-                                                          color: AppColors.blue,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const Divider(
-                                                height: 16,
-                                                color: AppColors.cardStroke,
-                                              ),
-                                            ],
-                                            if (statusBadge != null) ...[
-                                              const SizedBox(height: 6),
-                                              Container(
+                                              Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: statusBadgeColor
-                                                      .withValues(alpha: 0.12),
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  statusBadge,
-                                                  style: TextStyle(
-                                                    color: statusBadgeColor,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
+                                                        vertical: 6),
+                                                child: InkWell(
+                                                  onTap: (geo.isNotEmpty &&
+                                                          geo != 'null')
+                                                      ? () {
+                                                          final parts =
+                                                              geo.split(',');
+                                                          if (parts.length ==
+                                                              2) {
+                                                            launchUrl(
+                                                              Uri.parse(
+                                                                  'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
+                                                              mode: LaunchMode
+                                                                  .externalApplication,
+                                                            );
+                                                          }
+                                                        }
+                                                      : null,
+                                                  child: Row(
+                                                    children: [
+                                                      const CircleIconBadge(
+                                                        asset:
+                                                            'assets/images/ic_location_blue.png',
+                                                        fallbackIcon:
+                                                            Icons.location_on,
+                                                        size: 20,
+                                                        iconSize: 12,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Expanded(
+                                                        child: Text(
+                                                          providerAddr,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontFamily:
+                                                                'Montserrat',
+                                                            fontSize: 12,
+                                                            color: AppColors
+                                                                .primary,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (geo.isNotEmpty &&
+                                                          geo != 'null') ...[
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Image.asset(
+                                                          'assets/images/map.png',
+                                                          width: 18,
+                                                          height: 18,
+                                                          errorBuilder: (_, __,
+                                                                  ___) =>
+                                                              const Icon(
+                                                                  Icons.map,
+                                                                  size: 18,
+                                                                  color: AppColors
+                                                                      .red),
+                                                        ),
+                                                      ],
+                                                    ],
                                                   ),
                                                 ),
                                               ),
+                                              const Divider(
+                                                height: 1,
+                                                color: AppColors.cardStroke,
+                                              ),
                                             ],
+                                            if (cancelReason.isNotEmpty &&
+                                                cancelReason != 'null') ...[
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    top: 8, bottom: 5),
+                                                child: Text(
+                                                  '${s.get('lblReason')} - $cancelReason',
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Divider(
+                                                height: 1,
+                                                color: AppColors.cardStroke,
+                                              ),
+                                            ],
+                                            if (_showFamilyBookings == 1 &&
+                                                patientName.isNotEmpty &&
+                                                patientName != 'null') ...[
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        vertical: 6),
+                                                child: Text(
+                                                  '${s.get('lblBookedFor')}: $patientName',
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Divider(
+                                                height: 1,
+                                                color: AppColors.cardStroke,
+                                              ),
+                                            ],
+                                            const SizedBox(height: 10),
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Text(
+                                                  s.get('lblInPersonVisit'),
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.red,
+                                                  ),
+                                                ),
+                                                if (statusBadge != null)
+                                                  Text(
+                                                    statusBadge,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      color: statusBadgeColor,
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            if (isMembership)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    top: 8),
+                                                child: Text(
+                                                  s.get(
+                                                      'lblBookedviaHealthcarePlan'),
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.lblBlue,
+                                                  ),
+                                                ),
+                                              ),
                                             if (statusBanner != null)
                                               Padding(
                                                 padding: const EdgeInsets.only(
-                                                    top: 6),
+                                                    top: 8),
                                                 child: Text(
                                                   statusBanner,
                                                   style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
                                                     color: AppColors.red,
                                                     fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
+                                                    fontWeight: FontWeight.bold,
                                                   ),
-                                                ),
-                                              ),
-                                            if (cancelReason.isNotEmpty &&
-                                                cancelReason != 'null')
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                    top: 4),
-                                                child: Text(
-                                                  '${s.get('lblReason')}: $cancelReason',
-                                                  style: const TextStyle(
-                                                      fontSize: 12,
-                                                      color:
-                                                          AppColors.greyDark),
                                                 ),
                                               ),
                                             if (refundBanner != null)
                                               Padding(
                                                 padding: const EdgeInsets.only(
-                                                    top: 6),
+                                                    top: 8),
                                                 child: Text(
                                                   refundBanner,
                                                   style: const TextStyle(
-                                                    color: AppColors.green,
+                                                    fontFamily: 'Montserrat',
+                                                    color: AppColors.lblBlue,
                                                     fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
+                                                    fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
                                               ),
-                                            if (showCancel ||
-                                                showReports ||
-                                                showClaim) ...[
+                                            if (showCancel) ...[
                                               const SizedBox(height: 10),
-                                              Wrap(
-                                                spacing: 8,
-                                                runSpacing: 8,
-                                                children: [
-                                                  if (showCancel)
-                                                    ElevatedButton(
-                                                      style: ElevatedButton
-                                                          .styleFrom(
-                                                        backgroundColor:
-                                                            AppColors.red,
-                                                        foregroundColor:
-                                                            Colors.white,
-                                                        shape:
-                                                            RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(10),
-                                                        ),
+                                              SizedBox(
+                                                height: 38,
+                                                child: ElevatedButton(
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.red,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _cancelAppointment(item),
+                                                  child: Text(
+                                                    s
+                                                        .get(
+                                                            'lblCancelAppointment')
+                                                        .toUpperCase(),
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                            if (showReports) ...[
+                                              const SizedBox(height: 10),
+                                              EvmGradientButton(
+                                                text: s.get(isImaging
+                                                    ? 'lblViewImagineCenterReports'
+                                                    : 'lblViewLabReports'),
+                                                uppercase: true,
+                                                height: 38,
+                                                onPressed: () {
+                                                  Navigator.of(context).push(
+                                                    MaterialPageRoute(
+                                                      builder: (_) =>
+                                                          AppointmentReportsScreen(
+                                                        isImaging: isImaging,
+                                                        args: {
+                                                          'id': id,
+                                                          'laboratory_id':
+                                                              providerId,
+                                                          'imaging_center_id':
+                                                              providerId,
+                                                          'laboratory_name': item[
+                                                              'provider_name'],
+                                                          'imagingcenter_name':
+                                                              item[
+                                                                  'provider_name'],
+                                                          'location': item[
+                                                              'provider_address'],
+                                                          'amount': item[
+                                                              'total_amount'],
+                                                          'slot_date':
+                                                              item['slot_date'],
+                                                          'ViewLabReportTitle':
+                                                              s.get(
+                                                                  'lblReports'),
+                                                        },
                                                       ),
-                                                      onPressed: () =>
-                                                          _cancelAppointment(
-                                                              item),
-                                                      child: Text(s.get(
-                                                          'lblCancelAppointment')),
                                                     ),
-                                                  if (showReports)
-                                                    EvmGradientButton(
-                                                      text: s.get(isImaging
-                                                          ? 'lblViewImagineCenterReports'
-                                                          : 'lblViewLabReports'),
-                                                      height: 38,
-                                                      onPressed: () {
-                                                        Navigator.of(context)
-                                                            .push(
-                                                          MaterialPageRoute(
-                                                            builder: (_) =>
-                                                                AppointmentReportsScreen(
-                                                              isImaging:
-                                                                  isImaging,
-                                                              args: {
-                                                                'id': id,
-                                                                'laboratory_id':
-                                                                    providerId,
-                                                                'imaging_center_id':
-                                                                    providerId,
-                                                                'laboratory_name':
-                                                                    item[
-                                                                        'provider_name'],
-                                                                'imagingcenter_name':
-                                                                    item[
-                                                                        'provider_name'],
-                                                                'location': item[
-                                                                    'provider_address'],
-                                                                'amount': item[
-                                                                    'total_amount'],
-                                                                'slot_date': item[
-                                                                    'slot_date'],
-                                                                'ViewLabReportTitle':
-                                                                    s.get(
-                                                                        'lblReports'),
-                                                              },
-                                                            ),
-                                                          ),
-                                                        );
-                                                      },
-                                                    ),
-                                                  if (showClaim)
-                                                    EvmGradientButton(
-                                                      text: s.get(
-                                                          'lblClaimRefund'),
-                                                      height: 38,
-                                                      onPressed: () {
-                                                        setState(() {
-                                                          if (claimOpen) {
-                                                            _openClaimIds
-                                                                .remove(id);
-                                                          } else {
-                                                            _openClaimIds
-                                                                .add(id);
-                                                          }
-                                                        });
-                                                      },
-                                                    ),
-                                                ],
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                            if (showClaim) ...[
+                                              const SizedBox(height: 10),
+                                              EvmGradientButton(
+                                                text: s.get('lblClaimRefund'),
+                                                uppercase: true,
+                                                height: 38,
+                                                onPressed: () {
+                                                  setState(() {
+                                                    if (claimOpen) {
+                                                      _openClaimIds.remove(id);
+                                                    } else {
+                                                      _openClaimIds.add(id);
+                                                    }
+                                                  });
+                                                },
                                               ),
                                             ],
                                             if (showClaim && claimOpen) ...[
-                                              const SizedBox(height: 8),
+                                              const SizedBox(height: 10),
+                                              Text(
+                                                s.get('lblRequestForRefund'),
+                                                style: const TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.lblBlue,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 5),
+                                              const Divider(
+                                                height: 1,
+                                                color: AppColors
+                                                    .lightGreyDashboard,
+                                              ),
+                                              const SizedBox(height: 6),
                                               Row(
                                                 children: [
+                                                  Expanded(
+                                                    child: EvmGradientButton(
+                                                      height: 44,
+                                                      text:
+                                                          '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                      onPressed: () =>
+                                                          _refundToWallet(
+                                                              id, status),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 8),
                                                   Expanded(
                                                     child: EvmGradientButton(
                                                       height: 44,
@@ -1000,17 +1080,6 @@ class _InstituteAppointmentListScreenState
                                                       },
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                  Expanded(
-                                                    child: EvmGradientButton(
-                                                      height: 44,
-                                                      text:
-                                                          '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
-                                                      onPressed: () =>
-                                                          _refundToWallet(
-                                                              id, status),
-                                                    ),
-                                                  ),
                                                 ],
                                               ),
                                             ],
@@ -1019,10 +1088,11 @@ class _InstituteAppointmentListScreenState
                                       ),
                                       Positioned(
                                         top: -2,
-                                        left: 16,
+                                        left: 36,
+                                        right: 36,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 3),
+                                              horizontal: 12, vertical: 5),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFE7E8EC),
                                             borderRadius:
@@ -1030,10 +1100,12 @@ class _InstituteAppointmentListScreenState
                                           ),
                                           child: Text(
                                             providerTypeLabel,
+                                            textAlign: TextAlign.center,
                                             style: const TextStyle(
-                                              fontSize: 10.5,
+                                              fontFamily: 'Montserrat',
+                                              fontSize: 13.5,
                                               fontWeight: FontWeight.bold,
-                                              color: AppColors.blue,
+                                              color: AppColors.lblBlue,
                                             ),
                                           ),
                                         ),

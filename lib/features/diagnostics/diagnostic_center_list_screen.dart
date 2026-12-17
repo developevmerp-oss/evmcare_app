@@ -21,6 +21,7 @@ class DiagnosticCenterListScreen extends StatefulWidget {
   final bool isFromPurchasedPlan;
   final bool fromAppointmentDetail;
   final VoidCallback onMenuPressed;
+  final VoidCallback? onBack;
   final void Function(String destination, {Map<String, dynamic>? args})
       onNavigateDestination;
 
@@ -34,6 +35,7 @@ class DiagnosticCenterListScreen extends StatefulWidget {
     this.isFromPurchasedPlan = false,
     this.fromAppointmentDetail = false,
     required this.onMenuPressed,
+    this.onBack,
     required this.onNavigateDestination,
   });
 
@@ -177,6 +179,7 @@ class _DiagnosticCenterListScreenState
           isImaging: widget.isImaging,
           initialKeys: _activeKeys,
           initialValues: _activeValues,
+          fromCenterList: true,
           onMenuPressed: widget.onMenuPressed,
           onBack: () => Navigator.of(context).pop(false),
           onNavigateDestination: widget.onNavigateDestination,
@@ -219,14 +222,16 @@ class _DiagnosticCenterListScreenState
                 ? s.get('lblImagineCenterListTitle')
                 : s.get('lblLaboratoryListTitle'),
             onMenu: widget.onMenuPressed,
-            onBack: () => Navigator.of(context).pop(),
+            onBack: widget.onBack ?? () => Navigator.of(context).pop(),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.isFromPurchasedPlan && widget.purchasedPlanLabId != 0)
+                if ((widget.isFromPurchasedPlan &&
+                        widget.purchasedPlanLabId != 0) ||
+                    widget.fromAppointmentDetail)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 8),

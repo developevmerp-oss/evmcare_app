@@ -3,12 +3,10 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
-import '../../core/services/payment_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../booking/booking_status_screen.dart';
 import '../booking/payment_webview_screen.dart';
 
 /// Exact port of Android `Fragment_Wallet_List_Add.java`.
@@ -82,7 +80,6 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
     await showEvmPaymentBottomSheet(
       context,
       showSantim: _selectedCountryId == 1,
-      showStripe: _selectedCountryId == 62 || _selectedCountryId == 63,
       selectedMethod: _paymentSelectionMethod,
       onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
@@ -92,6 +89,10 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
     final s = AppStrings.of(context);
     final amountText = _amountCtrl.text.trim();
     if (_selectedWalletId == 0 || amountText.isEmpty) return;
+    if (_selectedCountryId != 1) {
+      showToast(context, s.get('lblPleaseSelectPaymentMethod'));
+      return;
+    }
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
@@ -111,9 +112,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
         final txAmount =
             double.tryParse(obj['amount']?.toString() ?? '0') ?? 0;
 
-        final gateway = _selectedCountryId == 1
-            ? (_paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr')
-            : 'Stripe';
+        final gateway = _paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr';
 
         LoadingDialog.show(context, s.get('lblPleaseWait'));
         final genRes = await ApiClient.instance.post(
@@ -134,7 +133,6 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
           final genObj = Map<String, dynamic>.from(genRes['obj'] as Map);
           final paymentTxId =
               int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
-          final orderId = genObj['order_id']?.toString() ?? '';
 
           if (_paymentSelectionMethod == 1 || _paymentSelectionMethod == 2) {
             Navigator.of(context).pushReplacement(
@@ -148,34 +146,6 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                 ),
               ),
             );
-          } else if (_paymentSelectionMethod == 3) {
-            final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount.round());
-            if (piId != null && mounted) {
-              LoadingDialog.show(context, s.get('lblPleaseWait'));
-              await PaymentService.instance.updateStripePayment(
-                paymentTransactionId: paymentTxId,
-                orderId: orderId,
-                traceNumber: piId,
-              );
-              if (!mounted) return;
-              LoadingDialog.hide(context);
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => BookingStatusScreen(
-                    bookingBundle: {
-                      'is_amount_0': true,
-                      'callUpdate': true,
-                      'order_id': orderId,
-                      'status': 'success',
-                      'type': 7,
-                      'provider_name': ' ',
-                    },
-                    onNavigateDestination: widget.onNavigateDestination,
-                  ),
-                ),
-              );
-            }
           }
         } else if (mounted) {
           final errMsg = (genRes is Map
@@ -346,8 +316,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
                             _selectedCountryId = int.tryParse(
                                     w['country_id']?.toString() ?? '1') ??
                                 1;
-                            _paymentSelectionMethod =
-                                _selectedCountryId == 1 ? 1 : 3;
+                            _paymentSelectionMethod = 1;
                           });
                         },
                       ),
@@ -376,9 +345,7 @@ class _WalletAddScreenState extends State<WalletAddScreen> {
               ),
               if (showPay)
                 StickyPayBottomBar(
-                  paymentMethodLabel: _paymentSelectionMethod == 1
-                      ? s.get('lblSantimPay')
-                      : s.get('lblStripe'),
+                  paymentMethodLabel: s.get('lblSantimPay'),
                   onSelectPaymentMethod: _selectPaymentMethod,
                   finalPayable: amountVal,
                   currency: curr,

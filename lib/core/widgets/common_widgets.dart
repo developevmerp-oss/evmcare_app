@@ -599,6 +599,75 @@ InputDecoration evmRoundedInputDecoration({
   );
 }
 
+/// Exact port of Android `Spinner` with `@drawable/spinner_bg` (1dp `#233861` border,
+/// 10dp radius, `ic_down_arrow_grey` right arrow) and `@drawable/spinner_background_border` popup.
+class EvmSpinnerField<T> extends StatelessWidget {
+  final T? value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final Widget? hint;
+  final double minHeight;
+
+  const EvmSpinnerField({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.hint,
+    this.minHeight = 45,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF233861), width: 1),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            canvasColor: Colors.white,
+          ),
+          child: DropdownButton<T>(
+            value: value,
+            items: items,
+            onChanged: onChanged,
+            hint: hint,
+            isExpanded: true,
+            dropdownColor: Colors.white,
+            elevation: 3,
+            borderRadius: BorderRadius.circular(8),
+            style: const TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: Colors.black,
+            ),
+            icon: Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: Image.asset(
+                'assets/images/ic_down_arrow_grey.png',
+                width: 15,
+                height: 15,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.keyboard_arrow_down,
+                  size: 18,
+                  color: AppColors.greyDark,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Android-parity Wallet selection card (`wallet_solid` left icon, checkbox left, amount right).
 class WalletSelectionCard extends StatelessWidget {
   final String countryLabel;
@@ -949,7 +1018,6 @@ class StickyPayBottomBar extends StatelessWidget {
 Future<void> showEvmPaymentBottomSheet(
   BuildContext context, {
   required bool showSantim,
-  required bool showStripe,
   required int selectedMethod,
   required ValueChanged<int> onSelect,
 }) async {
@@ -1022,43 +1090,6 @@ Future<void> showEvmPaymentBottomSheet(
                 ),
               ),
             ),
-          if (showStripe)
-            InkWell(
-              onTap: () {
-                onSelect(3);
-                Navigator.of(ctx).pop();
-              },
-              child: EvmCard(
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                borderColor:
-                    selectedMethod == 3 ? AppColors.darkBlue : AppColors.cardStroke,
-                child: Row(
-                  children: [
-                    Image.asset(
-                      'assets/images/stripe_logo.png',
-                      width: 32,
-                      height: 32,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.credit_card, color: AppColors.darkBlue),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        s.get('lblStripe'),
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.lblBlue,
-                        ),
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, color: AppColors.greyDark),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
     ),
@@ -1067,6 +1098,7 @@ Future<void> showEvmPaymentBottomSheet(
 
 /// Authenticated network image widget (mirrors `AndroidNetworking.get` + Basic/Bearer headers).
 class AuthNetworkImage extends StatefulWidget {
+  static void clearCache() => _AuthNetworkImageState._memoryCache.clear();
   final String endpoint;
   final Map<String, dynamic>? queryParams;
   final String placeholderAsset;

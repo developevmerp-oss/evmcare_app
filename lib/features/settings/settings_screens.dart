@@ -177,6 +177,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic>? _profile;
   bool _loading = true;
+  int _avatarEpoch = 0;
 
   @override
   void initState() {
@@ -201,6 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() {
           _profile = p;
           _loading = false;
+          _avatarEpoch++;
         });
       }
     } catch (_) {
@@ -256,6 +258,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Center(
                             child: AuthNetworkImage(
+                              key: ValueKey('profile-pic-$_avatarEpoch'),
                               endpoint: ApiEndpoints.getPatientProfile,
                               queryParams: const {'docType': 'ProfilePic'},
                               placeholderAsset: 'assets/images/user_image.jpeg',
@@ -517,6 +520,7 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
           file: _croppedImage!,
           docType: 'ProfilePic',
         );
+        AuthNetworkImage.clearCache();
       }
 
       final payload = Map<String, dynamic>.from(widget.profileObj);
@@ -560,6 +564,10 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.jsonBody?['obj']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -1432,7 +1440,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         showToast(context, res['obj'].toString());
       }
       if (res is Map && res['response_code']?.toString() == '200') {
-        await ApiClient.instance.post(ApiEndpoints.logout, body: {});
+        try {
+          await ApiClient.instance.post(ApiEndpoints.logout, body: {});
+        } catch (_) {}
         try {
           final dir = await getApplicationSupportDirectory();
           final f = File('${dir.path}/LoggedData.txt');
@@ -1452,6 +1462,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.jsonBody?['msg']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 

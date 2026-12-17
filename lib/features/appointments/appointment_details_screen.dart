@@ -126,6 +126,8 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
 
         if (!noMedReq && pharmacyId != 0) {
           await _loadPharmacy(pharmacyId);
+        } else if (mounted) {
+          setState(() => _pharmacy = null);
         }
         await Future.wait([
           _loadLabPrescriptions(apptId),

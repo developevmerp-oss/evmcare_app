@@ -17,33 +17,37 @@ class FamiliesListScreen extends StatefulWidget {
 }
 
 class _FamiliesListScreenState extends State<FamiliesListScreen> {
-  static const List<Map<String, String>> _relations = [
-    {'relation': 'Father', 'corresponding': 'Son/Daughter'},
-    {'relation': 'Mother', 'corresponding': 'Son/Daughter'},
-    {'relation': 'Son', 'corresponding': 'Father/Mother'},
-    {'relation': 'Daughter', 'corresponding': 'Father/Mother'},
-    {'relation': 'Husband', 'corresponding': 'Wife'},
-    {'relation': 'Wife', 'corresponding': 'Husband'},
-    {'relation': 'Brother', 'corresponding': 'Brother/Sister'},
-    {'relation': 'Sister', 'corresponding': 'Brother/Sister'},
-    {'relation': 'Grandfather', 'corresponding': 'Grandchild'},
-    {'relation': 'Grandmother', 'corresponding': 'Grandchild'},
-    {'relation': 'Grandson', 'corresponding': 'Grandparent'},
-    {'relation': 'Granddaughter', 'corresponding': 'Grandparent'},
-    {'relation': 'Uncle', 'corresponding': 'Nephew/Niece'},
-    {'relation': 'Aunt', 'corresponding': 'Nephew/Niece'},
-    {'relation': 'Nephew', 'corresponding': 'Uncle/Aunt'},
-    {'relation': 'Niece', 'corresponding': 'Uncle/Aunt'},
-    {'relation': 'Cousin', 'corresponding': 'Cousin'},
-    {'relation': 'Father-in-law', 'corresponding': 'Son/Daughter-in-law'},
-    {'relation': 'Mother-in-law', 'corresponding': 'Son/Daughter-in-law'},
-    {'relation': 'Son-in-law', 'corresponding': 'Father/Mother-in-law'},
-    {'relation': 'Daughter-in-law', 'corresponding': 'Father/Mother-in-law'},
-    {'relation': 'Brother-in-law', 'corresponding': 'Brother/Sister-in-law'},
-    {'relation': 'Sister-in-law', 'corresponding': 'Brother/Sister-in-law'},
-    {'relation': 'Guardian', 'corresponding': 'Dependent'},
-    {'relation': 'Dependent', 'corresponding': 'Guardian'},
-  ];
+  static const Map<String, List<String>> _relationsMap = {
+    'Son': ['Father', 'Mother'],
+    'Daughter': ['Father', 'Mother'],
+    'Father': ['Son', 'Daughter'],
+    'Mother': ['Son', 'Daughter'],
+    'Grandson': ['Grandfather', 'Grandmother'],
+    'Granddaughter': ['Grandfather', 'Grandmother'],
+    'Grandfather': ['Grandson', 'Granddaughter'],
+    'Grandmother': ['Grandson', 'Granddaughter'],
+    'Brother': ['Brother', 'Sister'],
+    'Sister': ['Brother', 'Sister'],
+    'Uncle': ['Niece', 'Nephew'],
+    'Aunt': ['Niece', 'Nephew'],
+    'Niece': ['Uncle', 'Aunt'],
+    'Nephew': ['Uncle', 'Aunt'],
+    'Cousin': ['Cousin'],
+    'Son-in-law': ['Father-in-law', 'Mother-in-law'],
+    'Daughter-in-law': ['Father-in-law', 'Mother-in-law'],
+    'Father-in-law': ['Son-in-law', 'Daughter-in-law'],
+    'Mother-in-law': ['Son-in-law', 'Daughter-in-law'],
+    'Stepson': ['Stepfather', 'Stepmother'],
+    'Stepdaughter': ['Stepfather', 'Stepmother'],
+    'Stepfather': ['Stepson', 'Stepdaughter'],
+    'Stepmother': ['Stepson', 'Stepdaughter'],
+    'Half-brother': ['Half-brother', 'Half-sister'],
+    'Half-sister': ['Half-brother', 'Half-sister'],
+    'Husband': ['Wife'],
+    'Wife': ['Husband'],
+    'Guardian': ['Dependent'],
+    'Dependent': ['Guardian'],
+  };
 
   List<Map<String, dynamic>> _families = [];
   bool _loading = true;
@@ -79,14 +83,24 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
       final res = await ApiClient.instance.post(endpoint, body: {'id': id});
       if (!mounted) return;
       LoadingDialog.hide(context);
-      if (res is Map && res.containsKey('obj')) {
-        showToast(context, res['obj'].toString());
+      final code = res is Map ? res['response_code']?.toString() : null;
+      if (res is Map && (code == null || code == '200')) {
+        if (res.containsKey('obj')) {
+          showToast(context, res['obj'].toString());
+        }
+        _loadFamilies();
+      } else if (res is Map) {
+        showToast(
+            context, (res['obj'] ?? res['msg'] ?? '').toString());
       }
-      _loadFamilies();
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
-      showToast(context, e.message);
+      showToast(context, e.jsonBody?['obj']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -95,10 +109,7 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
     final nationalIdCtrl = TextEditingController();
     String selectedRel = '';
     String selectedCorr = '';
-    final corrOptions = _relations
-        .map((r) => r['corresponding']!)
-        .toSet()
-        .toList();
+    final relationKeys = _relationsMap.keys.toList();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -161,27 +172,28 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
               DropdownButtonFormField<String>(
                 value: selectedRel.isEmpty ? null : selectedRel,
                 hint: Text(s.get('lblRelation')),
-                items: _relations
-                    .map((r) => DropdownMenuItem(
-                          value: r['relation'],
-                          child: Text(r['relation']!),
+                items: relationKeys
+                    .map((rel) => DropdownMenuItem(
+                          value: rel,
+                          child: Text(rel),
                         ))
                     .toList(),
                 onChanged: (v) {
                   setS(() {
                     selectedRel = v ?? '';
-                    selectedCorr = _relations.firstWhere(
-                      (r) => r['relation'] == selectedRel,
-                      orElse: () => {'corresponding': ''},
-                    )['corresponding']!;
+                    final options = _relationsMap[selectedRel] ?? const [];
+                    selectedCorr = options.isNotEmpty ? options.first : '';
                   });
                 },
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: corrOptions.contains(selectedCorr) ? selectedCorr : null,
+                value: (_relationsMap[selectedRel] ?? const [])
+                        .contains(selectedCorr)
+                    ? selectedCorr
+                    : null,
                 hint: const Text('Corresponding Relation'),
-                items: corrOptions
+                items: (_relationsMap[selectedRel] ?? const <String>[])
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (v) => setS(() => selectedCorr = v ?? ''),
@@ -190,7 +202,8 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () async {
-                  if (selectedRel.trim().isEmpty) {
+                  if (selectedRel.trim().isEmpty ||
+                      selectedCorr.trim().isEmpty) {
                     showToast(ctx, 'Select Relation');
                     return;
                   }
@@ -207,14 +220,26 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                     );
                     if (!mounted) return;
                     LoadingDialog.hide(context);
-                    if (res is Map && res.containsKey('obj')) {
-                      showToast(context, res['obj'].toString());
+                    final code =
+                        res is Map ? res['response_code']?.toString() : null;
+                    if (res is Map && (code == null || code == '200')) {
+                      if (res.containsKey('obj')) {
+                        showToast(context, res['obj'].toString());
+                      }
+                      _loadFamilies();
+                    } else if (res is Map) {
+                      showToast(
+                          context, (res['obj'] ?? res['msg'] ?? '').toString());
                     }
-                    _loadFamilies();
                   } on ApiException catch (e) {
                     if (!mounted) return;
                     LoadingDialog.hide(context);
-                    showToast(context, e.message);
+                    showToast(
+                        context, e.jsonBody?['obj']?.toString() ?? e.message);
+                  } catch (e) {
+                    if (!mounted) return;
+                    LoadingDialog.hide(context);
+                    showToast(context, e.toString());
                   }
                 },
                 child: Container(

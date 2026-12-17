@@ -119,6 +119,10 @@ class _MedicalHistoryAddScreenState extends State<MedicalHistoryAddScreen> {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.jsonBody?['msg']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 

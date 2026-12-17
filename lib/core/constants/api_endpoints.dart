@@ -9,8 +9,8 @@ class ApiEndpoints {
   static const String logout = 'api/v1/patient/logout?platform=android';
   static const String tokenGenerator = 'api/v1/patient/save/androidtoken';
 
-  // Forget Password (note: trailing space kept from Android ApiEndPoint.FORGET_PASSWORD)
-  static const String forgetPassword = 'api/v1/patient/forgotpassword ';
+  // Forget Password
+  static const String forgetPassword = 'api/v1/patient/forgotpassword';
   static const String generateOtpForgetPassword = 'api/v1/patient/otpforforgotpassword';
 
   // Registration

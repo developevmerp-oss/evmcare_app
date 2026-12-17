@@ -379,7 +379,7 @@ class _ProfessionalAppointmentListScreenState
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
-      await ApiClient.instance.post(
+      final res = await ApiClient.instance.post(
         ApiEndpoints.appointmentCancelForAll,
         body: {
           'id': appt['id'],
@@ -389,12 +389,22 @@ class _ProfessionalAppointmentListScreenState
       );
       if (!mounted) return;
       LoadingDialog.hide(context);
-      showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
-      _loadAppointments(isFirstLoad: true);
+      final code = res is Map ? res['response_code']?.toString() : null;
+      if (res is Map && (code == null || code == '200')) {
+        showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
+        _loadAppointments(isFirstLoad: true);
+      } else if (res is Map) {
+        final msg = (res['obj'] ?? res['msg'] ?? '').toString();
+        if (msg.isNotEmpty) showToast(context, msg);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, e.jsonBody?['msg']?.toString() ?? e.message);
+    } catch (e) {
+      if (!mounted) return;
+      LoadingDialog.hide(context);
+      showToast(context, e.toString());
     }
   }
 
@@ -869,16 +879,16 @@ class _ProfessionalAppointmentListScreenState
                                 paymentStatus == 1;
 
                             final consultLabel = followUpNo == 1
-                                ? 'First Follow-up'
+                                ? s.get('lblFirstFollowupConsultation')
                                 : followUpNo == 2
-                                    ? 'Second Follow-up'
+                                    ? s.get('lblSecondFollowupConsultation')
                                     : followUpNo == 3
-                                        ? 'Third Follow-up'
+                                        ? s.get('lblThirdFollowupConsultation')
                                         : pType == 6
-                                            ? 'Free Video Consultation'
+                                            ? s.get('lblFreeVideoConsultation')
                                             : isInstant == 1
                                                 ? s.get('lblInstantConsultation')
-                                                : 'Normal Consultation';
+                                                : s.get('lblNormalConsultation');
 
                             final remSec = _timers[id] ?? 0;
                             final rawTitle = (item['provider_type_title']
@@ -900,36 +910,39 @@ class _ProfessionalAppointmentListScreenState
                                 (remSec ~/ 60).toString().padLeft(2, '0');
                             final ss =
                                 (remSec % 60).toString().padLeft(2, '0');
-                            String? timerMsg;
+                            String? timerPrefix;
+                            String? timerCountdown;
                             if (status == 0 && (approved == 0 || approved == 1)) {
                               if (slotStatus == 0 &&
                                   remSec > 0 &&
                                   isInstant == 0 &&
                                   type == 1) {
-                                timerMsg = approved == 1
-                                    ? '${s.get('lblYourAppointmentWillStartIn')} $mm:$ss ${s.get('lblMins')}'
-                                    : '${s.get('lblWaitingFor')} $providerTypeTitle ${s.get('lblToApproveIn')} $mm:$ss ${s.get('lblMins')}';
+                                timerPrefix = approved == 1
+                                    ? '${s.get('lblYourAppointmentWillStartIn')} '
+                                    : '${s.get('lblWaitingFor')} $providerTypeTitle ${s.get('lblToApproveIn')} ';
+                                timerCountdown =
+                                    '$mm:$ss ${s.get('lblMins')}';
                               } else if (slotStatus == 1 &&
                                   zoomStatus == 0 &&
                                   approved == 1 &&
                                   remSec > 0 &&
                                   type == 1) {
-                                timerMsg =
-                                    '${s.get('lblWaitingFor')} $providerTypeTitle ${s.get('lblToInitiateVideoCall')} $mm:$ss';
+                                timerPrefix =
+                                    '${s.get('lblWaitingFor')} $providerTypeTitle ${s.get('lblToInitiateVideoCall')}';
                               } else if (slotStatus == 1 && zoomStatus == 1) {
-                                timerMsg =
+                                timerPrefix =
                                     '$providerTypeTitle ${s.get('lblHasInitiatedVideoCall')}';
                               } else if (slotStatus == 2 &&
                                   zoomStatus == 0 &&
                                   remSec > 0 &&
                                   isInstant == 0 &&
                                   type == 1) {
-                                timerMsg =
+                                timerPrefix =
                                     '${s.get('lblIfYouDontWantToContinueWaiting')} $providerTypeTitle" ${s.get('lblInNext')} $mm:$ss ${s.get('lblMins')}';
                               } else if (remSec > 0 &&
                                   isInstant == 1 &&
                                   zoomStatus == 0) {
-                                timerMsg =
+                                timerPrefix =
                                     '${s.get('lblYourAppointmentWillStartInApprox')} $mm:$ss ${s.get('lblMins')}';
                               }
                             }
@@ -971,7 +984,7 @@ class _ProfessionalAppointmentListScreenState
                                 ((approved == 0 && slotStatus > 0) ||
                                     (approved == 1 && slotStatus == 3)) &&
                                 (zoomStatus == 0 || zoomStatus == 1)) {
-                              statusBadge = s.get('lblMissed');
+                              statusBadge = s.get('lblAppointmentMissed');
                               statusBadgeColor = AppColors.red;
                             }
                             if (status == 0 &&
@@ -980,7 +993,7 @@ class _ProfessionalAppointmentListScreenState
                                 zoomStatus == 3) {
                               statusBadge =
                                   '${s.get('lblWaitingFor')} $providerTypeTitle ${s.get('lblToComplete')}';
-                              statusBadgeColor = AppColors.orange;
+                              statusBadgeColor = AppColors.red;
                             }
 
                             String? refundBanner;
@@ -1016,11 +1029,23 @@ class _ProfessionalAppointmentListScreenState
                                 item['linked_institute_full_address']
                                         ?.toString() ??
                                     '';
+                            final bookingReason =
+                                item['reason_for_booking']?.toString() ?? '';
                             final cancelReason =
                                 item['reason_for_cancellation']?.toString() ??
                                     '';
                             final patientName =
                                 item['patient_name']?.toString() ?? '';
+                            final bookedByPatientId = int.tryParse(
+                                    item['booked_by_patient_id']?.toString() ??
+                                        '0') ??
+                                0;
+                            final bookedPatientId = int.tryParse(
+                                    item['patient_id']?.toString() ?? '0') ??
+                                0;
+                            final bookedByName =
+                                item['booked_by_patient_name']?.toString() ??
+                                    '';
                             final providerCity =
                                 item['provider_city']?.toString() ?? '';
                             final providerRegion =
@@ -1031,6 +1056,12 @@ class _ProfessionalAppointmentListScreenState
                               providerCity,
                               providerRegion,
                               providerCountry,
+                            ]
+                                .where((e) => e.isNotEmpty && e != 'null')
+                                .join(', ');
+                            final homeCareAddr = [
+                              providerCity,
+                              providerRegion,
                             ]
                                 .where((e) => e.isNotEmpty && e != 'null')
                                 .join(', ');
@@ -1048,6 +1079,14 @@ class _ProfessionalAppointmentListScreenState
                             final pillLabel = pType == 6
                                 ? s.get('lblFreeVideoConsultation')
                                 : '$providerTypeTitle ${s.get('lblAppointment')}';
+                            final showTopStopwatch = type == 1 &&
+                                remSec > 0 &&
+                                status == 0 &&
+                                approved == 1 &&
+                                slotStatus == 1 &&
+                                (zoomStatus == 0 || zoomStatus == 1);
+                            final rawAmountStr =
+                                DateTimeUtils.formatAmount(item['total_amount']);
 
                             return Padding(
                               padding: const EdgeInsets.only(top: 10, bottom: 10),
@@ -1057,15 +1096,43 @@ class _ProfessionalAppointmentListScreenState
                                   EvmCard(
                                     margin: const EdgeInsets.only(top: 10),
                                     padding: const EdgeInsets.fromLTRB(
-                                        14, 22, 14, 14),
+                                        12, 24, 12, 14),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
+                                        if (timerPrefix != null) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 8),
+                                            child: RichText(
+                                              text: TextSpan(
+                                                style: const TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.greyDark,
+                                                ),
+                                                children: [
+                                                  TextSpan(text: timerPrefix),
+                                                  if (timerCountdown != null)
+                                                    TextSpan(
+                                                      text: timerCountdown,
+                                                      style: const TextStyle(
+                                                        color: AppColors.blue,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                         if (pType == 6) ...[
                                           ClipRRect(
                                             borderRadius:
-                                                BorderRadius.circular(10),
+                                                BorderRadius.circular(12),
                                             child: AuthNetworkImage(
                                               endpoint: _picEndpoint(pType),
                                               queryParams: {
@@ -1075,16 +1142,85 @@ class _ProfessionalAppointmentListScreenState
                                               placeholderAsset:
                                                   'assets/images/homecare_default_profile_image.png',
                                               width: double.infinity,
-                                              height: 120,
+                                              height: 150,
                                             ),
                                           ),
-                                          const SizedBox(height: 10),
-                                        ],
-                                        Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            if (pType != 6) ...[
+                                          const SizedBox(height: 6),
+                                          const Divider(
+                                            height: 1,
+                                            color: AppColors.grey,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            item['provider_name']?.toString() ??
+                                                '',
+                                            style: const TextStyle(
+                                              fontFamily: 'Roboto',
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: AppColors.blue,
+                                            ),
+                                          ),
+                                          if (homeCareAddr.isNotEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const CircleIconBadge(
+                                                  asset:
+                                                      'assets/images/ic_location_blue.png',
+                                                  fallbackIcon:
+                                                      Icons.location_on,
+                                                  size: 20,
+                                                  iconSize: 12,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    homeCareAddr,
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Montserrat',
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.primary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              const CircleIconBadge(
+                                                asset:
+                                                    'assets/images/ic_calendar_tool.png',
+                                                fallbackIcon:
+                                                    Icons.calendar_today,
+                                                size: 20,
+                                                iconSize: 12,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  formattedDate,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Montserrat',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ] else
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
                                               ClipRRect(
                                                 borderRadius:
                                                     BorderRadius.circular(12),
@@ -1106,177 +1242,142 @@ class _ProfessionalAppointmentListScreenState
                                               ),
                                               const SizedBox(width: 10),
                                               const DashedDividerVertical(
-                                                  height: 100),
+                                                  height: 112),
                                               const SizedBox(width: 10),
-                                            ],
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    providerId == 0
-                                                        ? '${s.get('lblAwaiting')} $providerTypeTitle ${s.get('lblAllocation')}'
-                                                        : '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
-                                                            .trim(),
-                                                    style: const TextStyle(
-                                                      fontFamily: 'Montserrat',
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      fontSize: 15,
-                                                      color: AppColors.blue,
-                                                    ),
-                                                  ),
-                                                  if (providerId != 0 &&
-                                                      qualSpec.isNotEmpty)
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
                                                     Text(
-                                                      qualSpec,
+                                                      providerId == 0
+                                                          ? '${s.get('lblAwaiting')} $providerTypeTitle ${s.get('lblAllocation')}'
+                                                          : '${item['provider_type_initial'] ?? ''} ${item['provider_name'] ?? ''}'
+                                                              .trim(),
                                                       style: const TextStyle(
+                                                        fontFamily:
+                                                            'Montserrat',
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 14,
+                                                        color: AppColors.blue,
+                                                      ),
+                                                    ),
+                                                    if (providerId != 0 &&
+                                                        qualSpec.isNotEmpty)
+                                                      Text(
+                                                        qualSpec,
+                                                        style: const TextStyle(
+                                                          fontFamily:
+                                                              'Montserrat',
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          color: AppColors
+                                                              .lightBlue,
+                                                        ),
+                                                      ),
+                                                    if (providerId != 0 &&
+                                                        (item['provider_experience']
+                                                                    ?.toString() ??
+                                                                '')
+                                                            .isNotEmpty &&
+                                                        item['provider_experience']
+                                                                .toString() !=
+                                                            'null')
+                                                      Text(
+                                                        '${item['provider_experience']} ${s.get('lblYearsExperience')}...',
+                                                        style: const TextStyle(
+                                                          fontFamily:
+                                                              'Montserrat',
+                                                          fontSize: 12,
+                                                          color: AppColors
+                                                              .greyDark,
+                                                        ),
+                                                      ),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      type == 2
+                                                          ? s.get(
+                                                              'lblInPersonAppointment')
+                                                          : s.get(
+                                                              'lblVideoConsultation'),
+                                                      style: const TextStyle(
+                                                        fontFamily:
+                                                            'Montserrat',
                                                         fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w500,
                                                         color:
                                                             AppColors.lightBlue,
                                                       ),
                                                     ),
-                                                  if (providerId != 0 &&
-                                                      (item['provider_experience']
-                                                                  ?.toString() ??
-                                                              '')
-                                                          .isNotEmpty &&
-                                                      item['provider_experience']
-                                                              .toString() !=
-                                                          'null')
-                                                    Text(
-                                                      '${item['provider_experience']} ${s.get('lblExYearDesc')}',
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        color:
-                                                            AppColors.greyDark,
-                                                      ),
-                                                    ),
-                                                  const SizedBox(height: 4),
-                                                  Row(
-                                                    children: [
-                                                      const CircleIconBadge(
-                                                        icon: Icons
-                                                            .medical_information_outlined,
-                                                        size: 18,
-                                                        iconSize: 10,
-                                                      ),
-                                                      const SizedBox(width: 5),
-                                                      Expanded(
-                                                        child: Text(
-                                                          '$consultLabel • ${type == 2 ? s.get('lblInPersonAppointment') : s.get('lblVideoConsultation')} • ${providerId == 0 ? s.get('lblETB') : curr} ${DateTimeUtils.formatAmount(item['total_amount'])}',
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 11.5,
-                                                            color: AppColors
-                                                                .lightBlue,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Row(
-                                                    children: [
-                                                      const CircleIconBadge(
-                                                        icon: Icons
-                                                            .calendar_today,
-                                                        size: 18,
-                                                        iconSize: 10,
-                                                      ),
-                                                      const SizedBox(width: 5),
-                                                      Expanded(
-                                                        child: Text(
-                                                          formattedDate,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 11.5,
-                                                            color: AppColors
-                                                                .greyDark,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  if (providerAddr.isNotEmpty &&
-                                                      providerId != 0) ...[
-                                                    const SizedBox(height: 4),
-                                                    Row(
-                                                      children: [
-                                                        const CircleIconBadge(
-                                                          icon:
-                                                              Icons.location_on,
-                                                          size: 18,
-                                                          iconSize: 10,
-                                                        ),
-                                                        const SizedBox(
-                                                            width: 5),
-                                                        Expanded(
-                                                          child: Text(
-                                                            providerAddr,
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 11,
-                                                              color: AppColors
-                                                                  .greyDark,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                  if (type == 2 &&
-                                                      linkedInstName
-                                                          .isNotEmpty &&
-                                                      linkedInstName !=
-                                                          'null') ...[
-                                                    const SizedBox(height: 4),
-                                                    InkWell(
-                                                      onTap: (geo.isNotEmpty &&
-                                                              geo != 'null')
-                                                          ? () {
-                                                              final parts = geo
-                                                                  .split(',');
-                                                              if (parts
-                                                                      .length ==
-                                                                  2) {
-                                                                launchUrl(
-                                                                  Uri.parse(
-                                                                      'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
-                                                                  mode: LaunchMode
-                                                                      .externalApplication,
-                                                                );
-                                                              }
-                                                            }
-                                                          : null,
-                                                      child: Row(
+                                                    if (providerAddr
+                                                            .isNotEmpty &&
+                                                        providerId != 0 &&
+                                                        type != 2) ...[
+                                                      const SizedBox(height: 5),
+                                                      Row(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
                                                         children: [
-                                                          Image.asset(
-                                                            'assets/images/map.png',
-                                                            width: 16,
-                                                            height: 16,
-                                                            errorBuilder: (_,
-                                                                    __, ___) =>
-                                                                const Icon(
-                                                              Icons.map,
-                                                              size: 16,
-                                                              color: AppColors
-                                                                  .lightBlue,
-                                                            ),
+                                                          const CircleIconBadge(
+                                                            asset:
+                                                                'assets/images/ic_location_blue.png',
+                                                            fallbackIcon: Icons
+                                                                .location_on,
+                                                            size: 20,
+                                                            iconSize: 12,
                                                           ),
                                                           const SizedBox(
                                                               width: 5),
                                                           Expanded(
                                                             child: Text(
-                                                              '$linkedInstName${linkedInstAddr.isNotEmpty && linkedInstAddr != 'null' ? '\n$linkedInstAddr' : ''}',
+                                                              providerAddr,
                                                               style:
                                                                   const TextStyle(
-                                                                fontSize: 11.5,
+                                                                fontFamily:
+                                                                    'Montserrat',
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
                                                                 color: AppColors
-                                                                    .blue,
+                                                                    .primary,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                    if ((item['total_amount']
+                                                                ?.toString() ??
+                                                            'null') !=
+                                                        'null') ...[
+                                                      const SizedBox(height: 5),
+                                                      Row(
+                                                        children: [
+                                                          const CircleIconBadge(
+                                                            asset:
+                                                                'assets/images/ic_dollar.png',
+                                                            fallbackIcon: Icons
+                                                                .attach_money,
+                                                            size: 20,
+                                                            iconSize: 12,
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 5),
+                                                          Expanded(
+                                                            child: Text(
+                                                              '${s.get('lblConsultationFees')}: ${providerId == 0 ? s.get('lblETB') : curr} $rawAmountStr',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontFamily:
+                                                                    'Montserrat',
+                                                                fontSize: 12,
+                                                                color: AppColors
+                                                                    .primary,
                                                                 fontWeight:
                                                                     FontWeight
                                                                         .w600,
@@ -1285,286 +1386,546 @@ class _ProfessionalAppointmentListScreenState
                                                           ),
                                                         ],
                                                       ),
+                                                    ],
+                                                    const SizedBox(height: 5),
+                                                    Row(
+                                                      children: [
+                                                        const CircleIconBadge(
+                                                          asset:
+                                                              'assets/images/ic_calendar_tool.png',
+                                                          fallbackIcon: Icons
+                                                              .calendar_today,
+                                                          size: 20,
+                                                          iconSize: 12,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 5),
+                                                        Expanded(
+                                                          child: Text(
+                                                            formattedDate,
+                                                            style:
+                                                                const TextStyle(
+                                                              fontFamily:
+                                                                  'Montserrat',
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: AppColors
+                                                                  .primary,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ],
-                                                  if (patientName.isNotEmpty &&
-                                                      patientName != 'null')
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                              top: 3),
-                                                      child: Text(
-                                                        '${_showFamilyBookings == '1' ? s.get('lblBookedFor') : s.get('lblBookedBy')}: $patientName',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        if (type == 2 &&
+                                            ((linkedInstName.isNotEmpty &&
+                                                    linkedInstName != 'null') ||
+                                                (linkedInstAddr.isNotEmpty &&
+                                                    linkedInstAddr !=
+                                                        'null'))) ...[
+                                          const SizedBox(height: 10),
+                                          const Divider(
+                                              height: 1,
+                                              color: AppColors.cardStroke),
+                                          const SizedBox(height: 6),
+                                          InkWell(
+                                            onTap: (geo.isNotEmpty &&
+                                                    geo != 'null')
+                                                ? () {
+                                                    final parts =
+                                                        geo.split(',');
+                                                    if (parts.length == 2) {
+                                                      launchUrl(
+                                                        Uri.parse(
+                                                            'https://maps.google.com/?q=${parts[0].trim()},${parts[1].trim()}'),
+                                                        mode: LaunchMode
+                                                            .externalApplication,
+                                                      );
+                                                    } else {
+                                                      showToast(
+                                                          context,
+                                                          s.get(
+                                                              'lblInvalidLocation'));
+                                                    }
+                                                  }
+                                                : null,
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          const CircleIconBadge(
+                                                            asset:
+                                                                'assets/images/ic_location_blue.png',
+                                                            fallbackIcon: Icons
+                                                                .location_on,
+                                                            size: 20,
+                                                            iconSize: 12,
+                                                          ),
+                                                          const SizedBox(
+                                                              width: 6),
+                                                          Expanded(
+                                                            child: Text(
+                                                              (linkedInstName
+                                                                          .isNotEmpty &&
+                                                                      linkedInstName !=
+                                                                          'null')
+                                                                  ? linkedInstName
+                                                                  : '-',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontFamily:
+                                                                    'Montserrat',
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color: AppColors
+                                                                    .primary,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      const SizedBox(height: 3),
+                                                      Text(
+                                                        (linkedInstAddr
+                                                                    .isNotEmpty &&
+                                                                linkedInstAddr !=
+                                                                    'null')
+                                                            ? linkedInstAddr
+                                                            : '-',
                                                         style: const TextStyle(
-                                                          fontSize: 11.5,
+                                                          fontFamily:
+                                                              'Montserrat',
+                                                          fontSize: 12,
                                                           fontWeight:
                                                               FontWeight.w600,
-                                                          color: AppColors.black,
+                                                          color:
+                                                              AppColors.primary,
                                                         ),
                                                       ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                if (geo.isNotEmpty &&
+                                                    geo != 'null') ...[
+                                                  const SizedBox(width: 8),
+                                                  Image.asset(
+                                                    'assets/images/map.png',
+                                                    width: 20,
+                                                    height: 20,
+                                                    errorBuilder:
+                                                        (_, __, ___) =>
+                                                            const Icon(
+                                                      Icons.map,
+                                                      size: 20,
+                                                      color: AppColors.lightBlue,
                                                     ),
+                                                  ),
                                                 ],
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        if (bookingReason.isNotEmpty &&
+                                            bookingReason != 'null' &&
+                                            pType != 6) ...[
+                                          const SizedBox(height: 10),
+                                          const Divider(
+                                              height: 1,
+                                              color: AppColors.cardStroke),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 6),
+                                            child: Text(
+                                              '${s.get('lblPleaseEnterReasonWithoutStar')}: $bookingReason',
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primary,
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          const Divider(
+                                              height: 1,
+                                              color: AppColors.cardStroke),
+                                        ] else if (pType != 6) ...[
+                                          const SizedBox(height: 8),
+                                          const Divider(
+                                              height: 1,
+                                              color: AppColors.cardStroke),
+                                        ],
+                                        if ((_showFamilyBookings == '1' &&
+                                                patientName.isNotEmpty &&
+                                                patientName != 'null') ||
+                                            (_showFamilyBookings != '1' &&
+                                                bookedPatientId !=
+                                                    bookedByPatientId &&
+                                                bookedByName.isNotEmpty &&
+                                                bookedByName != 'null')) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 6),
+                                            child: Text(
+                                              _showFamilyBookings == '1'
+                                                  ? '${s.get('lblBookedFor')}: $patientName'
+                                                  : '${s.get('lblBookedBy')}: $bookedByName',
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                          ),
+                                          const Divider(
+                                              height: 1,
+                                              color: AppColors.cardStroke),
+                                        ],
                                         if (cancelReason.isNotEmpty &&
                                             cancelReason != 'null')
                                           Padding(
                                             padding:
-                                                const EdgeInsets.only(top: 6),
+                                                const EdgeInsets.only(top: 8),
                                             child: Text(
-                                              '${s.get('lblReason')}: $cancelReason',
+                                              '${s.get('lblReason')} - $cancelReason',
                                               style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppColors.greyDark),
-                                            ),
-                                          ),
-                                        if (statusBadge != null) ...[
-                                          const SizedBox(height: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: statusBadgeColor
-                                                  .withValues(alpha: 0.12),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              statusBadge,
-                                              style: TextStyle(
-                                                color: statusBadgeColor,
+                                                fontFamily: 'Montserrat',
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
+                                                color: AppColors.primary,
                                               ),
                                             ),
                                           ),
-                                        ],
-                                        if (timerMsg != null)
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                consultLabel,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  color: AppColors.lightBlue,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            if (statusBadge != null)
+                                              Text(
+                                                statusBadge,
+                                                style: TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  color: statusBadgeColor,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        if (cancelledBanner != null)
                                           Padding(
                                             padding:
-                                                const EdgeInsets.only(top: 6),
+                                                const EdgeInsets.only(top: 8),
                                             child: Text(
-                                              timerMsg,
+                                              cancelledBanner,
                                               style: const TextStyle(
+                                                fontFamily: 'Montserrat',
                                                 color: AppColors.red,
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
                                               ),
                                             ),
                                           ),
-                                        if (cancelledBanner != null)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 6),
-                                            child: Text(
-                                              cancelledBanner,
-                                              style: const TextStyle(
-                                                color: AppColors.red,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
                                         if (refundBanner != null)
                                           Padding(
                                             padding:
-                                                const EdgeInsets.only(top: 6),
+                                                const EdgeInsets.only(top: 8),
                                             child: Text(
                                               refundBanner,
                                               style: const TextStyle(
-                                                color: AppColors.green,
+                                                fontFamily: 'Montserrat',
+                                                color: AppColors.lblBlue,
                                                 fontSize: 12,
-                                                fontWeight: FontWeight.w600,
+                                                fontWeight: FontWeight.bold,
                                               ),
                                             ),
                                           ),
-                                        if (showJoin ||
-                                            showGrant ||
-                                            showMissed ||
-                                            showCancel ||
-                                            showDetails ||
-                                            showClaim) ...[
+                                        if (showGrant ||
+                                            showJoin ||
+                                            showCancel) ...[
                                           const SizedBox(height: 10),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            children: [
-                                              if (showJoin)
-                                                EvmGradientButton(
-                                                  text: s.get('lblJoinSession'),
-                                                  height: 38,
-                                                  width: 155,
-                                                  onPressed: () =>
-                                                      _joinChime(item),
-                                                ),
-                                              if (showGrant)
-                                                EvmGradientButton(
-                                                  text: s.get(
-                                                      'lblGrantAccessToMedicalRecords'),
-                                                  height: 38,
-                                                  width: 220,
-                                                  onPressed: () {
-                                                    Navigator.of(context).push(
-                                                      MaterialPageRoute(
-                                                        builder: (_) =>
-                                                            GrantMedicalAccessScreen(
-                                                          grantAccessBundle: {
-                                                            'provider_type_title':
-                                                                item[
-                                                                    'provider_type_title'],
-                                                            'provider_type_initial':
-                                                                item[
-                                                                    'provider_type_initial'],
-                                                            'DoctorName': item[
-                                                                'provider_name'],
-                                                            'doctor_id': item[
-                                                                'doctor_id'],
-                                                            'list_id': id,
-                                                            'provider_id':
-                                                                providerId,
-                                                            'type': pType,
-                                                            'city': item[
-                                                                'provider_city'],
-                                                            'region': item[
-                                                                'provider_region'],
-                                                            'home_care_date':
-                                                                formattedDate,
-                                                            'qualification': item[
-                                                                'provider_qualification'],
-                                                            'speciality': item[
-                                                                'provider_speciality'],
-                                                            'slot_date':
-                                                                formattedDate,
-                                                            'Time': timeRange,
-                                                          },
-                                                        ),
+                                          LayoutBuilder(
+                                            builder: (ctx, c) {
+                                              final halfW = (c.maxWidth - 8) / 2;
+                                              return Wrap(
+                                                spacing: 8,
+                                                runSpacing: 8,
+                                                children: [
+                                                  if (showGrant)
+                                                    SizedBox(
+                                                      width: halfW,
+                                                      child: EvmGradientButton(
+                                                        text: s.get(
+                                                            'lblMedicalRecords'),
+                                                        uppercase: true,
+                                                        height: 38,
+                                                        onPressed: () {
+                                                          Navigator.of(context)
+                                                              .push(
+                                                            MaterialPageRoute(
+                                                              builder: (_) =>
+                                                                  GrantMedicalAccessScreen(
+                                                                grantAccessBundle: {
+                                                                  'provider_type_title':
+                                                                      item[
+                                                                          'provider_type_title'],
+                                                                  'provider_type_initial':
+                                                                      item[
+                                                                          'provider_type_initial'],
+                                                                  'DoctorName':
+                                                                      item[
+                                                                          'provider_name'],
+                                                                  'doctor_id': item[
+                                                                      'doctor_id'],
+                                                                  'list_id': id,
+                                                                  'provider_id':
+                                                                      providerId,
+                                                                  'type': pType,
+                                                                  'city': item[
+                                                                      'provider_city'],
+                                                                  'region': item[
+                                                                      'provider_region'],
+                                                                  'home_care_date':
+                                                                      formattedDate,
+                                                                  'qualification':
+                                                                      item[
+                                                                          'provider_qualification'],
+                                                                  'speciality':
+                                                                      item[
+                                                                          'provider_speciality'],
+                                                                  'slot_date':
+                                                                      formattedDate,
+                                                                  'Time':
+                                                                      timeRange,
+                                                                },
+                                                              ),
+                                                            ),
+                                                          );
+                                                        },
                                                       ),
-                                                    );
-                                                  },
-                                                ),
-                                              if (showMissed)
-                                                OutlinedButton(
-                                                  style:
-                                                      OutlinedButton.styleFrom(
-                                                    foregroundColor:
-                                                        AppColors.red,
-                                                    side: const BorderSide(
-                                                        color: AppColors.red),
-                                                  ),
-                                                  onPressed: () =>
-                                                      _markMissed(item),
-                                                  child: Text(
-                                                      '${s.get('lblMarkAsMissedBy')} $providerTypeTitle'),
-                                                ),
-                                              if (showCancel)
-                                                ElevatedButton(
-                                                  style:
-                                                      ElevatedButton.styleFrom(
-                                                    backgroundColor:
-                                                        AppColors.red,
-                                                    foregroundColor:
-                                                        Colors.white,
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              10),
                                                     ),
-                                                  ),
-                                                  onPressed: () =>
-                                                      _cancelAppointment(item),
-                                                  child: Text(s.get(
-                                                      'lblCancelAppointment')),
-                                                ),
-                                              if (showDetails)
-                                                EvmGradientButton(
-                                                  text: s.get('lblViewDetails'),
-                                                  height: 38,
-                                                  onPressed: () {
-                                                    Navigator.of(context).push(
-                                                      MaterialPageRoute(
-                                                        builder: (_) =>
-                                                            AppointmentDetailsScreen(
-                                                          appointmentDetailsBundle:
-                                                              {
-                                                            'list_id': id,
-                                                            'provider_id':
-                                                                providerId,
-                                                            'follow_up_appointment_no':
-                                                                followUpNo,
-                                                            'type': pType,
-                                                            'country_id': item[
-                                                                    'country_id'] ??
-                                                                natId,
-                                                            'region_id': item[
-                                                                'region_id'],
-                                                            'city_id':
-                                                                item['city_id'],
-                                                            'nationality_id':
-                                                                natId,
-                                                            'DoctorName': item[
-                                                                'provider_name'],
-                                                            'speciality': item[
-                                                                'provider_speciality'],
-                                                            'qualification': item[
-                                                                'provider_qualification'],
-                                                            'experience': item[
-                                                                'provider_experience'],
-                                                            'slot_date': item[
-                                                                'slot_date'],
-                                                            'date_time':
-                                                                formattedDate,
-                                                            'home_care_date':
-                                                                formattedDate,
-                                                            'Time': timeRange,
-                                                            'fees': item[
-                                                                'total_amount'],
-                                                            'city': item[
-                                                                'provider_city'],
-                                                            'region': item[
-                                                                'provider_region'],
-                                                            'country': item[
-                                                                'provider_country'],
-                                                            'provider_type_title':
-                                                                item[
-                                                                    'provider_type_title'],
-                                                            'provider_type_initial':
-                                                                item[
-                                                                    'provider_type_initial'],
-                                                          },
-                                                          onNavigateDestination:
-                                                              widget
-                                                                  .onNavigateDestination,
+                                                  if (showJoin)
+                                                    SizedBox(
+                                                      width: halfW,
+                                                      child: EvmGradientButton(
+                                                        text: s.get(
+                                                            'lblJoinSession'),
+                                                        uppercase: true,
+                                                        height: 38,
+                                                        onPressed: () =>
+                                                            _joinChime(item),
+                                                      ),
+                                                    ),
+                                                  if (showCancel)
+                                                    SizedBox(
+                                                      width: halfW,
+                                                      height: 38,
+                                                      child: ElevatedButton(
+                                                        style: ElevatedButton
+                                                            .styleFrom(
+                                                          backgroundColor:
+                                                              AppColors.red,
+                                                          foregroundColor:
+                                                              Colors.white,
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 8),
+                                                          shape:
+                                                              RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        10),
+                                                          ),
+                                                        ),
+                                                        onPressed: () =>
+                                                            _cancelAppointment(
+                                                                item),
+                                                        child: Text(
+                                                          s
+                                                              .get(
+                                                                  'lblCancelAppointment')
+                                                              .toUpperCase(),
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontFamily:
+                                                                'Montserrat',
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
                                                         ),
                                                       ),
-                                                    );
-                                                  },
+                                                    ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                        if (showMissed) ...[
+                                          const SizedBox(height: 10),
+                                          SizedBox(
+                                            height: 38,
+                                            child: ElevatedButton(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: AppColors.red,
+                                                foregroundColor: Colors.white,
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
                                                 ),
-                                              if (showClaim)
-                                                EvmGradientButton(
-                                                  text:
-                                                      s.get('lblClaimRefund'),
-                                                  height: 38,
-                                                  onPressed: () {
-                                                    setState(() {
-                                                      if (claimOpen) {
-                                                        _openClaimIds
-                                                            .remove(id);
-                                                      } else {
-                                                        _openClaimIds.add(id);
-                                                      }
-                                                    });
-                                                  },
+                                              ),
+                                              onPressed: () =>
+                                                  _markMissed(item),
+                                              child: Text(
+                                                '${s.get('lblMarkAsMissedBy')} $providerTypeTitle'
+                                                    .toUpperCase(),
+                                                style: const TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
                                                 ),
-                                            ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (showDetails) ...[
+                                          const SizedBox(height: 10),
+                                          EvmGradientButton(
+                                            text: s.get('lblViewDetails'),
+                                            uppercase: true,
+                                            height: 38,
+                                            onPressed: () {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      AppointmentDetailsScreen(
+                                                    appointmentDetailsBundle: {
+                                                      'list_id': id,
+                                                      'provider_id': providerId,
+                                                      'follow_up_appointment_no':
+                                                          followUpNo,
+                                                      'type': pType,
+                                                      'country_id':
+                                                          item['country_id'] ??
+                                                              natId,
+                                                      'region_id':
+                                                          item['region_id'],
+                                                      'city_id':
+                                                          item['city_id'],
+                                                      'nationality_id': natId,
+                                                      'DoctorName':
+                                                          item['provider_name'],
+                                                      'speciality': item[
+                                                          'provider_speciality'],
+                                                      'qualification': item[
+                                                          'provider_qualification'],
+                                                      'experience': item[
+                                                          'provider_experience'],
+                                                      'slot_date':
+                                                          item['slot_date'],
+                                                      'date_time':
+                                                          formattedDate,
+                                                      'home_care_date':
+                                                          formattedDate,
+                                                      'Time': timeRange,
+                                                      'fees':
+                                                          item['total_amount'],
+                                                      'city':
+                                                          item['provider_city'],
+                                                      'region': item[
+                                                          'provider_region'],
+                                                      'country': item[
+                                                          'provider_country'],
+                                                      'provider_type_title': item[
+                                                          'provider_type_title'],
+                                                      'provider_type_initial': item[
+                                                          'provider_type_initial'],
+                                                    },
+                                                    onNavigateDestination: widget
+                                                        .onNavigateDestination,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                        if (showClaim) ...[
+                                          const SizedBox(height: 10),
+                                          EvmGradientButton(
+                                            text: s.get('lblClaimRefund'),
+                                            uppercase: true,
+                                            height: 38,
+                                            onPressed: () {
+                                              setState(() {
+                                                if (claimOpen) {
+                                                  _openClaimIds.remove(id);
+                                                } else {
+                                                  _openClaimIds.add(id);
+                                                }
+                                              });
+                                            },
                                           ),
                                         ],
                                         if (showClaim && claimOpen) ...[
-                                          const SizedBox(height: 8),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            s.get('lblRequestForRefund'),
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.lblBlue,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 5),
+                                          const Divider(
+                                            height: 1,
+                                            color: AppColors.lightGreyDashboard,
+                                          ),
+                                          const SizedBox(height: 6),
                                           Row(
                                             children: [
+                                              Expanded(
+                                                child: EvmGradientButton(
+                                                  height: 44,
+                                                  text:
+                                                      '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                  onPressed: () =>
+                                                      _refundToWallet(
+                                                          id, status),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
                                               Expanded(
                                                 child: EvmGradientButton(
                                                   height: 44,
@@ -1594,17 +1955,6 @@ class _ProfessionalAppointmentListScreenState
                                                   },
                                                 ),
                                               ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: EvmGradientButton(
-                                                  height: 44,
-                                                  text:
-                                                      '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
-                                                  onPressed: () =>
-                                                      _refundToWallet(
-                                                          id, status),
-                                                ),
-                                              ),
                                             ],
                                           ),
                                         ],
@@ -1613,49 +1963,57 @@ class _ProfessionalAppointmentListScreenState
                                   ),
                                   Positioned(
                                     top: -2,
-                                    left: 16,
+                                    left: 26,
+                                    right: 26,
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 3),
+                                          horizontal: 12, vertical: 5),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFE7E8EC),
                                         borderRadius: BorderRadius.circular(15),
                                       ),
                                       child: Row(
-                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment: showTopStopwatch
+                                            ? MainAxisAlignment.spaceBetween
+                                            : MainAxisAlignment.center,
                                         children: [
-                                          Text(
-                                            pillLabel,
-                                            style: const TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.blue,
-                                            ),
-                                          ),
-                                          if (remSec > 0 &&
-                                              status == 0 &&
-                                              (approved == 0 ||
-                                                  approved == 1)) ...[
-                                            const SizedBox(width: 6),
-                                            Image.asset(
-                                              'assets/images/stopwatch.png',
-                                              width: 13,
-                                              height: 13,
-                                              errorBuilder: (_, __, ___) =>
-                                                  const Icon(Icons.timer,
-                                                      size: 13,
-                                                      color: AppColors.blue),
-                                            ),
-                                            const SizedBox(width: 3),
-                                            Text(
-                                              '$mm:$ss',
+                                          Flexible(
+                                            child: Text(
+                                              pillLabel,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                color: AppColors.red,
-                                                fontSize: 11,
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 13.5,
                                                 fontWeight: FontWeight.bold,
+                                                color: AppColors.lblBlue,
                                               ),
                                             ),
-                                          ],
+                                          ),
+                                          if (showTopStopwatch)
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Image.asset(
+                                                  'assets/images/stopwatch.png',
+                                                  width: 24,
+                                                  height: 24,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(Icons.timer,
+                                                          size: 20,
+                                                          color:
+                                                              AppColors.blue),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  '$mm:$ss',
+                                                  style: const TextStyle(
+                                                    color: AppColors.blue,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                         ],
                                       ),
                                     ),

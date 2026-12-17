@@ -57,6 +57,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
   late String _currentRoute;
   Map<String, dynamic>? _currentArgs;
   int _navEpoch = 0;
+  int _avatarEpoch = 0;
   DateTime? _lastBackPressed;
 
   @override
@@ -240,6 +241,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
           fromAppointmentDetail:
               _currentArgs?['fromAppointmentDetail'] == true,
           onMenuPressed: _openDrawer,
+          onBack: () => _navigate('DashboardNew'),
           onNavigateDestination: _navigate,
         );
       case 'ImagineCenterFilter':
@@ -267,6 +269,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
           fromAppointmentDetail:
               _currentArgs?['fromAppointmentDetail'] == true,
           onMenuPressed: _openDrawer,
+          onBack: () => _navigate('DashboardNew'),
           onNavigateDestination: _navigate,
         );
       case 'HomeCareList':
@@ -320,7 +323,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       case 'Settings':
         return SettingsScreen(
           onMenuPressed: _openDrawer,
-          onProfileUpdated: () => setState(() {}),
+          onProfileUpdated: () => setState(() => _avatarEpoch++),
         );
       case 'GrantAccess':
         return GrantMedicalAccessScreen(
@@ -386,6 +389,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                           border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         child: AuthNetworkImage(
+                          key: ValueKey('drawer-pic-$_avatarEpoch'),
                           endpoint: ApiEndpoints.getPatientProfile,
                           queryParams: const {'docType': 'ProfilePic'},
                           placeholderAsset: 'assets/images/user_image.jpeg',

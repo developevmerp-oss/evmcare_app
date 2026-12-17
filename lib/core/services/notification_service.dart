@@ -27,6 +27,27 @@ class NotificationService {
 
   static const String channelId = 'evmcare_high_channel';
   static const String _pendingAlertPrefsKey = 'pending_alert_popup_payload';
+  static const String _lastDedupSigKey = 'last_fcm_dedup_sig';
+  static const String _lastDedupTsKey = 'last_fcm_dedup_ts';
+
+  static bool _isDuplicatePush(RemoteMessage message, String title, String body) {
+    final msgId = message.messageId ?? '';
+    final txtSig = 'txt:${message.data['type'] ?? ''}|$title|$body';
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final prevId = AppPreferences.instance.getString('${_lastDedupSigKey}_id');
+    final prevTxt = AppPreferences.instance.getString(_lastDedupSigKey);
+    final prevTs = AppPreferences.instance.getInt(_lastDedupTsKey, 0);
+    if ((nowMs - prevTs).abs() < 15000 &&
+        ((msgId.isNotEmpty && msgId == prevId) || txtSig == prevTxt)) {
+      return true;
+    }
+    if (msgId.isNotEmpty) {
+      AppPreferences.instance.setString('${_lastDedupSigKey}_id', msgId);
+    }
+    AppPreferences.instance.setString(_lastDedupSigKey, txtSig);
+    AppPreferences.instance.setInt(_lastDedupTsKey, nowMs);
+    return false;
+  }
 
   static const Set<String> _profTypes = {
     'DA:Confirmed', 'DA:Joined', 'DA:Cancelled', 'DA:Missed', 'IDA:Confirmed', 'DA:Completed',
@@ -242,6 +263,9 @@ class NotificationService {
     final displayTitle =
         title.isEmpty ? 'You have a new notification.' : title;
 
+    await AppPreferences.instance.reload();
+    if (_isDuplicatePush(message, displayTitle, body)) return;
+
     await AppPreferences.instance.setFirebaseNotificationType(type);
     await AppPreferences.instance.setFirebaseNotificationTitle(title);
 
@@ -370,6 +394,8 @@ class NotificationService {
     final body = data['msg']?.toString() ?? message.notification?.body ?? '';
     final displayTitle =
         title.isEmpty ? 'You have a new notification.' : title;
+
+    if (_isDuplicatePush(message, displayTitle, body)) return;
 
     await _saveNotificationData(data);
 

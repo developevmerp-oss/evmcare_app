@@ -193,7 +193,11 @@ class _ProviderFilterScreenState extends State<ProviderFilterScreen> {
           Column(
             children: [
               EvmAppHeader(
-                title: s.get('lblFilterDoctor'),
+                title: widget.providerType == 2
+                    ? s.get('lblFilterPhysician')
+                    : (widget.providerType == 3
+                        ? s.get('lblFilterNursing')
+                        : s.get('lblFilterDoctor')),
                 onBack: () => Navigator.of(context).pop(false),
                 rightText: s.get('lblClearFilter'),
                 onRightText: _clearFilter,

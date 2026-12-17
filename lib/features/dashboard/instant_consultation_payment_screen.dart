@@ -155,7 +155,7 @@ class _InstantConsultationPaymentScreenState
       _finalPayableAmount = (_fee - _walletAmount).clamp(0, _fee);
     } else {
       _finalPayableAmount = _fee;
-      _paymentSelectionMethod = _countryId == 1 ? 1 : 3;
+      _paymentSelectionMethod = 1;
     }
   }
 
@@ -164,7 +164,6 @@ class _InstantConsultationPaymentScreenState
     await showEvmPaymentBottomSheet(
       context,
       showSantim: _countryId == 1,
-      showStripe: _countryId == 62 || _countryId == 63,
       selectedMethod: _paymentSelectionMethod,
       onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
@@ -174,6 +173,10 @@ class _InstantConsultationPaymentScreenState
     final s = AppStrings.of(context);
     if (_selectedReasonId == 0) {
       showToast(context, s.get('lblPleaseEnterReason'));
+      return;
+    }
+    if (_finalPayableAmount > 0 && _countryId != 1) {
+      showToast(context, s.get('lblPleaseSelectPaymentMethod'));
       return;
     }
 
@@ -240,10 +243,7 @@ class _InstantConsultationPaymentScreenState
         final itemName = _type == 1
             ? 'Doctor Appointment'
             : (_type == 2 ? 'Physician Appointment' : 'Nursing Appointment');
-        String gateway = 'Stripe';
-        if (_countryId == 1) {
-          gateway = _paymentSelectionMethod == 1 ? 'santim_pay' : 'WeBirr';
-        }
+        final gateway = _paymentSelectionMethod == 1 ? 'santim_pay' : 'WeBirr';
         final genRes = await ApiClient.instance.post(
           ApiEndpoints.paymentTransactionGenerate,
           body: {
@@ -326,9 +326,7 @@ class _InstantConsultationPaymentScreenState
         _useWallet ? (_fee - _finalPayableAmount).clamp(0, _fee) : 0;
     final payTypeLabel = (_useWallet && _finalPayableAmount == 0)
         ? s.get('lblWallet')
-        : (_paymentSelectionMethod == 1
-            ? s.get('lblSantimPay')
-            : s.get('lblStripe'));
+        : s.get('lblSantimPay');
     final assignText = _type == 1
         ? s.get('lblDoctorAssignText')
         : (_type == 2
@@ -529,13 +527,19 @@ class _InstantConsultationPaymentScreenState
                         ),
                       ),
                       const SizedBox(height: 14),
-                      // Uncarded Reason for Booking *
-                      RequiredLabel(s.get('lblReasonForBooking')),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<int>(
+                      // Uncarded Reason for Booking (`tv_reason_for_booking` + `SpReasonForBooking`)
+                      Text(
+                        s.get('lblPleaseEnterReasonWithoutStar'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.blue,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      EvmSpinnerField<int>(
                         value: _selectedReasonId,
-                        isExpanded: true,
-                        decoration: evmRoundedInputDecoration(),
                         items: [
                           DropdownMenuItem(
                             value: 0,

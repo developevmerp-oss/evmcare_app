@@ -3,7 +3,6 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
-import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -190,6 +189,9 @@ class _DiagnosticBookingOptionScreenState
                 ? 'Imaging Center Appointment'
                 : 'Laboratory Appointment',
             'item_type': 5,
+            'item_price': _totalPrice,
+            'quantity': 1,
+            'amount': _totalPrice,
             'membership_plan_purchased_id': _purchasedPlanLabId,
             'membership_plan_id': _membershipPlanId,
             'test_category_ids': _testCategoryIds,
@@ -202,13 +204,24 @@ class _DiagnosticBookingOptionScreenState
         );
         if (!mounted) return;
         LoadingDialog.hide(context);
-        if (genRes is Map &&
-            int.tryParse(genRes['response_code']?.toString() ?? '0') == 200) {
+        if (genRes is Map) {
           final obj = genRes['obj'];
-          final status = obj is Map ? (obj['status']?.toString() ?? '') : '';
-          if (status == 'ACCEPT' || obj is Map) {
+          final status = obj is Map
+              ? (obj['status']?.toString() ?? '')
+              : (genRes['status']?.toString() ?? '');
+          final respCode =
+              int.tryParse(genRes['response_code']?.toString() ?? '0') ?? 0;
+          if (status == 'ACCEPT' || (respCode == 200 && obj is Map)) {
             widget.onNavigateDestination('InstituteAppointmentList');
+            return;
           }
+          final errMsg = (genRes['obj'] ?? genRes['message'] ?? genRes['msg'])
+              ?.toString();
+          showToast(
+              context,
+              (errMsg != null && errMsg.isNotEmpty)
+                  ? errMsg
+                  : 'Booking failed');
         }
         return;
       }
@@ -286,7 +299,6 @@ class _DiagnosticBookingOptionScreenState
           final genObj = Map<String, dynamic>.from(genRes['obj'] as Map);
           final paymentTxId =
               int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
-          final genOrderId = genObj['order_id']?.toString() ?? '';
 
           if (_paymentSelectionMethod == 1) {
             Navigator.of(context).push(
@@ -308,32 +320,6 @@ class _DiagnosticBookingOptionScreenState
                 (tRes is Map ? tRes['receive_code']?.toString() : null) ?? '';
             if (code.isNotEmpty) {
               await TelebirrService.instance.startPayment(receiveCode: code);
-            }
-          } else if (_paymentSelectionMethod == 3) {
-            final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount.round());
-            if (piId != null && mounted) {
-              await PaymentService.instance.updateStripePayment(
-                paymentTransactionId: paymentTxId,
-                orderId: genOrderId,
-                traceNumber: piId,
-              );
-              if (!mounted) return;
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => BookingStatusScreen(
-                    bookingBundle: {
-                      'is_amount_0': true,
-                      'callUpdate': true,
-                      'order_id': genOrderId,
-                      'status': 'success',
-                      'type': 7,
-                      'provider_name': 'Wallet Top-Up',
-                    },
-                    onNavigateDestination: widget.onNavigateDestination,
-                  ),
-                ),
-              );
             }
           }
         } else if (mounted) {
@@ -750,7 +736,6 @@ class _DiagnosticBookingOptionScreenState
                   await showEvmPaymentBottomSheet(
                     context,
                     showSantim: true,
-                    showStripe: false,
                     selectedMethod: _paymentSelectionMethod,
                     onSelect: (m) =>
                         setState(() => _paymentSelectionMethod = m),

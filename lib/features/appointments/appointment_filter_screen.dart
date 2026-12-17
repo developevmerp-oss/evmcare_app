@@ -25,6 +25,7 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
   String _fromDate = 'From Date';
   String _toDate = 'To Date';
   final Set<String> _selectedTypes = {};
+  bool _wasCleared = false;
 
   @override
   void initState() {
@@ -100,10 +101,12 @@ class _AppointmentFilterScreenState extends State<AppointmentFilterScreen> {
             children: [
               EvmAppHeader(
                 title: s.get('lblFilters'),
-                onBack: () => Navigator.of(context).pop(widget.existingFilter),
+                onBack: () => Navigator.of(context).pop(
+                    _wasCleared ? <String, dynamic>{'_clear': true} : widget.existingFilter),
                 rightText: s.get('lblClear'),
                 onRightText: () {
                   setState(() {
+                    _wasCleared = true;
                     _nameCtrl.clear();
                     _fromDate = 'From Date';
                     _toDate = 'To Date';

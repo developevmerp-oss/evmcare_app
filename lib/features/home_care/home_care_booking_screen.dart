@@ -4,7 +4,6 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
-import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -45,6 +44,10 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
   double _finalPayable = 0;
   int _paymentSelectionMethod = 1;
 
+  bool _forFamily = false;
+  List<Map<String, dynamic>> _families = [];
+  int _selectedFamilyPatientId = 0;
+
   String _displayDate = '';
   String _packageStartDate = ''; // yyyy-MM-dd
 
@@ -64,7 +67,7 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
     _displayDate = DateFormat('MM/dd/yyyy').format(now);
     _packageStartDate = DateFormat('yyyy-MM-dd').format(now);
     _finalPayable = _isComeFromSlotListPage ? 0 : _packagePrice;
-    _paymentSelectionMethod = _countryId == 1 ? 1 : 3;
+    _paymentSelectionMethod = 1;
 
     _loadWallet();
   }
@@ -99,6 +102,22 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
     } catch (_) {}
   }
 
+  Future<void> _loadFamilies() async {
+    try {
+      final res =
+          await ApiClient.instance.post(ApiEndpoints.familyList, body: {});
+      if (!mounted) return;
+      if (res is List) {
+        final approved = res
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .where((f) =>
+                int.tryParse(f['approval_status']?.toString() ?? '0') == 1)
+            .toList();
+        setState(() => _families = approved);
+      }
+    } catch (_) {}
+  }
+
   void _recomputePayable() {
     if (_isComeFromSlotListPage) {
       _finalPayable = 0;
@@ -111,21 +130,43 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
 
   Future<void> _bookNow() async {
     final s = AppStrings.of(context);
+    if (_forFamily && _selectedFamilyPatientId == 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(s.get('lblNoFamilyMember')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s.get('lblOk')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (!_isComeFromSlotListPage && _addressCtrl.text.trim().isEmpty) {
       showToast(context, 'Please Enter Address');
+      return;
+    }
+    if (!_isComeFromSlotListPage && _finalPayable > 0 && _countryId != 1) {
+      showToast(context, s.get('lblPleaseSelectPaymentMethod'));
       return;
     }
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
-      final patientId = AppPreferences.instance.id;
+      final patientId =
+          (_forFamily && _selectedFamilyPatientId != 0)
+              ? _selectedFamilyPatientId
+              : AppPreferences.instance.id;
 
       final dynamic res;
       if (_isComeFromSlotListPage) {
         res = await ApiClient.instance.post(
           ApiEndpoints.slotsBooking,
           body: {
-            'slot_id': _id,
+            'slot_id': _packageId,
             'is_instant_consultation': 0,
             'test_category_ids': 0,
             'membership_plan_id': 0,
@@ -189,11 +230,7 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
         }
 
         LoadingDialog.show(context, s.get('lblPleaseWait'));
-        final gateway = _countryId == 1
-            ? (_paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr')
-            : ((_countryId == 62 || _countryId == 63 || _countryId == 64)
-                ? 'Stripe'
-                : 'Stripe');
+        final gateway = _paymentSelectionMethod == 1 ? 'Santim' : 'WeBirr';
         final genRes = await ApiClient.instance.post(
           ApiEndpoints.paymentTransactionGenerate,
           body: {
@@ -213,7 +250,6 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
           final genObj = Map<String, dynamic>.from(genRes['obj'] as Map);
           final paymentTxId =
               int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
-          final genOrderId = genObj['order_id']?.toString() ?? '';
 
           if (_paymentSelectionMethod == 1) {
             Navigator.of(context).push(
@@ -235,32 +271,6 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
                 (tRes is Map ? tRes['receive_code']?.toString() : null) ?? '';
             if (code.isNotEmpty) {
               await TelebirrService.instance.startPayment(receiveCode: code);
-            }
-          } else if (_paymentSelectionMethod == 3) {
-            final piId = await PaymentService.instance
-                .presentStripePaymentSheet(amountDollars: txAmount.round());
-            if (piId != null && mounted) {
-              await PaymentService.instance.updateStripePayment(
-                paymentTransactionId: paymentTxId,
-                orderId: genOrderId,
-                traceNumber: piId,
-              );
-              if (!mounted) return;
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => BookingStatusScreen(
-                    bookingBundle: {
-                      'is_amount_0': true,
-                      'callUpdate': true,
-                      'order_id': genOrderId,
-                      'status': 'success',
-                      'type': 7,
-                      'provider_name': 'Wallet Top-Up',
-                    },
-                    onNavigateDestination: widget.onNavigateDestination,
-                  ),
-                ),
-              );
             }
           }
         } else if (mounted) {
@@ -311,51 +321,11 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
 
   Future<void> _showPaymentMethodSheet() async {
     if (_finalPayable == 0) return;
-    final s = AppStrings.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              s.get('lblSelectPaymentMethod'),
-              style: const TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (_countryId == 1)
-              ListTile(
-                title: Text(s.get('lblSantimPay')),
-                trailing: _paymentSelectionMethod == 1
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 1);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-            if (_countryId == 62 || _countryId == 63 || _countryId == 64)
-              ListTile(
-                title: Text(s.get('lblStripe')),
-                trailing: _paymentSelectionMethod == 3
-                    ? const Icon(Icons.check_circle, color: AppColors.green)
-                    : null,
-                onTap: () {
-                  setState(() => _paymentSelectionMethod = 3);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
+    await showEvmPaymentBottomSheet(
+      context,
+      showSantim: _countryId == 1,
+      selectedMethod: _paymentSelectionMethod,
+      onSelect: (m) => setState(() => _paymentSelectionMethod = m),
     );
   }
 
@@ -368,9 +338,7 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
         _useWallet ? (_packagePrice - _finalPayable).clamp(0, _packagePrice) : 0;
     final payTypeLabel = (_useWallet && _finalPayable == 0)
         ? s.get('lblWallet')
-        : (_paymentSelectionMethod == 1
-            ? s.get('lblSantimPay')
-            : s.get('lblStripe'));
+        : s.get('lblSantimPay');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -470,7 +438,87 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
                                         ],
                                       ),
                                     ],
-                                    if (!_isComeFromSlotListPage) ...[
+                                    const SizedBox(height: 12),
+                      Text(
+                        s.get('lblBookingFor'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.lblBlue,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: false,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblMyself')),
+                              onChanged: (v) => setState(() {
+                                _forFamily = false;
+                                _selectedFamilyPatientId = 0;
+                              }),
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: true,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblFamilyMember')),
+                              onChanged: (v) {
+                                setState(() => _forFamily = true);
+                                _loadFamilies();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_forFamily) ...[
+                        DropdownButtonFormField<int>(
+                          value: _families.any((f) =>
+                                  int.tryParse(
+                                      f['patient_id']?.toString() ?? '0') ==
+                                  _selectedFamilyPatientId)
+                              ? _selectedFamilyPatientId
+                              : 0,
+                          isExpanded: true,
+                          decoration: evmRoundedInputDecoration(),
+                          items: _families.isEmpty
+                              ? [
+                                  DropdownMenuItem(
+                                    value: 0,
+                                    enabled: false,
+                                    child: Text(s.get('lblNoFamilyMember')),
+                                  ),
+                                ]
+                              : [
+                                  DropdownMenuItem(
+                                      value: 0,
+                                      child:
+                                          Text(s.get('lblSelectFamilyMember'))),
+                                  ..._families.map((f) {
+                                    final pid = int.tryParse(
+                                            f['patient_id']?.toString() ??
+                                                '0') ??
+                                        0;
+                                    return DropdownMenuItem(
+                                      value: pid,
+                                      child: Text(
+                                          '${f['patient'] ?? ''} - ${f['patient_relation'] ?? ''}'),
+                                    );
+                                  }),
+                                ],
+                          onChanged: (v) => setState(
+                              () => _selectedFamilyPatientId = v ?? 0),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (!_isComeFromSlotListPage) ...[
                                       const SizedBox(height: 6),
                                       Text(
                                         '${s.get('lblPackagePrice')}: $curr ${DateTimeUtils.formatAmount(_packagePrice)}',
@@ -531,6 +579,86 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Text(
+                        s.get('lblBookingFor'),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.lblBlue,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: false,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblMyself')),
+                              onChanged: (v) => setState(() {
+                                _forFamily = false;
+                                _selectedFamilyPatientId = 0;
+                              }),
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile<bool>(
+                              contentPadding: EdgeInsets.zero,
+                              value: true,
+                              groupValue: _forFamily,
+                              activeColor: AppColors.darkBlue,
+                              title: Text(s.get('lblFamilyMember')),
+                              onChanged: (v) {
+                                setState(() => _forFamily = true);
+                                _loadFamilies();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_forFamily) ...[
+                        DropdownButtonFormField<int>(
+                          value: _families.any((f) =>
+                                  int.tryParse(
+                                      f['patient_id']?.toString() ?? '0') ==
+                                  _selectedFamilyPatientId)
+                              ? _selectedFamilyPatientId
+                              : 0,
+                          isExpanded: true,
+                          decoration: evmRoundedInputDecoration(),
+                          items: _families.isEmpty
+                              ? [
+                                  DropdownMenuItem(
+                                    value: 0,
+                                    enabled: false,
+                                    child: Text(s.get('lblNoFamilyMember')),
+                                  ),
+                                ]
+                              : [
+                                  DropdownMenuItem(
+                                      value: 0,
+                                      child:
+                                          Text(s.get('lblSelectFamilyMember'))),
+                                  ..._families.map((f) {
+                                    final pid = int.tryParse(
+                                            f['patient_id']?.toString() ??
+                                                '0') ??
+                                        0;
+                                    return DropdownMenuItem(
+                                      value: pid,
+                                      child: Text(
+                                          '${f['patient'] ?? ''} - ${f['patient_relation'] ?? ''}'),
+                                    );
+                                  }),
+                                ],
+                          onChanged: (v) => setState(
+                              () => _selectedFamilyPatientId = v ?? 0),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (!_isComeFromSlotListPage) ...[
                         const SizedBox(height: 12),
                         EvmCard(

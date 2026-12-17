@@ -410,6 +410,9 @@ class _GenerateSupportTicketScreenState
       if (res is Map && res['response_code']?.toString() == '200') {
         showToast(context, res['obj']?.toString() ?? '');
         Navigator.of(context).pop(true);
+      } else if (res is Map) {
+        final msg = (res['obj'] ?? res['msg'] ?? res['message'] ?? '').toString();
+        if (msg.isNotEmpty) showToast(context, msg);
       }
     } catch (e) {
       if (!mounted) return;
@@ -440,37 +443,24 @@ class _GenerateSupportTicketScreenState
                     children: [
                       RequiredLabel(s.get('lblReason')),
                       const SizedBox(height: 7),
-                      Container(
-                        height: 45,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border:
-                              Border.all(color: AppColors.blue, width: 1),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<int>(
-                            value: _selectedReasonId,
-                            isExpanded: true,
-                            items: [
-                              DropdownMenuItem(
-                                value: 0,
-                                child: Text(s.get('lblSelectReason')),
-                              ),
-                              ..._reasons.map(
-                                (r) => DropdownMenuItem(
-                                  value: int.tryParse(
-                                          r['id']?.toString() ?? '0') ??
-                                      0,
-                                  child: Text(r['text']?.toString() ?? ''),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _selectedReasonId = v ?? 0),
+                      EvmSpinnerField<int>(
+                        value: _selectedReasonId,
+                        items: [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text(s.get('lblSelectReason')),
                           ),
-                        ),
+                          ..._reasons.map(
+                            (r) => DropdownMenuItem(
+                              value: int.tryParse(
+                                      r['id']?.toString() ?? '0') ??
+                                  0,
+                              child: Text(r['text']?.toString() ?? ''),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _selectedReasonId = v ?? 0),
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -600,9 +590,12 @@ class _SupportTicketDetailsScreenState
       );
       if (!mounted) return;
       LoadingDialog.hide(context);
-      _msgCtrl.clear();
       if (res is Map && res['response_code']?.toString() == '200') {
+        _msgCtrl.clear();
         _loadMessages();
+      } else if (res is Map) {
+        final msg = (res['obj'] ?? res['msg'] ?? res['message'] ?? '').toString();
+        if (msg.isNotEmpty) showToast(context, msg);
       }
     } catch (e) {
       if (!mounted) return;

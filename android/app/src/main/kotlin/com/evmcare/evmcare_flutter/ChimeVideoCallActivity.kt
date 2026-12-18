@@ -1,10 +1,12 @@
 package com.evmcare.evmcare_flutter
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -15,8 +17,11 @@ import android.util.Base64
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -63,19 +68,39 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         var instance: ChimeVideoCallActivity? = null
     }
 
+    private enum class PipCorner {
+        TOP_LEFT,
+        TOP_RIGHT,
+        BOTTOM_LEFT,
+        BOTTOM_RIGHT,
+    }
+
     private var meetingSession: DefaultMeetingSession? = null
     private var audioVideo: AudioVideoFacade? = null
-    private lateinit var localVideoView: DefaultVideoRenderView
-    private lateinit var remoteVideoView: DefaultVideoRenderView
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var fullVideoView: DefaultVideoRenderView
+    private lateinit var pipVideoView: DefaultVideoRenderView
+    private lateinit var pipContainer: FrameLayout
+    private lateinit var controlsBar: LinearLayout
     private lateinit var tvDoctorName: TextView
     private lateinit var tvWaitingDoctor: TextView
+    private lateinit var tvFullStatusOverlay: TextView
+    private lateinit var tvPipStatusOverlay: TextView
     private lateinit var btnMute: ImageButton
     private lateinit var btnVideo: ImageButton
     private lateinit var btnEndCall: ImageButton
 
     private var isMuted = false
     private var isVideoOn = true
+    private var isSwapped = false
+    private var isRemotePaused = false
     private var localTileId: Int? = null
+    private var remoteTileId: Int? = null
+    private var pipCorner = PipCorner.TOP_RIGHT
+    private var isDraggingPip = false
+    private var hasPositionedPip = false
+    private var safeTopInset = 0
+    private var safeBottomInset = 0
     private var isSlowInternetDialogShowing = false
     private var slowInternetDialog: AlertDialog? = null
     private val internetCheckHandler = Handler(Looper.getMainLooper())
@@ -115,18 +140,41 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         resources.displayMetrics
     ).toInt()
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun buildUi() {
-        val root = FrameLayout(this).apply {
+        rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
 
-        val splitLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            weightSum = 10f
-        }
+        // 1. Full-screen background video (Doctor by default; Patient when swapped)
+        fullVideoView = DefaultVideoRenderView(this)
+        rootLayout.addView(
+            fullVideoView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
 
-        val remoteContainer = FrameLayout(this)
-        remoteVideoView = DefaultVideoRenderView(this)
+        // Centered status overlays on top of full-screen SurfaceView
+        tvFullStatusOverlay = TextView(this).apply {
+            text = "Video Off"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#18222D"))
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            visibility = View.GONE
+        }
+        rootLayout.addView(
+            tvFullStatusOverlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
         tvWaitingDoctor = TextView(this).apply {
             text = "Waiting..."
             setTextColor(Color.WHITE)
@@ -136,28 +184,23 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             setPadding(dp(16), dp(16), dp(16), dp(16))
             visibility = View.VISIBLE
         }
-        remoteContainer.addView(
-            remoteVideoView,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-        )
-        remoteContainer.addView(
+        rootLayout.addView(
             tvWaitingDoctor,
-            FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
         )
 
-        localVideoView = DefaultVideoRenderView(this)
-
-        splitLayout.addView(remoteContainer, LinearLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, 5f))
-        splitLayout.addView(localVideoView, LinearLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, 5f))
-        root.addView(splitLayout, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-
+        // 2. Top doctor name label
         tvDoctorName = TextView(this).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setPadding(dp(16), dp(8), dp(16), dp(8))
             elevation = dp(6).toFloat()
-            setShadowLayer(2f, 1f, 1f, Color.BLACK)
+            setShadowLayer(3f, 1f, 1f, Color.BLACK)
         }
         val doctorParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -167,15 +210,68 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             topMargin = dp(16)
             marginStart = dp(10)
         }
-        root.addView(tvDoctorName, doctorParams)
+        rootLayout.addView(tvDoctorName, doctorParams)
 
-        val controls = LinearLayout(this).apply {
+        // 3. WhatsApp-style floating draggable & tappable PiP window (Patient by default)
+        val pipRadius = dp(14).toFloat()
+        val pipBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = pipRadius
+            setColor(Color.parseColor("#18222D"))
+            setStroke(dp(2), Color.argb(215, 255, 255, 255))
+        }
+        val pipBorderInset = dp(2)
+        pipContainer = FrameLayout(this).apply {
+            background = pipBg
+            elevation = dp(10).toFloat()
+            clipToOutline = true
+            setPadding(pipBorderInset, pipBorderInset, pipBorderInset, pipBorderInset)
+        }
+        pipVideoView = DefaultVideoRenderView(this).apply {
+            setZOrderMediaOverlay(true)
+        }
+        pipContainer.addView(
+            pipVideoView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        tvPipStatusOverlay = TextView(this).apply {
+            text = "Video Off"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#18222D"))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            visibility = View.GONE
+        }
+        pipContainer.addView(
+            tvPipStatusOverlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        val pipParams = FrameLayout.LayoutParams(dp(112), dp(160))
+        rootLayout.addView(pipContainer, pipParams)
+
+        // 4. Bottom call controls bar
+        val controlsBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(36).toFloat()
+            setColor(Color.argb(145, 0, 0, 0))
+        }
+        controlsBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = controlsBg
+            elevation = dp(8).toFloat()
+            setPadding(dp(22), dp(12), dp(22), dp(12))
         }
 
-        val btnPad = dp(16)
+        val btnPad = dp(15)
         btnMute = ImageButton(this).apply {
             setImageResource(R.drawable.icon_speaker_on)
             setBackgroundResource(R.drawable.rounded_background)
@@ -198,38 +294,230 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             contentDescription = "End Call"
         }
 
-        val btnSize = dp(60)
+        val btnSize = dp(56)
         val muteParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
-            marginEnd = dp(24)
+            marginEnd = dp(22)
         }
         val videoParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
-            marginEnd = dp(24)
+            marginEnd = dp(22)
         }
         val endParams = LinearLayout.LayoutParams(btnSize, btnSize)
 
-        controls.addView(btnMute, muteParams)
-        controls.addView(btnVideo, videoParams)
-        controls.addView(btnEndCall, endParams)
+        controlsBar.addView(btnMute, muteParams)
+        controlsBar.addView(btnVideo, videoParams)
+        controlsBar.addView(btnEndCall, endParams)
 
         val controlsParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
             bottomMargin = dp(20)
         }
-        root.addView(controls, controlsParams)
+        rootLayout.addView(controlsBar, controlsParams)
 
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+        setupPipTouchHandling()
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            (tvDoctorName.layoutParams as FrameLayout.LayoutParams).topMargin = bars.top + dp(16)
+            safeTopInset = bars.top
+            safeBottomInset = bars.bottom
+            (tvDoctorName.layoutParams as FrameLayout.LayoutParams).topMargin = bars.top + dp(12)
             tvDoctorName.requestLayout()
-            (controls.layoutParams as FrameLayout.LayoutParams).bottomMargin = bars.bottom + dp(20)
-            controls.requestLayout()
+            (controlsBar.layoutParams as FrameLayout.LayoutParams).bottomMargin = bars.bottom + dp(20)
+            controlsBar.requestLayout()
+            if (!isDraggingPip && rootLayout.width > 0 && rootLayout.height > 0) {
+                rootLayout.post { snapPipToCorner(pipCorner, animate = false) }
+            }
             insets
         }
 
-        setContentView(root)
+        rootLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!hasPositionedPip && rootLayout.width > 0 && rootLayout.height > 0 && pipContainer.width > 0) {
+                hasPositionedPip = true
+                snapPipToCorner(pipCorner, animate = false)
+            }
+        }
+
+        setContentView(rootLayout)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupPipTouchHandling() {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var downRawX = 0f
+        var downRawY = 0f
+        var offsetX = 0f
+        var offsetY = 0f
+
+        pipContainer.setOnClickListener { toggleFullSmallSwap() }
+
+        pipContainer.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    offsetX = view.x - event.rawX
+                    offsetY = view.y - event.rawY
+                    isDraggingPip = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = kotlin.math.abs(event.rawX - downRawX)
+                    val dy = kotlin.math.abs(event.rawY - downRawY)
+                    if (!isDraggingPip && (dx > touchSlop || dy > touchSlop)) {
+                        isDraggingPip = true
+                    }
+                    if (isDraggingPip) {
+                        val (minX, maxX, minY, maxY) = computePipBounds()
+                        view.x = (event.rawX + offsetX).coerceIn(minX, maxX)
+                        view.y = (event.rawY + offsetY).coerceIn(minY, maxY)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val wasDragging = isDraggingPip
+                    isDraggingPip = false
+                    if (!wasDragging) {
+                        view.performClick()
+                    } else {
+                        pipCorner = findNearestCorner(view.x, view.y)
+                        snapPipToCorner(pipCorner, animate = true)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    isDraggingPip = false
+                    pipCorner = findNearestCorner(view.x, view.y)
+                    snapPipToCorner(pipCorner, animate = true)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private data class PipBounds(val minX: Float, val maxX: Float, val minY: Float, val maxY: Float)
+
+    private fun computePipBounds(): PipBounds {
+        val sideMargin = dp(12).toFloat()
+        val minX = sideMargin
+        val maxX = (rootLayout.width - pipContainer.width - sideMargin).coerceAtLeast(minX)
+        val topRef = if (tvDoctorName.visibility == View.VISIBLE && tvDoctorName.bottom > 0) {
+            tvDoctorName.bottom + dp(6)
+        } else {
+            safeTopInset + dp(16)
+        }
+        val minY = topRef.toFloat()
+        val controlsTop = if (controlsBar.top > 0) {
+            controlsBar.top - dp(12)
+        } else {
+            rootLayout.height - safeBottomInset - dp(96)
+        }
+        val maxY = (controlsTop - pipContainer.height).toFloat().coerceAtLeast(minY)
+        return PipBounds(minX, maxX, minY, maxY)
+    }
+
+    private fun findNearestCorner(x: Float, y: Float): PipCorner {
+        val bounds = computePipBounds()
+        val centerX = x + pipContainer.width / 2f
+        val centerY = y + pipContainer.height / 2f
+        val midX = (bounds.minX + bounds.maxX + pipContainer.width) / 2f
+        val midY = (bounds.minY + bounds.maxY + pipContainer.height) / 2f
+        val isLeft = centerX < midX
+        val isTop = centerY < midY
+        return when {
+            isTop && isLeft -> PipCorner.TOP_LEFT
+            isTop -> PipCorner.TOP_RIGHT
+            isLeft -> PipCorner.BOTTOM_LEFT
+            else -> PipCorner.BOTTOM_RIGHT
+        }
+    }
+
+    private fun snapPipToCorner(corner: PipCorner, animate: Boolean) {
+        if (rootLayout.width <= 0 || pipContainer.width <= 0) return
+        val b = computePipBounds()
+        val targetX = when (corner) {
+            PipCorner.TOP_LEFT, PipCorner.BOTTOM_LEFT -> b.minX
+            PipCorner.TOP_RIGHT, PipCorner.BOTTOM_RIGHT -> b.maxX
+        }
+        val targetY = when (corner) {
+            PipCorner.TOP_LEFT, PipCorner.TOP_RIGHT -> b.minY
+            PipCorner.BOTTOM_LEFT, PipCorner.BOTTOM_RIGHT -> b.maxY
+        }
+        pipContainer.animate().cancel()
+        if (animate) {
+            pipContainer.animate()
+                .x(targetX)
+                .y(targetY)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            pipContainer.x = targetX
+            pipContainer.y = targetY
+        }
+    }
+
+    private fun toggleFullSmallSwap() {
+        isSwapped = !isSwapped
+        rebindVideoTiles()
+    }
+
+    private fun rebindVideoTiles() {
+        val av = audioVideo
+        if (av != null) {
+            localTileId?.let { av.unbindVideoView(it) }
+            remoteTileId?.let { av.unbindVideoView(it) }
+
+            val localTarget = if (isSwapped) fullVideoView else pipVideoView
+            val remoteTarget = if (isSwapped) pipVideoView else fullVideoView
+
+            localTarget.mirror = true
+            localTarget.scalingType = VideoScalingType.AspectFill
+
+            remoteTarget.mirror = false
+            remoteTarget.scalingType = VideoScalingType.AspectFit
+
+            localTileId?.let { av.bindVideoView(localTarget, it) }
+            remoteTileId?.let { av.bindVideoView(remoteTarget, it) }
+        }
+        updateStatusOverlays()
+    }
+
+    private fun updateStatusOverlays() {
+        val remoteStatusMsg = when {
+            remoteTileId == null -> "Waiting..."
+            isRemotePaused -> "Video paused"
+            else -> null
+        }
+
+        if (isSwapped) {
+            // Patient is Full Screen, Doctor is Small PiP
+            tvWaitingDoctor.visibility = View.GONE
+            tvFullStatusOverlay.text = "Video Off"
+            tvFullStatusOverlay.visibility = if (!isVideoOn) View.VISIBLE else View.GONE
+
+            if (remoteStatusMsg != null) {
+                tvPipStatusOverlay.text = remoteStatusMsg
+                tvPipStatusOverlay.visibility = View.VISIBLE
+            } else {
+                tvPipStatusOverlay.visibility = View.GONE
+            }
+        } else {
+            // Doctor is Full Screen, Patient is Small PiP
+            tvFullStatusOverlay.visibility = View.GONE
+            if (remoteStatusMsg != null) {
+                tvWaitingDoctor.text = remoteStatusMsg
+                tvWaitingDoctor.visibility = View.VISIBLE
+            } else {
+                tvWaitingDoctor.visibility = View.GONE
+            }
+
+            tvPipStatusOverlay.text = "Video Off"
+            tvPipStatusOverlay.visibility = if (!isVideoOn) View.VISIBLE else View.GONE
+        }
     }
 
     private fun hasPermissions(): Boolean {
@@ -335,6 +623,7 @@ class ChimeVideoCallActivity : AppCompatActivity() {
                 Toast.makeText(this, "Video On", Toast.LENGTH_SHORT).show()
             }
             isVideoOn = !isVideoOn
+            updateStatusOverlays()
         }
 
         btnEndCall.setOnClickListener { endCall() }
@@ -419,42 +708,45 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     private fun addVideoTileObserver() {
         audioVideo?.addVideoTileObserver(object : VideoTileObserver {
             override fun onVideoTileAdded(tileState: VideoTileState) {
-                if (tileState.isLocalTile) {
-                    localTileId = tileState.tileId
-                    localVideoView.mirror = true
-                    localVideoView.scalingType = VideoScalingType.AspectFill
-                    audioVideo?.bindVideoView(localVideoView, tileState.tileId)
-                } else {
-                    remoteVideoView.scalingType = VideoScalingType.AspectFit
-                    audioVideo?.bindVideoView(remoteVideoView, tileState.tileId)
-                    runOnUiThread { tvWaitingDoctor.visibility = View.GONE }
+                runOnUiThread {
+                    if (tileState.isLocalTile) {
+                        localTileId = tileState.tileId
+                    } else {
+                        remoteTileId = tileState.tileId
+                        isRemotePaused = false
+                    }
+                    rebindVideoTiles()
                 }
             }
 
             override fun onVideoTileRemoved(tileState: VideoTileState) {
-                audioVideo?.unbindVideoView(tileState.tileId)
-                if (tileState.isLocalTile) {
-                    localTileId = null
-                } else {
-                    runOnUiThread {
-                        tvWaitingDoctor.text = "Video paused"
-                        tvWaitingDoctor.visibility = View.VISIBLE
+                runOnUiThread {
+                    audioVideo?.unbindVideoView(tileState.tileId)
+                    if (tileState.isLocalTile) {
+                        localTileId = null
+                    } else {
+                        remoteTileId = null
+                        isRemotePaused = true
                     }
+                    updateStatusOverlays()
                 }
             }
 
             override fun onVideoTilePaused(tileState: VideoTileState) {
                 if (!tileState.isLocalTile) {
                     runOnUiThread {
-                        tvWaitingDoctor.text = "Video paused"
-                        tvWaitingDoctor.visibility = View.VISIBLE
+                        isRemotePaused = true
+                        updateStatusOverlays()
                     }
                 }
             }
 
             override fun onVideoTileResumed(tileState: VideoTileState) {
                 if (!tileState.isLocalTile) {
-                    runOnUiThread { tvWaitingDoctor.visibility = View.GONE }
+                    runOnUiThread {
+                        isRemotePaused = false
+                        updateStatusOverlays()
+                    }
                 }
             }
 
@@ -525,6 +817,7 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         mainHandler.removeCallbacksAndMessages(null)
         try {
             localTileId?.let { audioVideo?.unbindVideoView(it) }
+            remoteTileId?.let { audioVideo?.unbindVideoView(it) }
             audioVideo?.stop()
         } catch (_: Exception) {}
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager

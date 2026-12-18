@@ -202,5 +202,63 @@ void main() {
       );
       expect(NotificationService.getDialogTitle('LA:Cancelled'), '');
     });
+
+    test('detects Joined notification types and localized Join label', () {
+      for (final jt in const [
+        'DA:Joined',
+        'PA:Joined',
+        'NA:Joined',
+        'IDA:Joined',
+        'IPA:Joined',
+        'INA:Joined',
+      ]) {
+        expect(NotificationService.isJoinedNotificationType(jt), isTrue,
+            reason: jt);
+      }
+      expect(NotificationService.isJoinedNotificationType('DA:Confirmed'), isFalse);
+      expect(NotificationService.isJoinedNotificationType('Alert'), isFalse);
+      expect(NotificationService.joinButtonLabel('en'), 'Join');
+      expect(NotificationService.joinButtonLabel('am'), 'ተቀላቀል');
+    });
+
+    test('extracts booking ID and evaluates joinable appointment state', () {
+      expect(
+        NotificationService.extractBookingId({'slotsBookingId': '421'}),
+        421,
+      );
+      expect(
+        NotificationService.extractBookingId({
+          'data': '{"slot_booking_id": 789}',
+        }),
+        789,
+      );
+      expect(
+        NotificationService.extractBookingId({'type': 'DA:Joined', 'msg': 'hi'}),
+        0,
+      );
+
+      expect(
+        NotificationService.isJoinableAppointment({
+          'status': 0,
+          'approved': 1,
+          'type': 1,
+          'slot_status': 1,
+          'zoom_status': 2,
+          'zoom_session_id': 'room-123',
+        }),
+        isTrue,
+      );
+      expect(
+        NotificationService.isJoinableAppointment({
+          'status': 0,
+          'approved': 1,
+          'type': 1,
+          'slot_status': 0,
+          'zoom_status': 0,
+          'zoom_session_id': 'room-123',
+        }),
+        isFalse,
+      );
+    });
   });
 }

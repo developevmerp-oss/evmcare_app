@@ -84,6 +84,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       if (mounted) {
         NotificationService.instance.requestNotificationPermission();
         NotificationService.instance.consumePendingAlertIfAny();
+        NotificationService.instance.consumePendingJoinIfAny();
       }
     });
   }
@@ -92,6 +93,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       NotificationService.instance.consumePendingAlertIfAny();
+      NotificationService.instance.consumePendingJoinIfAny();
     }
   }
 

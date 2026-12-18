@@ -11,6 +11,8 @@ import '../l10n/app_localizations.dart';
 import '../network/api_client.dart';
 import '../storage/app_preferences.dart';
 import '../utils/date_time_utils.dart';
+import '../widgets/circular_loader.dart';
+import '../widgets/common_widgets.dart';
 import 'chime_service.dart';
 
 @pragma('vm:entry-point')
@@ -26,6 +28,7 @@ class NotificationService {
   static final NotificationService instance = NotificationService._();
 
   static const String channelId = 'evmcare_high_channel';
+  static const String joinActionId = 'join_call';
   static const String _pendingAlertPrefsKey = 'pending_alert_popup_payload';
   static const String _lastDedupSigKey = 'last_fcm_dedup_sig';
   static const String _lastDedupTsKey = 'last_fcm_dedup_ts';
@@ -49,6 +52,129 @@ class NotificationService {
     return false;
   }
 
+  static const Set<String> _joinedTypes = {
+    'DA:Joined',
+    'PA:Joined',
+    'NA:Joined',
+    'IDA:Joined',
+    'IPA:Joined',
+    'INA:Joined',
+  };
+
+  static bool isJoinedNotificationType(String type) =>
+      _joinedTypes.contains(type);
+
+  static String joinButtonLabel(String langCode) =>
+      langCode == 'am' ? 'ተቀላቀል' : 'Join';
+
+  /// Extracts a booking ID if the FCM payload included one directly.
+  static int extractBookingId(Map<String, dynamic> data) {
+    int? tryParseId(dynamic v) {
+      final n = int.tryParse(v?.toString() ?? '');
+      return (n != null && n > 0) ? n : null;
+    }
+
+    for (final k in const [
+      'slotsBookingId',
+      'slots_booking_id',
+      'slot_booking_id',
+      'booking_id',
+      'appointment_id',
+      'id',
+    ]) {
+      final id = tryParseId(data[k]);
+      if (id != null) return id;
+    }
+    final rawNested = data['data'];
+    if (rawNested is String && rawNested.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawNested);
+        if (decoded is Map) {
+          for (final k in const [
+            'slotsBookingId',
+            'slots_booking_id',
+            'slot_booking_id',
+            'booking_id',
+            'appointment_id',
+            'id',
+          ]) {
+            final id = tryParseId(decoded[k]);
+            if (id != null) return id;
+          }
+        }
+      } catch (_) {}
+    } else if (rawNested is Map) {
+      for (final k in const [
+        'slotsBookingId',
+        'slots_booking_id',
+        'slot_booking_id',
+        'booking_id',
+        'appointment_id',
+        'id',
+      ]) {
+        final id = tryParseId(rawNested[k]);
+        if (id != null) return id;
+      }
+    }
+    return 0;
+  }
+
+  /// Mirrors the Join visibility rule on appointments / dashboard cards.
+  static bool isJoinableAppointment(Map<String, dynamic> appt) {
+    final status = int.tryParse(appt['status']?.toString() ?? '0') ?? 0;
+    final approved = int.tryParse(appt['approved']?.toString() ?? '0') ?? 0;
+    final type = int.tryParse(appt['type']?.toString() ?? '1') ?? 1;
+    final slotStatus =
+        int.tryParse(appt['slot_status']?.toString() ?? '0') ?? 0;
+    final zoomStatus =
+        int.tryParse(appt['zoom_status']?.toString() ?? '0') ?? 0;
+    final isInstant =
+        int.tryParse(appt['is_instant_consultation']?.toString() ?? '0') ?? 0;
+    final zoomId = appt['zoom_session_id']?.toString() ?? '';
+    return status == 0 &&
+        approved == 1 &&
+        type == 1 &&
+        zoomStatus >= 1 &&
+        zoomStatus <= 3 &&
+        ((slotStatus >= 1 && slotStatus <= 2) ||
+            (slotStatus == 3 && zoomStatus == 3) ||
+            isInstant == 1) &&
+        zoomId.isNotEmpty &&
+        zoomId != 'null';
+  }
+
+  static AndroidNotificationDetails _buildAndroidDetails({
+    required String title,
+    required String body,
+    String type = '',
+  }) {
+    final actions = isJoinedNotificationType(type)
+        ? <AndroidNotificationAction>[
+            AndroidNotificationAction(
+              joinActionId,
+              joinButtonLabel(AppPreferences.instance.preferredLanguageCode),
+              showsUserInterface: true,
+              cancelNotification: true,
+            ),
+          ]
+        : null;
+
+    return AndroidNotificationDetails(
+      channelId,
+      'EVM Care Notifications',
+      icon: 'ic_baseline_notifications_24',
+      importance: Importance.max,
+      priority: Priority.max,
+      visibility: NotificationVisibility.public,
+      ticker: title,
+      onlyAlertOnce: true,
+      vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
+      sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
+      styleInformation: BigTextStyleInformation(body),
+      actions: actions,
+    );
+  }
+
   static const Set<String> _profTypes = {
     'DA:Confirmed', 'DA:Joined', 'DA:Cancelled', 'DA:Missed', 'IDA:Confirmed', 'DA:Completed',
     'PA:Confirmed', 'PA:Joined', 'PA:Cancelled', 'PA:Missed', 'IPA:Confirmed', 'PA:Completed',
@@ -69,6 +195,7 @@ class NotificationService {
 
   bool _initialized = false;
   String? _pendingRoute;
+  Map<String, dynamic>? _pendingJoinData;
 
   Future<void> init({
     required GlobalKey<NavigatorState> navKey,
@@ -90,15 +217,21 @@ class NotificationService {
         const InitializationSettings(android: androidInit, iOS: darwinInit),
         onDidReceiveNotificationResponse: (details) async {
           await AppPreferences.instance.reload();
+          Map<String, dynamic> dataMap = {};
           final payload = details.payload;
           if (payload != null && payload.isNotEmpty) {
             try {
               final map = jsonDecode(payload);
               if (map is Map<String, dynamic>) {
+                dataMap = map;
                 await _saveNotificationData(map);
                 await _queueOrHandleAlert(map);
               }
             } catch (_) {}
+          }
+          if (details.actionId == joinActionId) {
+            await handleJoinAction(dataMap);
+            return;
           }
           _handleNotificationTap();
         },
@@ -146,18 +279,24 @@ class NotificationService {
             await _localNotifications.getNotificationAppLaunchDetails();
         if (launch != null && launch.didNotificationLaunchApp) {
           await AppPreferences.instance.reload();
+          Map<String, dynamic> launchMap = {};
           final payload = launch.notificationResponse?.payload;
           if (payload != null && payload.isNotEmpty) {
             try {
               final map = jsonDecode(payload);
               if (map is Map<String, dynamic>) {
+                launchMap = map;
                 await _saveNotificationData(map);
                 await _queueOrHandleAlert(map);
               }
             } catch (_) {}
           }
-          _pendingRoute =
-              routeForType(AppPreferences.instance.firebaseNotificationType);
+          if (launch.notificationResponse?.actionId == joinActionId) {
+            _pendingJoinData = launchMap;
+          } else {
+            _pendingRoute =
+                routeForType(AppPreferences.instance.firebaseNotificationType);
+          }
         }
       }
     } catch (e) {
@@ -191,6 +330,158 @@ class NotificationService {
     if (route == 'home_care_visits') return 'HomeCareVisitList';
     if (route == 'alert_list') return 'AlertList';
     return null;
+  }
+
+  /// Executes direct video call join queued from a terminated-state Join tap.
+  Future<void> consumePendingJoinIfAny() async {
+    final data = _pendingJoinData;
+    if (data == null) return;
+    _pendingJoinData = null;
+    await _executeDirectVideoJoin(data);
+  }
+
+  /// Handles tapping the "Join" action button on a provider-joined notification.
+  Future<void> handleJoinAction(Map<String, dynamic> data) async {
+    if (onNavigate == null || navigatorKey?.currentContext == null) {
+      _pendingJoinData = data;
+      return;
+    }
+    await _executeDirectVideoJoin(data);
+  }
+
+  Future<void> _executeDirectVideoJoin(Map<String, dynamic> data) async {
+    if (ChimeService.instance.isInCall) return;
+    if (AppPreferences.instance.token.isEmpty) return;
+
+    final ctx = navigatorKey?.currentContext;
+    if (ctx == null || !ctx.mounted) {
+      _pendingJoinData = data;
+      return;
+    }
+
+    final s = AppStrings.of(ctx);
+    var apptId = extractBookingId(data);
+    var doctorName =
+        (data['provider_name'] ?? data['doctor_name'] ?? '').toString().trim();
+    final hintText =
+        '${data['title'] ?? ''} ${data['msg'] ?? ''}'.toLowerCase();
+
+    var loaderOpen = true;
+    LoadingDialog.show(ctx, s.get('lblPleaseWait'));
+
+    void hideLoader() {
+      if (loaderOpen && ctx.mounted) {
+        loaderOpen = false;
+        LoadingDialog.hide(ctx);
+      }
+    }
+
+    try {
+      if (apptId <= 0) {
+        final target = await _resolveJoinTargetFromServer(hintText);
+        if (target != null) {
+          apptId = int.tryParse(target['id']?.toString() ?? '0') ?? 0;
+          final resolvedName =
+              '${target['provider_type_initial'] ?? ''} ${target['provider_name'] ?? ''}'
+                  .trim();
+          if (resolvedName.isNotEmpty) {
+            doctorName = resolvedName;
+          }
+        }
+      }
+
+      if (apptId <= 0) {
+        hideLoader();
+        _handleNotificationTap();
+        return;
+      }
+
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.videoJoinPatient(apptId),
+        body: {},
+      );
+      hideLoader();
+
+      if (res is Map &&
+          res['obj'] is Map &&
+          res['obj']['sessionMetadata'] is Map &&
+          ctx.mounted) {
+        await AppPreferences.instance.remove('FirebaseNotificationType');
+        await AppPreferences.instance.remove('FirebaseNotificationTitle');
+        if (!ctx.mounted) return;
+        await ChimeService.instance.startVideoCallFromSessionMetadata(
+          context: ctx,
+          sessionMetadata:
+              Map<String, dynamic>.from(res['obj']['sessionMetadata'] as Map),
+          doctorName: doctorName,
+        );
+        if (onNavigate != null) {
+          onNavigate!('professional_appointments');
+        }
+        return;
+      }
+
+      _handleNotificationTap();
+    } catch (e) {
+      hideLoader();
+      if (ctx.mounted) {
+        showToast(ctx, e.toString());
+      }
+      _handleNotificationTap();
+    }
+  }
+
+  Future<Map<String, dynamic>?> _resolveJoinTargetFromServer(
+      String hintText) async {
+    final candidates = <Map<String, dynamic>>[];
+
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.appointmentListForAll,
+        body: {
+          'status': 0,
+          'filter_provider_type': '1,2,3,6',
+          'page_no': 1,
+          'show_family_bookings': 0,
+        },
+      );
+      if (res is List) {
+        for (final item in res) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            if (isJoinableAppointment(map)) {
+              candidates.add(map);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (candidates.isEmpty) {
+      try {
+        final nextRes = await ApiClient.instance.post(
+          ApiEndpoints.slotsBookingNext,
+          body: {'approved': 1, 'status': 0},
+        );
+        if (nextRes is Map && nextRes['obj'] is Map) {
+          final map = Map<String, dynamic>.from(nextRes['obj'] as Map);
+          if (isJoinableAppointment(map)) {
+            candidates.add(map);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (candidates.isEmpty) return null;
+    if (candidates.length > 1 && hintText.isNotEmpty) {
+      for (final c in candidates) {
+        final pName = (c['provider_name']?.toString() ?? '').trim().toLowerCase();
+        if (pName.isNotEmpty && hintText.contains(pName)) {
+          return c;
+        }
+      }
+    }
+    return candidates.first;
   }
 
   /// Shows any alert popup queued from a background/terminated Alert notification tap.
@@ -313,18 +604,10 @@ class NotificationService {
         displayTitle,
         body,
         NotificationDetails(
-          android: AndroidNotificationDetails(
-            channelId,
-            'EVM Care Notifications',
-            icon: 'ic_baseline_notifications_24',
-            importance: Importance.max,
-            priority: Priority.max,
-            visibility: NotificationVisibility.public,
-            ticker: displayTitle,
-            onlyAlertOnce: true,
-            vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
-            sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
-            styleInformation: BigTextStyleInformation(body),
+          android: _buildAndroidDetails(
+            title: displayTitle,
+            body: body,
+            type: type,
           ),
         ),
         payload: jsonEncode(data),
@@ -427,16 +710,31 @@ class NotificationService {
       if (onNavigate != null) {
         onNavigate!('professional_appointments');
       } else {
-        await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
+        await showLocalNotification(
+          displayTitle,
+          body,
+          payload: jsonEncode(data),
+          type: type,
+        );
       }
     } else if (_instTypes.contains(type)) {
       if (onNavigate != null) {
         onNavigate!('institute_appointments');
       } else {
-        await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
+        await showLocalNotification(
+          displayTitle,
+          body,
+          payload: jsonEncode(data),
+          type: type,
+        );
       }
     } else {
-      await showLocalNotification(displayTitle, body, payload: jsonEncode(data));
+      await showLocalNotification(
+        displayTitle,
+        body,
+        payload: jsonEncode(data),
+        type: type,
+      );
     }
   }
 
@@ -455,25 +753,14 @@ class NotificationService {
     String title,
     String body, {
     String? payload,
+    String type = '',
   }) async {
     await _localNotifications.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
       title,
       body,
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          'EVM Care Notifications',
-          icon: 'ic_baseline_notifications_24',
-          importance: Importance.max,
-          priority: Priority.max,
-          visibility: NotificationVisibility.public,
-          ticker: title,
-          onlyAlertOnce: true,
-          vibrationPattern: Int64List.fromList([1000, 1000, 1000, 1000, 1000]),
-          sound: const RawResourceAndroidNotificationSound('custom_sound_notification'),
-          styleInformation: BigTextStyleInformation(body),
-        ),
+        android: _buildAndroidDetails(title: title, body: body, type: type),
         iOS: const DarwinNotificationDetails(),
       ),
       payload: payload,

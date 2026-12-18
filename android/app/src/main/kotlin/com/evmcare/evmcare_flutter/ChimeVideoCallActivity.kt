@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import android.util.TypedValue
@@ -78,8 +79,8 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     private var meetingSession: DefaultMeetingSession? = null
     private var audioVideo: AudioVideoFacade? = null
     private lateinit var rootLayout: FrameLayout
-    private lateinit var fullVideoView: DefaultVideoRenderView
-    private lateinit var pipVideoView: DefaultVideoRenderView
+    private lateinit var fullVideoSlot: FrameLayout
+    private lateinit var pipVideoSlot: FrameLayout
     private lateinit var pipContainer: FrameLayout
     private lateinit var controlsBar: LinearLayout
     private lateinit var tvDoctorName: TextView
@@ -96,6 +97,9 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     private var isRemotePaused = false
     private var localTileId: Int? = null
     private var remoteTileId: Int? = null
+    private var fullBoundTileId: Int? = null
+    private var pipBoundTileId: Int? = null
+    private var lastSwapElapsedMs = 0L
     private var pipCorner = PipCorner.TOP_RIGHT
     private var isDraggingPip = false
     private var hasPositionedPip = false
@@ -146,10 +150,10 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
         }
 
-        // 1. Full-screen background video (Doctor by default; Patient when swapped)
-        fullVideoView = DefaultVideoRenderView(this)
+        // 1. Full-screen background video slot (Doctor by default; Patient when swapped)
+        fullVideoSlot = FrameLayout(this)
         rootLayout.addView(
-            fullVideoView,
+            fullVideoSlot,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -213,25 +217,13 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         rootLayout.addView(tvDoctorName, doctorParams)
 
         // 3. WhatsApp-style floating draggable & tappable PiP window (Patient by default)
-        val pipRadius = dp(14).toFloat()
-        val pipBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = pipRadius
-            setColor(Color.parseColor("#18222D"))
-            setStroke(dp(2), Color.argb(215, 255, 255, 255))
-        }
         val pipBorderInset = dp(2)
         pipContainer = FrameLayout(this).apply {
-            background = pipBg
-            elevation = dp(10).toFloat()
-            clipToOutline = true
             setPadding(pipBorderInset, pipBorderInset, pipBorderInset, pipBorderInset)
         }
-        pipVideoView = DefaultVideoRenderView(this).apply {
-            setZOrderMediaOverlay(true)
-        }
+        pipVideoSlot = FrameLayout(this)
         pipContainer.addView(
-            pipVideoView,
+            pipVideoSlot,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -249,6 +241,21 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         }
         pipContainer.addView(
             tvPipStatusOverlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        val pipBorderOverlay = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), Color.argb(220, 255, 255, 255))
+            }
+        }
+        pipContainer.addView(
+            pipBorderOverlay,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -461,28 +468,73 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     }
 
     private fun toggleFullSmallSwap() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSwapElapsedMs < 350L) return
+        lastSwapElapsedMs = now
         isSwapped = !isSwapped
-        rebindVideoTiles()
+        syncVideoSlots(forceRebindAll = true)
     }
 
-    private fun rebindVideoTiles() {
+    /**
+     * Binds tiles into fresh DefaultVideoRenderView instances only when a slot assignment
+     * actually changes (or on swap). Never reuses an already-unbound DefaultVideoRenderView,
+     * because Chime's unbindVideoView releases its EglRenderer.
+     */
+    private fun syncVideoSlots(forceRebindAll: Boolean) {
         val av = audioVideo
-        if (av != null) {
-            localTileId?.let { av.unbindVideoView(it) }
-            remoteTileId?.let { av.unbindVideoView(it) }
+        val desiredFullTileId = if (isSwapped) localTileId else remoteTileId
+        val desiredPipTileId = if (isSwapped) remoteTileId else localTileId
 
-            val localTarget = if (isSwapped) fullVideoView else pipVideoView
-            val remoteTarget = if (isSwapped) pipVideoView else fullVideoView
+        val fullChanged = forceRebindAll || (fullBoundTileId != desiredFullTileId)
+        val pipChanged = forceRebindAll || (pipBoundTileId != desiredPipTileId)
 
-            localTarget.mirror = true
-            localTarget.scalingType = VideoScalingType.AspectFill
-
-            remoteTarget.mirror = false
-            remoteTarget.scalingType = VideoScalingType.AspectFit
-
-            localTileId?.let { av.bindVideoView(localTarget, it) }
-            remoteTileId?.let { av.bindVideoView(remoteTarget, it) }
+        if (fullChanged) {
+            fullBoundTileId?.let { av?.unbindVideoView(it) }
+            fullVideoSlot.removeAllViews()
+            fullBoundTileId = null
         }
+        if (pipChanged) {
+            pipBoundTileId?.let { av?.unbindVideoView(it) }
+            pipVideoSlot.removeAllViews()
+            pipBoundTileId = null
+        }
+
+        if (fullChanged && av != null && desiredFullTileId != null) {
+            val isLocal = (desiredFullTileId == localTileId)
+            val view = DefaultVideoRenderView(this).apply {
+                setZOrderMediaOverlay(false)
+                mirror = isLocal
+                scalingType = if (isLocal) VideoScalingType.AspectFill else VideoScalingType.AspectFit
+            }
+            fullVideoSlot.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            av.bindVideoView(view, desiredFullTileId)
+            fullBoundTileId = desiredFullTileId
+        }
+
+        if (pipChanged && av != null && desiredPipTileId != null) {
+            val isLocal = (desiredPipTileId == localTileId)
+            val view = DefaultVideoRenderView(this).apply {
+                setZOrderMediaOverlay(true)
+                mirror = isLocal
+                scalingType = VideoScalingType.AspectFill
+            }
+            pipVideoSlot.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            av.bindVideoView(view, desiredPipTileId)
+            pipBoundTileId = desiredPipTileId
+        }
+
         updateStatusOverlays()
     }
 
@@ -611,8 +663,16 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             val av = audioVideo ?: return@setOnClickListener
             if (isVideoOn) {
                 av.stopLocalVideo()
-                localTileId?.let {
-                    av.unbindVideoView(it)
+                localTileId?.let { id ->
+                    av.unbindVideoView(id)
+                    if (fullBoundTileId == id) {
+                        fullVideoSlot.removeAllViews()
+                        fullBoundTileId = null
+                    }
+                    if (pipBoundTileId == id) {
+                        pipVideoSlot.removeAllViews()
+                        pipBoundTileId = null
+                    }
                     localTileId = null
                 }
                 btnVideo.setImageResource(R.drawable.video_off)
@@ -715,13 +775,22 @@ class ChimeVideoCallActivity : AppCompatActivity() {
                         remoteTileId = tileState.tileId
                         isRemotePaused = false
                     }
-                    rebindVideoTiles()
+                    syncVideoSlots(forceRebindAll = false)
                 }
             }
 
             override fun onVideoTileRemoved(tileState: VideoTileState) {
                 runOnUiThread {
-                    audioVideo?.unbindVideoView(tileState.tileId)
+                    val id = tileState.tileId
+                    audioVideo?.unbindVideoView(id)
+                    if (fullBoundTileId == id) {
+                        fullVideoSlot.removeAllViews()
+                        fullBoundTileId = null
+                    }
+                    if (pipBoundTileId == id) {
+                        pipVideoSlot.removeAllViews()
+                        pipBoundTileId = null
+                    }
                     if (tileState.isLocalTile) {
                         localTileId = null
                     } else {

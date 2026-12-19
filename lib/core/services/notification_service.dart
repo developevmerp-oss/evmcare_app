@@ -550,9 +550,11 @@ class NotificationService {
     final type = data['type']?.toString() ?? '';
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
-    final body = data['msg']?.toString() ?? message.notification?.body ?? '';
-    final displayTitle =
-        title.isEmpty ? 'You have a new notification.' : title;
+    final rawBody = data['msg']?.toString() ?? message.notification?.body ?? '';
+    final displayTitle = DateTimeUtils.shiftNotificationTextUtcToEat(
+      title.isEmpty ? 'You have a new notification.' : title,
+    );
+    final body = DateTimeUtils.shiftNotificationTextUtcToEat(rawBody);
 
     await AppPreferences.instance.reload();
     if (_isDuplicatePush(message, displayTitle, body)) return;
@@ -640,8 +642,12 @@ class NotificationService {
       final decoded = jsonDecode(data['data']?.toString() ?? '{}');
       if (decoded is Map<String, dynamic>) dataObj = decoded;
     } catch (_) {}
-    final title = data['title']?.toString() ?? 'You have a new notification.';
-    final body = data['msg']?.toString() ?? '';
+    final title = DateTimeUtils.shiftNotificationTextUtcToEat(
+      data['title']?.toString() ?? 'You have a new notification.',
+    );
+    final body = DateTimeUtils.shiftNotificationTextUtcToEat(
+      data['msg']?.toString() ?? '',
+    );
     final webLink = dataObj['web_link']?.toString() ?? '';
     final createdTs = dataObj['created_timestamp']?.toString() ?? '';
     final urgencyLevel =
@@ -674,9 +680,11 @@ class NotificationService {
     final type = data['type']?.toString() ?? '';
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
-    final body = data['msg']?.toString() ?? message.notification?.body ?? '';
-    final displayTitle =
-        title.isEmpty ? 'You have a new notification.' : title;
+    final rawBody = data['msg']?.toString() ?? message.notification?.body ?? '';
+    final displayTitle = DateTimeUtils.shiftNotificationTextUtcToEat(
+      title.isEmpty ? 'You have a new notification.' : title,
+    );
+    final body = DateTimeUtils.shiftNotificationTextUtcToEat(rawBody);
 
     if (_isDuplicatePush(message, displayTitle, body)) return;
 
@@ -755,12 +763,14 @@ class NotificationService {
     String? payload,
     String type = '',
   }) async {
+    final eatTitle = DateTimeUtils.shiftNotificationTextUtcToEat(title);
+    final eatBody = DateTimeUtils.shiftNotificationTextUtcToEat(body);
     await _localNotifications.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title,
-      body,
+      eatTitle,
+      eatBody,
       NotificationDetails(
-        android: _buildAndroidDetails(title: title, body: body, type: type),
+        android: _buildAndroidDetails(title: eatTitle, body: eatBody, type: type),
         iOS: const DarwinNotificationDetails(),
       ),
       payload: payload,
@@ -788,7 +798,11 @@ class NotificationService {
       urgencyText = 'HIGH';
     }
 
-    final formattedDate = DateTimeUtils.epochMillisToNairobi(createdTimestamp);
+    final eatTitle = DateTimeUtils.shiftNotificationTextUtcToEat(title);
+    final eatMessage = DateTimeUtils.shiftNotificationTextUtcToEat(message);
+    final formattedDate = int.tryParse(createdTimestamp) != null
+        ? DateTimeUtils.epochMillisToNairobi(createdTimestamp)
+        : DateTimeUtils.addThreeHoursFormatted(createdTimestamp);
     final hasLink = webLink.isNotEmpty && webLink.toLowerCase() != 'null';
 
     showDialog<void>(
@@ -841,7 +855,7 @@ class NotificationService {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    eatTitle,
                     style: const TextStyle(
                       fontFamily: 'Montserrat',
                       fontSize: 15,
@@ -850,7 +864,7 @@ class NotificationService {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    message,
+                    eatMessage,
                     style: const TextStyle(fontFamily: 'Montserrat', fontSize: 13),
                   ),
                   if (formattedDate.isNotEmpty) ...[

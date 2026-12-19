@@ -933,17 +933,20 @@ class _ProfessionalAppointmentListScreenState
                                 timerPrefix =
                                     '$providerTypeTitle ${s.get('lblHasInitiatedVideoCall')}';
                               } else if (slotStatus == 2 &&
-                                  zoomStatus == 0 &&
-                                  remSec > 0 &&
-                                  isInstant == 0 &&
+                                  (zoomStatus == 0 || zoomStatus == 2) &&
                                   type == 1) {
                                 timerPrefix =
-                                    '${s.get('lblIfYouDontWantToContinueWaiting')} $providerTypeTitle" ${s.get('lblInNext')} $mm:$ss ${s.get('lblMins')}';
+                                    '$providerTypeTitle ${s.get('lblMissedAppointmentRefund')} ';
+                                if (remSec > 0) {
+                                  timerCountdown = '$mm:$ss';
+                                }
                               } else if (remSec > 0 &&
                                   isInstant == 1 &&
                                   zoomStatus == 0) {
                                 timerPrefix =
-                                    '${s.get('lblYourAppointmentWillStartInApprox')} $mm:$ss ${s.get('lblMins')}';
+                                    '${s.get('lblYourAppointmentWillStartInApprox')} ';
+                                timerCountdown =
+                                    '$mm:$ss ${s.get('lblMins')}';
                               }
                             }
 
@@ -1105,8 +1108,8 @@ class _ProfessionalAppointmentListScreenState
                                           Padding(
                                             padding: const EdgeInsets.only(
                                                 bottom: 8),
-                                            child: RichText(
-                                              text: TextSpan(
+                                            child: Text.rich(
+                                              TextSpan(
                                                 style: const TextStyle(
                                                   fontFamily: 'Montserrat',
                                                   fontSize: 12,

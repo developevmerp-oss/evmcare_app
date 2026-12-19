@@ -99,15 +99,20 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
                           ),
                         ),
                         Positioned(
-                          top: 0,
+                          top: MediaQuery.viewPaddingOf(context).top,
                           left: 0,
-                          child: Image.asset(
-                            'assets/images/plus_1.png',
-                            width: 175,
-                            height: 175,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 0.28,
+                              child: Image.asset(
+                                'assets/images/plus_1.png',
+                                width: 150,
+                                height: 150,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
@@ -388,15 +393,20 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                           ),
                         ),
                         Positioned(
-                          top: 0,
+                          top: MediaQuery.viewPaddingOf(context).top,
                           left: 0,
-                          child: Image.asset(
-                            'assets/images/plus_1.png',
-                            width: 175,
-                            height: 175,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 0.28,
+                              child: Image.asset(
+                                'assets/images/plus_1.png',
+                                width: 150,
+                                height: 150,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(

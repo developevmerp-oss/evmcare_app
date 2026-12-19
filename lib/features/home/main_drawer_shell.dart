@@ -156,6 +156,7 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       final f = File('${dir.path}/LoggedData.txt');
       if (await f.exists()) await f.delete();
     } catch (_) {}
+    AuthNetworkImage.clearCache();
     await AppPreferences.instance.clearAll();
     if (!mounted) return;
     LoadingDialog.hide(context);

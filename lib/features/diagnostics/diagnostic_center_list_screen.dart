@@ -499,7 +499,12 @@ class _DiagnosticCenterListScreenState
                           ],
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            12,
+                            12,
+                            MediaQuery.paddingOf(context).bottom + 16,
+                          ),
                           itemCount: _items.length + (_hasMore ? 1 : 0),
                           itemBuilder: (_, i) {
                             if (i == _items.length) {
@@ -530,13 +535,13 @@ class _DiagnosticCenterListScreenState
                                 .join(', ');
                             final expanded = _expandedCenters.contains(id);
                             final tests = _centerTestsCache[id] ?? [];
-                            final ratio = double.tryParse(
-                                    item['completion_ratio']?.toString() ??
-                                        '0') ??
-                                0;
                             final slotCount = int.tryParse(
                                     item['slot_count']?.toString() ?? '0') ??
                                 0;
+                            final avatarSize =
+                                MediaQuery.sizeOf(context).width < 360
+                                    ? 80.0
+                                    : 100.0;
 
                             return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
@@ -555,52 +560,27 @@ class _DiagnosticCenterListScreenState
                                             right: 8, top: 24),
                                         color: AppColors.red,
                                       ),
-                                      Column(
-                                        children: [
-                                          ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            child: AuthNetworkImage(
-                                              endpoint: widget.isImaging
-                                                  ? ApiEndpoints.imagingProfilePic
-                                                  : ApiEndpoints
-                                                      .laboratoryProfilePic,
-                                              queryParams: {
-                                                'userId': id,
-                                                'docType': 'StorePic',
-                                              },
-                                              placeholderAsset: widget.isImaging
-                                                  ? 'assets/images/imaging_profile.png'
-                                                  : 'assets/images/laboratory_profile.png',
-                                              width: 100,
-                                              height: 100,
-                                              circular: false,
-                                            ),
-                                          ),
-                                          if (ratio > 0) ...[
-                                            const SizedBox(height: 5),
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(Icons.thumb_up,
-                                                    size: 13,
-                                                    color: AppColors.green),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  '${item['completion_ratio']}%',
-                                                  style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: AppColors.green,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ],
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: AuthNetworkImage(
+                                          endpoint: widget.isImaging
+                                              ? ApiEndpoints.imagingProfilePic
+                                              : ApiEndpoints
+                                                  .laboratoryProfilePic,
+                                          queryParams: {
+                                            'userId': id,
+                                            'docType': 'StorePic',
+                                          },
+                                          placeholderAsset: widget.isImaging
+                                              ? 'assets/images/imaging_profile.png'
+                                              : 'assets/images/laboratory_profile.png',
+                                          width: avatarSize,
+                                          height: avatarSize,
+                                          circular: false,
+                                        ),
                                       ),
                                       const SizedBox(width: 10),
-                                      const DashedDividerVertical(height: 100),
+                                      DashedDividerVertical(height: avatarSize),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
@@ -731,18 +711,23 @@ class _DiagnosticCenterListScreenState
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text(
-                                            widget.isImaging
-                                                ? s.get(
-                                                    'lblShowSelectedImageScansPrice')
-                                                : s.get(
-                                                    'lblShowSelectedTestsPrice'),
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.blue,
+                                          Expanded(
+                                            child: Text(
+                                              widget.isImaging
+                                                  ? s.get(
+                                                      'lblShowSelectedImageScansPrice')
+                                                  : s.get(
+                                                      'lblShowSelectedTestsPrice'),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.blue,
+                                              ),
                                             ),
                                           ),
+                                          const SizedBox(width: 8),
                                           Text(
                                             expanded
                                                 ? s.get('lblHide')

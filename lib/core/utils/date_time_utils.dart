@@ -122,6 +122,86 @@ class DateTimeUtils {
     }
   }
 
+  /// Converts any UTC date-time or time strings embedded in a notification
+  /// title/body to Ethiopian time (UTC + 3 hours) in a single pass (no double-shifting).
+  static String shiftNotificationTextUtcToEat(String? text) {
+    if (text == null || text.isEmpty) return text ?? '';
+
+    final combinedRegex = RegExp(
+      r'\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b'
+      r'|\b\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{1,2}-\d{1,2}-\d{4}\s+\d{1,2}:\d{2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{1,2}-\d{1,2}-\d{4}\s+\d{1,2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}\s*[APap][Mm]\b'
+      r'|\b\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}:\d{2}\b'
+      r'|\b\d{1,2}-\d{1,2}-\d{4}\s+\d{1,2}:\d{2}:\d{2}\b'
+      r'|\b\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2}\b'
+      r'|\b\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}\b'
+      r'|\b\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}\b'
+      r'|\b\d{1,2}:\d{2}(?::\d{2})?\s*[APap][Mm]\b',
+    );
+
+    const dateTimeFormats = <({List<String> parse, String out})>[
+      (parse: ['MM/dd/yyyy hh:mm:ss a', 'M/d/yyyy hh:mm:ss a'], out: 'MM/dd/yyyy hh:mm:ss a'),
+      (parse: ['MM/dd/yyyy hh:mm a', 'M/d/yyyy hh:mm a'], out: 'MM/dd/yyyy hh:mm a'),
+      (parse: ['MM-dd-yyyy hh:mm:ss a', 'M-d-yyyy hh:mm:ss a'], out: 'MM-dd-yyyy hh:mm:ss a'),
+      (parse: ['MM-dd-yyyy hh:mm a', 'M-d-yyyy hh:mm a'], out: 'MM-dd-yyyy hh:mm a'),
+      (parse: ['yyyy-MM-dd hh:mm:ss a'], out: 'yyyy-MM-dd hh:mm:ss a'),
+      (parse: ['yyyy-MM-dd hh:mm a'], out: 'yyyy-MM-dd hh:mm a'),
+      (parse: ['MM/dd/yyyy HH:mm:ss', 'M/d/yyyy HH:mm:ss'], out: 'MM/dd/yyyy HH:mm:ss'),
+      (parse: ['MM-dd-yyyy HH:mm:ss', 'M-d-yyyy HH:mm:ss'], out: 'MM-dd-yyyy HH:mm:ss'),
+      (parse: ['yyyy-MM-dd HH:mm:ss'], out: 'yyyy-MM-dd HH:mm:ss'),
+      (parse: ['MM/dd/yyyy HH:mm', 'M/d/yyyy HH:mm'], out: 'MM/dd/yyyy HH:mm'),
+      (parse: ['yyyy-MM-dd HH:mm'], out: 'yyyy-MM-dd HH:mm'),
+    ];
+
+    return text.replaceAllMapped(combinedRegex, (m) {
+      final raw = m.group(0)!;
+
+      // ISO-8601 UTC timestamp
+      if (raw.contains('T')) {
+        try {
+          final normalized = raw.endsWith('Z') ? raw : '${raw}Z';
+          final dt = DateTime.parse(normalized).toUtc().add(const Duration(hours: 3));
+          return DateFormat('MM/dd/yyyy hh:mm:ss a', 'en_US').format(dt);
+        } catch (_) {
+          return raw;
+        }
+      }
+
+      final normalized = raw
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim()
+          .replaceAllMapped(
+            RegExp(r'\b(am|pm)\b', caseSensitive: false),
+            (am) => am.group(0)!.toUpperCase(),
+          );
+
+      // Date + Time
+      if (normalized.contains('/') || normalized.contains('-')) {
+        for (final fmt in dateTimeFormats) {
+          final dt = _tryParsePatterns(normalized, fmt.parse);
+          if (dt != null) {
+            return DateFormat(fmt.out, 'en_US').format(dt.add(const Duration(hours: 3)));
+          }
+        }
+        return raw;
+      }
+
+      // Standalone 12-hour time
+      final hasSeconds = normalized.split(':').length == 3;
+      final pattern = hasSeconds ? 'hh:mm:ss a' : 'hh:mm a';
+      try {
+        final dt = DateFormat(pattern, 'en_US').parseStrict(normalized);
+        return DateFormat(pattern, 'en_US').format(dt.add(const Duration(hours: 3)));
+      } catch (_) {
+        return raw;
+      }
+    });
+  }
+
   /// Parses `"MM/dd/yyyy HH:mm:ss"` (or `"yyyy-MM-dd HH:mm:ss"`) and adds +3 hours (mirrors Android Calendar.HOUR_OF_DAY + 3).
   static String addThreeHoursFormatted(String? raw) {
     if (raw == null || raw.isEmpty || raw == 'null') return '';

@@ -58,6 +58,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
         int.tryParse(b['is_family_booking']?.toString() ?? '0') ?? 0;
     _isComeFromSlotListPage = b['isComeFromSlotListPage'] == true;
 
+    const AssetImage('assets/images/gif_right.gif').evict();
+    const AssetImage('assets/images/gif_cancel.gif').evict();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initDisplay());
   }
 
@@ -320,26 +322,43 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                   )
                 : Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 28, vertical: 20),
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        20,
+                        24,
+                        MediaQuery.paddingOf(context).bottom + 20,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           if (_showMainCard) ...[
-                            Image.asset(
-                              isSuccess
-                                  ? 'assets/images/gif_right.gif'
-                                  : 'assets/images/gif_cancel.gif',
-                              width: 100,
-                              height: 100,
-                              errorBuilder: (_, __, ___) => Icon(
-                                isSuccess
-                                    ? Icons.check_circle
-                                    : Icons.cancel,
-                                size: 96,
-                                color: Colors.white,
-                              ),
+                            Builder(
+                              builder: (ctx) {
+                                final gifSize =
+                                    MediaQuery.sizeOf(ctx).width < 360
+                                        ? 84.0
+                                        : 100.0;
+                                return Image.asset(
+                                  isSuccess
+                                      ? 'assets/images/gif_right.gif'
+                                      : 'assets/images/gif_cancel.gif',
+                                  key: ValueKey(
+                                    'status-gif-${isSuccess ? 'ok' : 'fail'}',
+                                  ),
+                                  width: gifSize,
+                                  height: gifSize,
+                                  fit: BoxFit.contain,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, __, ___) => Icon(
+                                    isSuccess
+                                        ? Icons.check_circle
+                                        : Icons.cancel,
+                                    size: gifSize * 0.96,
+                                    color: Colors.white,
+                                  ),
+                                );
+                              },
                             ),
                             const SizedBox(height: 14),
                             Text(

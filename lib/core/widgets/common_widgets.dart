@@ -5,6 +5,7 @@ import 'package:shimmer/shimmer.dart';
 import '../constants/app_colors.dart';
 import '../l10n/app_localizations.dart';
 import '../network/api_client.dart';
+import '../storage/app_preferences.dart';
 import '../utils/date_time_utils.dart';
 
 /// Callback registered by `MainDrawerShell` so pushed routes can open the drawer.
@@ -52,6 +53,9 @@ class EvmAppHeader extends StatelessWidget {
     final bool showRightBack =
         onBack != null && showRightBackText && effectiveMenu != null;
 
+    final screenW = MediaQuery.sizeOf(context).width;
+    final titleFontSize = screenW < 360 ? 15.5 : 17.0;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(
@@ -65,79 +69,79 @@ class EvmAppHeader extends StatelessWidget {
           bottomRight: Radius.circular(20),
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: 0.28,
-                child: Image.asset(
-                  'assets/images/plus.png',
-                  width: 55,
-                  height: 55,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      child: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.28,
+                  child: Image.asset(
+                    'assets/images/plus.png',
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + 6,
-              bottom: 12,
-              left: 8,
-              right: 8,
-            ),
-            child: SizedBox(
-              height: 44,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 56),
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+            Padding(
+              padding: const EdgeInsets.only(
+                top: 4,
+                bottom: 10,
+                left: 6,
+                right: 6,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  children: [
+                    if (effectiveMenu != null)
+                      IconButton(
+                        icon: Image.asset(
+                          'assets/images/ic_menu_icon.png',
+                          width: 24,
+                          height: 24,
+                          color: Colors.white,
+                          errorBuilder: (_, __, ___) =>
+                              const Icon(Icons.menu, color: Colors.white),
+                        ),
+                        onPressed: effectiveMenu,
+                      )
+                    else if (showLeftBack)
+                      IconButton(
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: onBack,
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: titleFontSize,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (effectiveMenu != null)
-                        IconButton(
-                          icon: Image.asset(
-                            'assets/images/ic_menu_icon.png',
-                            width: 24,
-                            height: 24,
-                            color: Colors.white,
-                            errorBuilder: (_, __, ___) =>
-                                const Icon(Icons.menu, color: Colors.white),
-                          ),
-                          onPressed: effectiveMenu,
-                        )
-                      else if (showLeftBack)
-                        IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                          onPressed: onBack,
-                        )
-                      else
-                        const SizedBox(width: 48),
-                      Row(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 48),
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           if (actions != null) ...actions!,
                           if ((rightTextAction ?? rightText) != null &&
@@ -179,13 +183,13 @@ class EvmAppHeader extends StatelessWidget {
                             ),
                         ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1098,7 +1102,28 @@ Future<void> showEvmPaymentBottomSheet(
 
 /// Authenticated network image widget (mirrors `AndroidNetworking.get` + Basic/Bearer headers).
 class AuthNetworkImage extends StatefulWidget {
-  static void clearCache() => _AuthNetworkImageState._memoryCache.clear();
+  static String buildCacheKey(String endpoint, Map<String, dynamic>? queryParams) {
+    final prefs = AppPreferences.instance;
+    final userScope = '${prefs.id}:${prefs.token.hashCode}';
+    final query = queryParams?.entries.map((e) => '${e.key}=${e.value}').join('&') ?? '';
+    return '$userScope:$endpoint?$query';
+  }
+
+  static void clearCache() {
+    _AuthNetworkImageState._memoryCache.clear();
+    _AuthNetworkImageState._cacheVersion.value++;
+  }
+
+  static void seedCache(
+    String endpoint,
+    Map<String, dynamic>? queryParams,
+    Uint8List bytes,
+  ) {
+    final key = buildCacheKey(endpoint, queryParams);
+    _AuthNetworkImageState._memoryCache[key] = bytes;
+    _AuthNetworkImageState._cacheVersion.value++;
+  }
+
   final String endpoint;
   final Map<String, dynamic>? queryParams;
   final String placeholderAsset;
@@ -1130,14 +1155,16 @@ class AuthNetworkImage extends StatefulWidget {
 
 class _AuthNetworkImageState extends State<AuthNetworkImage> {
   static final Map<String, Uint8List> _memoryCache = {};
+  static final ValueNotifier<int> _cacheVersion = ValueNotifier<int>(0);
   Uint8List? _bytes;
 
   String get _cacheKey =>
-      '${widget.endpoint}?${widget.queryParams?.entries.map((e) => '${e.key}=${e.value}').join('&') ?? ''}';
+      AuthNetworkImage.buildCacheKey(widget.endpoint, widget.queryParams);
 
   @override
   void initState() {
     super.initState();
+    _cacheVersion.addListener(_onCacheChanged);
     _bytes = widget.initialBytes;
     if (_bytes == null && widget.endpoint.isNotEmpty) {
       final cached = _memoryCache[_cacheKey];
@@ -1146,6 +1173,23 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
       } else {
         _load();
       }
+    }
+  }
+
+  @override
+  void dispose() {
+    _cacheVersion.removeListener(_onCacheChanged);
+    super.dispose();
+  }
+
+  void _onCacheChanged() {
+    if (!mounted || widget.initialBytes != null || widget.endpoint.isEmpty) return;
+    final cached = _memoryCache[_cacheKey];
+    if (cached != null) {
+      setState(() => _bytes = cached);
+    } else {
+      setState(() => _bytes = null);
+      _load();
     }
   }
 
@@ -1162,13 +1206,14 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
   }
 
   Future<void> _load() async {
+    final keyAtRequest = _cacheKey;
     final data = await ApiClient.instance.getImageBytes(
       widget.endpoint,
       queryParams: widget.queryParams,
       requestType: widget.requestType,
     );
-    if (data != null && mounted) {
-      _memoryCache[_cacheKey] = data;
+    if (data != null && mounted && keyAtRequest == _cacheKey) {
+      _memoryCache[keyAtRequest] = data;
       setState(() => _bytes = data);
     }
   }

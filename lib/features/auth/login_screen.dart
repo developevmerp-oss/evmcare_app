@@ -202,6 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         await prefs.setToken(token);
         await prefs.setId(int.tryParse(profile['id']?.toString() ?? '0') ?? 0);
+        AuthNetworkImage.clearCache();
         await prefs.setFirstName(profile['first_name']?.toString() ?? '');
         await prefs.setLastName(profile['last_name']?.toString() ?? '');
         await prefs.setMobile(profile['mobile']?.toString() ?? '');
@@ -269,19 +270,24 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         Positioned(
-                          top: 0,
+                          top: MediaQuery.viewPaddingOf(context).top,
                           left: 0,
-                          child: Image.asset(
-                            'assets/images/plus.png',
-                            width: 185,
-                            height: 185,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 0.28,
+                              child: Image.asset(
+                                'assets/images/plus.png',
+                                width: 160,
+                                height: 160,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
-                          top: 78,
+                          top: MediaQuery.viewPaddingOf(context).top + 52,
                           left: 28,
                           right: 28,
                           child: Container(

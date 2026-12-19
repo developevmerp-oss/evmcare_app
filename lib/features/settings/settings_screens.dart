@@ -420,7 +420,8 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
         TextEditingController(text: p['insaurance_tin']?.toString() ?? '');
 
     _dob = p['dob']?.toString() ?? '';
-    _genderIdx = int.tryParse(p['gender']?.toString() ?? '0') ?? 0;
+    final rawGender = int.tryParse(p['gender']?.toString() ?? '0') ?? 0;
+    _genderIdx = (rawGender >= 0 && rawGender <= 2) ? rawGender : 0;
     final rawRel = p['religion_id']?.toString() ?? '';
     final relIdx = _religions.indexOf(rawRel);
     _religionId = relIdx >= 0
@@ -495,6 +496,21 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
       sourcePath: picked.path,
       compressQuality: 90,
       aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Edit Photo',
+          toolbarColor: AppColors.darkBlue,
+          toolbarWidgetColor: Colors.white,
+          activeControlsWidgetColor: AppColors.primary,
+          initAspectRatio: CropAspectRatioPreset.square,
+          lockAspectRatio: true,
+        ),
+        IOSUiSettings(
+          title: 'Edit Photo',
+          aspectRatioLockEnabled: true,
+          resetAspectRatioEnabled: false,
+        ),
+      ],
     );
     if (cropped != null && mounted) {
       setState(() => _croppedImage = File(cropped.path));
@@ -520,7 +536,12 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
           file: _croppedImage!,
           docType: 'ProfilePic',
         );
-        AuthNetworkImage.clearCache();
+        final uploadedBytes = await _croppedImage!.readAsBytes();
+        AuthNetworkImage.seedCache(
+          ApiEndpoints.getPatientProfile,
+          const {'docType': 'ProfilePic'},
+          uploadedBytes,
+        );
       }
 
       final payload = Map<String, dynamic>.from(widget.profileObj);
@@ -681,7 +702,9 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
                       ),
                       const SizedBox(height: 10),
                       DropdownButtonFormField<int>(
-                        value: _genderIdx,
+                        value: (_genderIdx >= 0 && _genderIdx <= 2)
+                            ? _genderIdx
+                            : 0,
                         decoration:
                             evmRoundedInputDecoration(hint: s.get('lblGender')),
                         items: [
@@ -746,7 +769,7 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
                       ),
                       const SizedBox(height: 10),
                       DropdownButtonFormField<int>(
-                        value: _maritalIdx,
+                        value: _maritalIdx.clamp(0, 1),
                         decoration:
                             evmRoundedInputDecoration(hint: 'Marital Status'),
                         items: const [
@@ -1448,6 +1471,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           final f = File('${dir.path}/LoggedData.txt');
           if (await f.exists()) await f.delete();
         } catch (_) {}
+        AuthNetworkImage.clearCache();
         await AppPreferences.instance.clearAll();
         if (!mounted) return;
         LoadingDialog.hide(context);

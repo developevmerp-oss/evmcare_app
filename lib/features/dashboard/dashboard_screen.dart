@@ -532,71 +532,82 @@ class _DashboardScreenState extends State<DashboardScreen>
                 bottomRight: Radius.circular(20),
               ),
             ),
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: MediaQuery.of(context).padding.top,
-                  child: Image.asset(
-                    'assets/images/plus.png',
-                    width: 55,
-                    height: 55,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: MediaQuery.of(context).padding.top + 8,
-                    left: 8,
-                    right: 13,
-                    bottom: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: Image.asset(
-                          'assets/images/ic_menu_icon.png',
-                          width: 24,
-                          height: 24,
-                          color: Colors.white,
-                          errorBuilder: (_, __, ___) =>
-                              const Icon(Icons.menu, color: Colors.white),
+            child: SafeArea(
+              bottom: false,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: 0.28,
+                        child: Image.asset(
+                          'assets/images/plus.png',
+                          width: 52,
+                          height: 52,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                         ),
-                        onPressed: widget.onMenuPressed,
                       ),
-                      Expanded(
-                        child: Text(
-                          '${s.get('lblDashboardHi')} ${fullName.isEmpty ? 'User' : fullName},',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Montserrat',
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: 4,
+                      left: 6,
+                      right: 12,
+                      bottom: 10,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: Image.asset(
+                              'assets/images/ic_menu_icon.png',
+                              width: 24,
+                              height: 24,
+                              color: Colors.white,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.menu, color: Colors.white),
+                            ),
+                            onPressed: widget.onMenuPressed,
                           ),
-                        ),
+                          Expanded(
+                            child: Text(
+                              '${s.get('lblDashboardHi')} ${fullName.isEmpty ? 'User' : fullName}',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.all(1),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: AuthNetworkImage(
+                              endpoint: ApiEndpoints.getPatientProfile,
+                              queryParams: const {'docType': 'ProfilePic'},
+                              placeholderAsset: 'assets/images/user_image.jpeg',
+                              width: 38,
+                              height: 38,
+                              circular: true,
+                            ),
+                          ),
+                        ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(1),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: AuthNetworkImage(
-                          endpoint: ApiEndpoints.getPatientProfile,
-                          queryParams: const {'docType': 'ProfilePic'},
-                          placeholderAsset: 'assets/images/user_image.jpeg',
-                          width: 38,
-                          height: 38,
-                          circular: true,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -1682,8 +1693,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       } else if (slotStatus == 1 && zoomStatus == 1) {
         timerBannerText = '$rawTitle ${s.get('lblHasInitiatedVideoCall')}';
         showHeaderTimerDigits = true;
-      } else if (slotStatus == 2 && zoomStatus == 0) {
-        timerBannerText = '$rawTitle ${s.get('lblMissedAppointmentRefund')}';
+      } else if (slotStatus == 2 && (zoomStatus == 0 || zoomStatus == 2)) {
+        timerBannerText = '$providerTitle ${s.get('lblMissedAppointmentRefund')}';
         showHeaderTimerDigits = true;
       } else if (isInstant == 1 && zoomStatus < 3) {
         showInsideInstantBanner = true;

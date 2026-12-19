@@ -193,19 +193,24 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ),
                         ),
                         Positioned(
-                          top: 0,
+                          top: MediaQuery.viewPaddingOf(context).top,
                           left: 0,
-                          child: Image.asset(
-                            'assets/images/plus_1.png',
-                            width: 170,
-                            height: 170,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: 0.28,
+                              child: Image.asset(
+                                'assets/images/plus_1.png',
+                                width: 150,
+                                height: 150,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
                           ),
                         ),
                         Positioned(
-                          top: 82,
+                          top: MediaQuery.viewPaddingOf(context).top + 56,
                           left: 28,
                           right: 28,
                           child: Container(

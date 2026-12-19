@@ -283,7 +283,9 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                       ),
                                       const SizedBox(height: 10),
                                       Text(
-                                        item['title']?.toString() ?? '',
+                                        DateTimeUtils.shiftNotificationTextUtcToEat(
+                                          item['title']?.toString() ?? '',
+                                        ),
                                         style: const TextStyle(
                                           fontFamily: 'Montserrat',
                                           fontSize: 15,
@@ -327,8 +329,9 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                       ),
                                       const SizedBox(height: 8),
                                       ExpandableReadMoreText(
-                                        text: item['description']?.toString() ??
-                                            '',
+                                        text: DateTimeUtils.shiftNotificationTextUtcToEat(
+                                          item['description']?.toString() ?? '',
+                                        ),
                                       ),
                                       if (hasLink) ...[
                                         const SizedBox(height: 8),

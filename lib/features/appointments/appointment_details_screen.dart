@@ -10,7 +10,6 @@ import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../booking/book_appointment_option_screen.dart';
-import 'pharmacy_map_screen.dart';
 
 /// Exact port of Android `Fragment_Appointment_Details.java`.
 class AppointmentDetailsScreen extends StatefulWidget {
@@ -360,7 +359,12 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                 child: _loading
                     ? const Center(child: CircularLoader())
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(0, 14, 0, 20),
+                        padding: EdgeInsets.fromLTRB(
+                          0,
+                          14,
+                          0,
+                          MediaQuery.paddingOf(context).bottom + 20,
+                        ),
                         children: [
                           // Top appointment summary card matching layout_appointment_list_for_doctor
                           Padding(
@@ -859,223 +863,6 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                 ),
                               ),
                           ],
-                          // Pharmacy section
-                          if (_type != 6 &&
-                              (noMedReq || _pharmacy == null)) ...[
-                            const SizedBox(height: 12),
-                            EvmCard(
-                              margin:
-                                  const EdgeInsets.symmetric(horizontal: 14),
-                              child: ListTile(
-                                title: Text(
-                                  s.get('lblPrescription'),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.blue,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                    s.get('lblNoPharmacyTestPrescriptionNeeded')),
-                              ),
-                            ),
-                          ] else if (_type != 6 &&
-                              !noMedReq &&
-                              _pharmacy != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              width: 230,
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 8),
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFF064E89),
-                                    Color(0xFF2196BD)
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.horizontal(
-                                  right: Radius.circular(14),
-                                ),
-                              ),
-                              child: Text(
-                                s.get('lblPharmacy'),
-                                style: const TextStyle(
-                                  fontFamily: 'Montserrat',
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            EvmCard(
-                              margin:
-                                  const EdgeInsets.symmetric(horizontal: 14),
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                        child: AuthNetworkImage(
-                                          endpoint:
-                                              ApiEndpoints.pharmacyProfile,
-                                          queryParams: {
-                                            'userId': _pharmacy!['id'] ?? 0,
-                                            'docType': 'StorePic',
-                                          },
-                                          placeholderAsset:
-                                              'assets/images/pharmacy_store_default_pic.png',
-                                          width: 100,
-                                          height: 100,
-                                          circular: false,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      const DashedDividerVertical(height: 100),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              _pharmacy!['store_name']
-                                                      ?.toString() ??
-                                                  '',
-                                              style: const TextStyle(
-                                                fontFamily: 'Montserrat',
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.blue,
-                                              ),
-                                            ),
-                                            if (pharmStatus >= 0) ...[
-                                              const SizedBox(height: 4),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: pharmStatus == 3
-                                                      ? AppColors.green
-                                                      : AppColors.lightBlue,
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  pharmStatus == 0
-                                                      ? s.get('lblPending')
-                                                      : pharmStatus == 1
-                                                          ? 'Prescription Accepted'
-                                                          : pharmStatus == 2
-                                                              ? 'Ready For Pickup'
-                                                              : 'Delivered',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                            if ((_pharmacy![
-                                                            'public_contact_no']
-                                                        ?.toString() ??
-                                                    '')
-                                                .isNotEmpty) ...[
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                'M : ${_pharmacy!['public_contact_no']}',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppColors.lightBlue,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ],
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              [
-                                                _pharmacy!['shop_no'],
-                                                _pharmacy!['street'],
-                                                _pharmacy!['city'],
-                                                _pharmacy!['region'],
-                                                _pharmacy!['country'],
-                                              ]
-                                                  .where((e) =>
-                                                      e != null &&
-                                                      e.toString().isNotEmpty &&
-                                                      e.toString() != 'null')
-                                                  .join(', '),
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                color: AppColors.greyDark,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    children: [
-                                      if (pharmStatus == 0)
-                                        OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: AppColors.red,
-                                            side: const BorderSide(
-                                                color: AppColors.red),
-                                          ),
-                                          onPressed: () =>
-                                              _withdrawPharmacyPrescription(
-                                                  apptId),
-                                          child: Text(
-                                              s.get('lblWithdrawPrescription')),
-                                        ),
-                                      const Spacer(),
-                                      TextButton(
-                                        onPressed: () {
-                                          final geo = (_pharmacy!['geoLocation']
-                                                      ?.toString() ??
-                                                  '')
-                                              .split(',');
-                                          final lat = geo.length == 2
-                                              ? (double.tryParse(
-                                                      geo[0].trim()) ??
-                                                  0.0)
-                                              : 0.0;
-                                          final lng = geo.length == 2
-                                              ? (double.tryParse(
-                                                      geo[1].trim()) ??
-                                                  0.0)
-                                              : 0.0;
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) => PharmacyMapScreen(
-                                                lat: lat,
-                                                lng: lng,
-                                                title: _pharmacy!['store_name']
-                                                        ?.toString() ??
-                                                    'Pharmacy',
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        child:
-                                            Text(s.get('lblViewPharmacyStore')),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                           // Lab Prescriptions
                           if (_type != 6 &&
                               (noLabReq || _labPrescriptions.isEmpty)) ...[
@@ -1164,6 +951,208 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                                   setState(() => _selectedCityImaging = c),
                             ),
                           ],
+                          // Pharmacy Store section (last on screen)
+                          if (_type != 6 &&
+                              (noMedReq || _pharmacy == null)) ...[
+                            const SizedBox(height: 12),
+                            EvmCard(
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              child: ListTile(
+                                title: Text(
+                                  s.get('lblPrescription'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.blue,
+                                  ),
+                                ),
+                                subtitle: Text(s.get(
+                                    'lblNoPharmacyTestPrescriptionNeeded')),
+                              ),
+                            ),
+                          ] else if (_type != 6 &&
+                              !noMedReq &&
+                              _pharmacy != null) ...[
+                            const SizedBox(height: 14),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 230),
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 8),
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xFF064E89),
+                                      Color(0xFF2196BD)
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.horizontal(
+                                    right: Radius.circular(14),
+                                  ),
+                                ),
+                                child: Text(
+                                  s.get('lblPharmacyStore'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            EvmCard(
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(12),
+                                        child: AuthNetworkImage(
+                                          endpoint:
+                                              ApiEndpoints.pharmacyProfile,
+                                          queryParams: {
+                                            'userId': _pharmacy!['id'] ?? 0,
+                                            'docType': 'StorePic',
+                                          },
+                                          placeholderAsset:
+                                              'assets/images/pharmacy_store_default_pic.png',
+                                          width: 88,
+                                          height: 88,
+                                          circular: false,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const DashedDividerVertical(height: 88),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _pharmacy!['store_name']
+                                                      ?.toString() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF1F2937),
+                                              ),
+                                            ),
+                                            if ((_pharmacy![
+                                                            'public_contact_no']
+                                                        ?.toString() ??
+                                                    '')
+                                                .isNotEmpty) ...[
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                'M : ${_pharmacy!['public_contact_no']}',
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: AppColors.lightBlue,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                            const SizedBox(height: 5),
+                                            Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const Padding(
+                                                  padding:
+                                                      EdgeInsets.only(top: 1),
+                                                  child: Icon(
+                                                    Icons.location_on,
+                                                    size: 15,
+                                                    color: AppColors.greyDark,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    [
+                                                      _pharmacy!['shop_no'],
+                                                      _pharmacy!['street'],
+                                                      _pharmacy!['city'],
+                                                      _pharmacy!['region'],
+                                                      _pharmacy!['country'],
+                                                    ]
+                                                        .where((e) =>
+                                                            e != null &&
+                                                            e
+                                                                .toString()
+                                                                .isNotEmpty &&
+                                                            e.toString() !=
+                                                                'null')
+                                                        .join(', '),
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.greyDark,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 10,
+                                      runSpacing: 8,
+                                      children: [
+                                        if (pharmStatus >= 0)
+                                          Text(
+                                            'Status: ${pharmStatus == 0 ? s.get('lblPending') : pharmStatus == 1 ? 'Prescription Accepted' : pharmStatus == 2 ? 'Ready For Pickup' : 'Delivered'}',
+                                            style: const TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF1F2937),
+                                            ),
+                                          ),
+                                        if (pharmStatus == 0)
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                                minWidth: 185),
+                                            child: EvmGradientButton(
+                                              text: s.get(
+                                                  'lblWithdrawPrescription'),
+                                              height: 38,
+                                              onPressed: () =>
+                                                  _withdrawPharmacyPrescription(
+                                                      apptId),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
               ),
@@ -1193,26 +1182,32 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              width: 230,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+            Flexible(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 230),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                  ),
+                  borderRadius: BorderRadius.horizontal(
+                    right: Radius.circular(14),
+                  ),
                 ),
-                borderRadius: BorderRadius.horizontal(
-                  right: Radius.circular(14),
-                ),
-              ),
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: InkWell(

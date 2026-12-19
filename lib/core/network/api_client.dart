@@ -41,6 +41,92 @@ class ApiClient {
         sendTimeout: const Duration(seconds: 60),
       ),
     );
+    if (!kReleaseMode) {
+      _dio.interceptors.add(_createLoggingInterceptor());
+    }
+  }
+
+  Interceptor _createLoggingInterceptor() {
+    return InterceptorsWrapper(
+      onRequest: (options, handler) {
+        options.extra['_reqStartMs'] = DateTime.now().millisecondsSinceEpoch;
+        final buf = StringBuffer()
+          ..writeln('==================== API REQUEST ====================')
+          ..writeln('${options.method} ${options.uri}')
+          ..writeln('Headers: ${_formatJson(options.headers)}');
+        if (options.queryParameters.isNotEmpty) {
+          buf.writeln('QueryParams: ${_formatJson(options.queryParameters)}');
+        }
+        if (options.data != null) {
+          buf.writeln('Body: ${_formatBody(options.data)}');
+        }
+        buf.writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(options);
+      },
+      onResponse: (response, handler) {
+        final startMs = response.requestOptions.extra['_reqStartMs'] as int?;
+        final elapsed = startMs != null
+            ? '${DateTime.now().millisecondsSinceEpoch - startMs}ms'
+            : '-';
+        final buf = StringBuffer()
+          ..writeln('==================== API RESPONSE ===================')
+          ..writeln(
+              '${response.requestOptions.method} ${response.requestOptions.uri} -> ${response.statusCode} ($elapsed)')
+          ..writeln('Response: ${_formatBody(response.data)}')
+          ..writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(response);
+      },
+      onError: (e, handler) {
+        final startMs = e.requestOptions.extra['_reqStartMs'] as int?;
+        final elapsed = startMs != null
+            ? '${DateTime.now().millisecondsSinceEpoch - startMs}ms'
+            : '-';
+        final buf = StringBuffer()
+          ..writeln('===================== API ERROR =====================')
+          ..writeln(
+              '${e.requestOptions.method} ${e.requestOptions.uri} -> ${e.response?.statusCode ?? e.type.name} ($elapsed)')
+          ..writeln('Error: ${e.message}');
+        if (e.response?.data != null) {
+          buf.writeln('ErrorBody: ${_formatBody(e.response?.data)}');
+        }
+        buf.writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(e);
+      },
+    );
+  }
+
+  String _formatBody(dynamic data) {
+    if (data == null) return 'null';
+    if (data is FormData) {
+      final fields = {for (final e in data.fields) e.key: e.value};
+      final files = data.files
+          .map((f) => '${f.key}: ${f.value.filename} (${f.value.length} bytes)')
+          .toList();
+      return _formatJson({'fields': fields, 'files': files});
+    }
+    if (data is List<int>) {
+      return '<binary ${data.length} bytes>';
+    }
+    return _formatJson(data);
+  }
+
+  String _formatJson(dynamic data) {
+    const encoder = JsonEncoder.withIndent('  ');
+    try {
+      if (data is String) {
+        final trimmed = data.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          return encoder.convert(jsonDecode(trimmed));
+        }
+        return data;
+      }
+      return encoder.convert(data);
+    } catch (_) {
+      return data.toString();
+    }
   }
 
   static final ApiClient instance = ApiClient._();

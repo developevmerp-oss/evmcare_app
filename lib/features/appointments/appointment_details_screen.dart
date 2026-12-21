@@ -564,30 +564,37 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  width: 230,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 8),
-                                  decoration: const BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Color(0xFF064E89),
-                                        Color(0xFF2196BD)
-                                      ],
+                                Flexible(
+                                  child: Container(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 230),
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
+                                    decoration: const BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          Color(0xFF064E89),
+                                          Color(0xFF2196BD)
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.horizontal(
+                                        right: Radius.circular(14),
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.horizontal(
-                                      right: Radius.circular(14),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    s.get('lblDiaginosis'),
-                                    style: const TextStyle(
-                                      fontFamily: 'Montserrat',
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                                    child: Text(
+                                      s.get('lblDiaginosis'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 if (!noMedReq && _type != 6)
                                   Padding(
                                     padding: const EdgeInsets.only(right: 14),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -38,8 +39,9 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res =
-          await ApiClient.instance.get(ApiEndpoints.getWellnessCenterList);
+      final res = await ApiClient.instance.get(
+        ApiEndpoints.getWellnessCenterList,
+      );
       if (!mounted) return;
       final list = res is List
           ? res.map((e) => Map<String, dynamic>.from(e as Map)).toList()
@@ -60,9 +62,10 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
     final filtered = q.isEmpty
         ? _items
         : _items
-            .where((e) =>
-                (e['name']?.toString() ?? '').toLowerCase().contains(q))
-            .toList();
+              .where(
+                (e) => (e['name']?.toString() ?? '').toLowerCase().contains(q),
+              )
+              .toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -82,8 +85,10 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
                   decoration: evmRoundedInputDecoration(
                     hint: s.get('lblSearch'),
                     prefixIcon: const Icon(Icons.search, color: AppColors.blue),
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -100,7 +105,7 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
                             final item = filtered[i];
                             final id =
                                 int.tryParse(item['id']?.toString() ?? '0') ??
-                                    0;
+                                0;
                             return EvmCard(
                               margin: const EdgeInsets.only(bottom: 10),
                               padding: const EdgeInsets.all(14),
@@ -138,7 +143,10 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   EvmGradientButton(
-                                    width: 145,
+                                    width:
+                                        MediaQuery.sizeOf(context).width < 360
+                                        ? 130
+                                        : 148,
                                     height: 36,
                                     text: s.get('lblViewDiscussions'),
                                     onPressed: () {
@@ -146,10 +154,11 @@ class _WellnessCenterListScreenState extends State<WellnessCenterListScreen> {
                                         MaterialPageRoute(
                                           builder: (_) =>
                                               WellnessDiscussionsScreen(
-                                            categoryId: id,
-                                            categoryName:
-                                                item['name']?.toString() ?? '',
-                                          ),
+                                                categoryId: id,
+                                                categoryName:
+                                                    item['name']?.toString() ??
+                                                    '',
+                                              ),
                                         ),
                                       );
                                     },
@@ -233,125 +242,144 @@ class _WellnessDiscussionsScreenState extends State<WellnessDiscussionsScreen> {
                   child: _loading
                       ? const EvmShimmerList(count: 5, height: 110)
                       : _questions.isEmpty
-                          ? ListView(
-                              children: [
-                                const SizedBox(height: 100),
-                                Center(child: Text(s.get('lblRecordNotFound'))),
-                              ],
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: _questions.length,
-                              itemBuilder: (_, i) {
-                                final q = _questions[i];
-                                final ts = DateTimeUtils.addThreeHoursFormatted(
-                                    q['created_timestamp']?.toString());
-                                final catLabel = (q['wellness_center_category']
-                                                ?.toString() ??
-                                            '')
-                                        .isNotEmpty
-                                    ? q['wellness_center_category'].toString()
-                                    : widget.categoryName;
-                                return Padding(
-                                  padding: const EdgeInsets.only(
-                                      top: 10, bottom: 10),
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      EvmCard(
-                                        margin: const EdgeInsets.only(top: 10),
-                                        padding: const EdgeInsets.fromLTRB(
-                                            14, 22, 14, 14),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '$ts | ${q['created_by_user_name'] ?? '-'}',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.lightBlue,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              q['question']?.toString() ?? '',
-                                              style: const TextStyle(
-                                                fontFamily: 'Montserrat',
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14.5,
-                                                color: AppColors.red,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              q['answer']?.toString() ?? '',
-                                              maxLines: 5,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                color: AppColors.black,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            Align(
-                                              alignment: Alignment.centerRight,
-                                              child: EvmGradientButton(
-                                                width: 155,
-                                                height: 36,
-                                                text: s.get(
-                                                    'lblViewDiscussionCAPS'),
-                                                onPressed: () {
-                                                  Navigator.of(context).push(
-                                                    MaterialPageRoute(
-                                                      builder: (_) =>
-                                                          WellnessQuestionDiscussionScreen(
-                                                        questionData: {
-                                                          ...q,
-                                                          if (catLabel
-                                                              .isNotEmpty)
-                                                            'wellness_center_category':
-                                                                catLabel,
-                                                          'created_timestamp':
-                                                              ts,
-                                                        },
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ],
+                      ? ListView(
+                          children: [
+                            const SizedBox(height: 100),
+                            Center(child: Text(s.get('lblRecordNotFound'))),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(12),
+                          itemCount: _questions.length,
+                          itemBuilder: (_, i) {
+                            final q = _questions[i];
+                            final ts = DateTimeUtils.addThreeHoursFormatted(
+                              q['created_timestamp']?.toString(),
+                            );
+                            final catLabel =
+                                (q['wellness_center_category']?.toString() ??
+                                        '')
+                                    .isNotEmpty
+                                ? q['wellness_center_category'].toString()
+                                : widget.categoryName;
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                top: 10,
+                                bottom: 10,
+                              ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  EvmCard(
+                                    margin: const EdgeInsets.only(top: 10),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      14,
+                                      22,
+                                      14,
+                                      14,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$ts | ${q['created_by_user_name'] ?? '-'}',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.lightBlue,
+                                          ),
                                         ),
-                                      ),
-                                      if (catLabel.isNotEmpty)
-                                        Positioned(
-                                          top: -2,
-                                          left: 16,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFE7E8EC),
-                                              borderRadius:
-                                                  BorderRadius.circular(15),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          q['question']?.toString() ?? '',
+                                          style: const TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14.5,
+                                            color: AppColors.red,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          q['answer']?.toString() ?? '',
+                                          maxLines: 5,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: AppColors.black,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              minWidth: 140,
+                                              maxWidth:
+                                                  MediaQuery.sizeOf(context)
+                                                          .width <
+                                                      360
+                                                  ? 156
+                                                  : 175,
                                             ),
-                                            child: Text(
-                                              catLabel,
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.blue,
-                                              ),
+                                            child: EvmGradientButton(
+                                              height: 36,
+                                              text: s.get('lblViewDiscussion'),
+                                              onPressed: () {
+                                                Navigator.of(context).push(
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        WellnessQuestionDiscussionScreen(
+                                                          questionData: {
+                                                            ...q,
+                                                            if (catLabel
+                                                                .isNotEmpty)
+                                                              'wellness_center_category':
+                                                                  catLabel,
+                                                            'created_timestamp':
+                                                                ts,
+                                                          },
+                                                        ),
+                                                  ),
+                                                );
+                                              },
                                             ),
                                           ),
                                         ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                );
-                              },
-                            ),
+                                  if (catLabel.isNotEmpty)
+                                    Positioned(
+                                      top: -2,
+                                      left: 16,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE7E8EC),
+                                          borderRadius: BorderRadius.circular(
+                                            15,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          catLabel,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.blue,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ),
               SafeArea(
@@ -360,22 +388,32 @@ class _WellnessDiscussionsScreenState extends State<WellnessDiscussionsScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: EvmGradientButton(
-                      width: 225,
-                      height: 42,
-                      text: s.get('lblStartANewDiscussion'),
-                      trailing: const Icon(Icons.arrow_forward,
-                          color: Colors.white, size: 17),
-                      onPressed: () async {
-                        final added = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => WellnessNewDiscussionScreen(
-                              categoryId: widget.categoryId,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: 195,
+                        maxWidth: MediaQuery.sizeOf(context).width < 360
+                            ? 215
+                            : 240,
+                      ),
+                      child: EvmGradientButton(
+                        height: 42,
+                        text: s.get('lblStartANewDiscussion'),
+                        trailing: const Icon(
+                          Icons.arrow_forward,
+                          color: Colors.white,
+                          size: 17,
+                        ),
+                        onPressed: () async {
+                          final added = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(
+                              builder: (_) => WellnessNewDiscussionScreen(
+                                categoryId: widget.categoryId,
+                              ),
                             ),
-                          ),
-                        );
-                        if (added == true) _load();
-                      },
+                          );
+                          if (added == true) _load();
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -518,8 +556,10 @@ class _WellnessNewDiscussionScreenState
 
 class WellnessQuestionDiscussionScreen extends StatefulWidget {
   final Map<String, dynamic> questionData;
-  const WellnessQuestionDiscussionScreen(
-      {super.key, required this.questionData});
+  const WellnessQuestionDiscussionScreen({
+    super.key,
+    required this.questionData,
+  });
 
   @override
   State<WellnessQuestionDiscussionScreen> createState() =>
@@ -557,8 +597,8 @@ class _WellnessQuestionDiscussionScreenState
       if (!mounted) return;
       final list = (res is Map && res['obj'] is List)
           ? (res['obj'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList()
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
           : <Map<String, dynamic>>[];
       setState(() {
         _replies = list;
@@ -574,7 +614,7 @@ class _WellnessQuestionDiscussionScreenState
     final s = AppStrings.of(context);
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
-      final res = await ApiClient.instance.post(
+      await ApiClient.instance.post(
         ApiEndpoints.wellnessCenterQuestionsDiscussionSave,
         body: {
           'text': txt,
@@ -585,9 +625,6 @@ class _WellnessQuestionDiscussionScreenState
       if (!mounted) return;
       LoadingDialog.hide(context);
       _replyCtrl.clear();
-      if (res is Map && res.containsKey('obj')) {
-        showToast(context, res['obj'].toString());
-      }
       _loadReplies();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -652,7 +689,9 @@ class _WellnessQuestionDiscussionScreenState
                       left: 16,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 3),
+                          horizontal: 12,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE7E8EC),
                           borderRadius: BorderRadius.circular(15),
@@ -678,11 +717,14 @@ class _WellnessQuestionDiscussionScreenState
                         itemCount: _replies.length,
                         itemBuilder: (_, i) {
                           final r = _replies[i];
-                          final by = r['created_by_user_name']?.toString() ?? '';
-                          final displayBy =
-                              (by.isEmpty || by == 'null') ? '-' : by;
+                          final by =
+                              r['created_by_user_name']?.toString() ?? '';
+                          final displayBy = (by.isEmpty || by == 'null')
+                              ? '-'
+                              : by;
                           final ts = DateTimeUtils.addThreeHoursFormatted(
-                              r['created_timestamp']?.toString());
+                            r['created_timestamp']?.toString(),
+                          );
                           return EvmCard(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),

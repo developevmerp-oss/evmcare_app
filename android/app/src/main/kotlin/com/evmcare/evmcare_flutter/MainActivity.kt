@@ -66,6 +66,7 @@ class MainActivity : FlutterFragmentActivity() {
                             putExtra("ATTENDEE_ID", call.argument<String>("attendeeId") ?: "")
                             putExtra("JOIN_TOKEN", call.argument<String>("joinToken") ?: "")
                             putExtra("DOCTOR_NAME", call.argument<String>("doctorName") ?: "")
+                            putExtra("PATIENT_NAME", call.argument<String>("patientName") ?: "You")
                             putExtra("TOKEN", call.argument<String>("token") ?: "")
                         }
                         pendingCallResult?.success(false)

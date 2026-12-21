@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shimmer/shimmer.dart';
 import '../constants/app_colors.dart';
 import '../l10n/app_localizations.dart';
@@ -10,6 +14,10 @@ import '../utils/date_time_utils.dart';
 
 /// Callback registered by `MainDrawerShell` so pushed routes can open the drawer.
 VoidCallback? evmGlobalOpenDrawer;
+
+/// Callback registered by `MainDrawerShell` to open the drawer over a pushed route
+/// without popping back to the module's first screen.
+void Function(BuildContext context)? evmGlobalOpenDrawerOnContext;
 
 /// Top curved dark-blue header matching Android `@drawable/curve_box_bottom_20dp`.
 class EvmAppHeader extends StatelessWidget {
@@ -41,20 +49,27 @@ class EvmAppHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final VoidCallback? effectiveMenu = onMenu ??
-        (showMenuButton && evmGlobalOpenDrawer != null
-            ? () {
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                evmGlobalOpenDrawer?.call();
-              }
-            : null);
+    final VoidCallback? rawMenu =
+        onMenu ?? (showMenuButton ? evmGlobalOpenDrawer : null);
+    final VoidCallback? effectiveMenu = rawMenu == null
+        ? null
+        : () {
+            final nav = Navigator.of(context);
+            if (nav.canPop() && evmGlobalOpenDrawerOnContext != null) {
+              evmGlobalOpenDrawerOnContext!(context);
+            } else {
+              rawMenu.call();
+            }
+          };
 
     final bool showLeftBack = effectiveMenu == null && onBack != null;
     final bool showRightBack =
         onBack != null && showRightBackText && effectiveMenu != null;
 
     final screenW = MediaQuery.sizeOf(context).width;
-    final titleFontSize = screenW < 360 ? 15.5 : 17.0;
+    final titleFontSize = screenW < 360 ? 15.0 : 17.0;
+    final rightFontSize = screenW < 360 ? 12.5 : 14.0;
+    final rightHPad = screenW < 360 ? 6.0 : 10.0;
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -150,13 +165,13 @@ class EvmAppHeader extends StatelessWidget {
                               onTap: onRightTextAction ?? onRightText,
                               borderRadius: BorderRadius.circular(8),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 8),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: rightHPad, vertical: 8),
                                 child: Text(
                                   (rightTextAction ?? rightText)!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 14,
+                                    fontSize: rightFontSize,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
@@ -168,13 +183,13 @@ class EvmAppHeader extends StatelessWidget {
                               onTap: onBack,
                               borderRadius: BorderRadius.circular(8),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 8),
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: rightHPad, vertical: 8),
                                 child: Text(
                                   s.get('lblBack'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 14,
+                                    fontSize: rightFontSize,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
@@ -242,18 +257,24 @@ class EvmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      margin: margin,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: backgroundColor,
+    Widget card = Material(
+      color: backgroundColor,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: borderColor, width: 1),
+        side: BorderSide(color: borderColor, width: 1),
       ),
-      child: child,
+      clipBehavior: Clip.antiAlias,
+      child: padding != null ? Padding(padding: padding!, child: child) : child,
     );
+    if (width != null || height != null || margin != null) {
+      card = Container(
+        width: width,
+        height: height,
+        margin: margin,
+        child: card,
+      );
+    }
+    return card;
   }
 }
 
@@ -520,8 +541,9 @@ class SegmentedControlRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fontSize = MediaQuery.sizeOf(context).width < 360 ? 11.0 : 12.5;
     return Container(
-      height: 40,
+      constraints: const BoxConstraints(minHeight: 38),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.darkBlue, width: 1),
@@ -534,6 +556,7 @@ class SegmentedControlRow extends StatelessWidget {
             child: InkWell(
               onTap: () => onChanged(i),
               child: Container(
+                constraints: const BoxConstraints(minHeight: 38),
                 decoration: BoxDecoration(
                   gradient: selected
                       ? const LinearGradient(
@@ -548,16 +571,19 @@ class SegmentedControlRow extends StatelessWidget {
                       : null,
                 ),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  labels[i],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppColors.lblBlue,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    labels[i],
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: fontSize,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white : AppColors.lblBlue,
+                    ),
                   ),
                 ),
               ),
@@ -1109,9 +1135,45 @@ class AuthNetworkImage extends StatefulWidget {
     return '$userScope:$endpoint?$query';
   }
 
-  static void clearCache() {
+  static Future<File> _diskCacheFile(String key) async {
+    final dir = await getApplicationSupportDirectory();
+    final cacheDir = Directory('${dir.path}/img_cache');
+    if (!await cacheDir.exists()) {
+      await cacheDir.create(recursive: true);
+    }
+    final hash = sha256.convert(utf8.encode(key)).toString();
+    return File('${cacheDir.path}/$hash.bin');
+  }
+
+  static Future<void> _writeDiskCache(String key, Uint8List bytes) async {
+    try {
+      final f = await _diskCacheFile(key);
+      await f.writeAsBytes(bytes, flush: true);
+    } catch (_) {}
+  }
+
+  static Future<Uint8List?> _readDiskCache(String key) async {
+    try {
+      final f = await _diskCacheFile(key);
+      if (await f.exists()) {
+        final bytes = await f.readAsBytes();
+        if (bytes.isNotEmpty) return bytes;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> clearCache() async {
     _AuthNetworkImageState._memoryCache.clear();
+    _AuthNetworkImageState._inFlight.clear();
     _AuthNetworkImageState._cacheVersion.value++;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final cacheDir = Directory('${dir.path}/img_cache');
+      if (await cacheDir.exists()) {
+        await cacheDir.delete(recursive: true);
+      }
+    } catch (_) {}
   }
 
   static void seedCache(
@@ -1122,6 +1184,60 @@ class AuthNetworkImage extends StatefulWidget {
     final key = buildCacheKey(endpoint, queryParams);
     _AuthNetworkImageState._memoryCache[key] = bytes;
     _AuthNetworkImageState._cacheVersion.value++;
+    _writeDiskCache(key, bytes);
+  }
+
+  /// Pre-warms a cached image (e.g. ProfilePic) from disk or network so it
+  /// renders immediately with zero delay across Dashboard, Drawer, and Profile.
+  static Future<void> warmCache(
+    String endpoint, {
+    Map<String, dynamic>? queryParams,
+    String requestType = 'Patient',
+  }) async {
+    final key = buildCacheKey(endpoint, queryParams);
+    if (_AuthNetworkImageState._memoryCache.containsKey(key)) return;
+    final disk = await _readDiskCache(key);
+    if (disk != null) {
+      _AuthNetworkImageState._memoryCache[key] = disk;
+      _AuthNetworkImageState._cacheVersion.value++;
+      return;
+    }
+    await _AuthNetworkImageState._fetchDeduplicated(
+      key: key,
+      endpoint: endpoint,
+      queryParams: queryParams,
+      requestType: requestType,
+    );
+  }
+
+  /// Revalidates a cached image from the network without clearing the
+  /// currently displayed bytes, so updates from other devices appear smoothly.
+  static Future<void> refreshCache(
+    String endpoint, {
+    Map<String, dynamic>? queryParams,
+    String requestType = 'Patient',
+    bool force = false,
+  }) async {
+    final key = buildCacheKey(endpoint, queryParams);
+    final now = DateTime.now();
+    final last = _AuthNetworkImageState._lastRefreshAt[key];
+    if (!force && last != null && now.difference(last) < const Duration(seconds: 20)) {
+      return;
+    }
+    _AuthNetworkImageState._lastRefreshAt[key] = now;
+    if (!_AuthNetworkImageState._memoryCache.containsKey(key)) {
+      final disk = await _readDiskCache(key);
+      if (disk != null) {
+        _AuthNetworkImageState._memoryCache[key] = disk;
+        _AuthNetworkImageState._cacheVersion.value++;
+      }
+    }
+    await _AuthNetworkImageState._fetchDeduplicated(
+      key: key,
+      endpoint: endpoint,
+      queryParams: queryParams,
+      requestType: requestType,
+    );
   }
 
   final String endpoint;
@@ -1155,11 +1271,52 @@ class AuthNetworkImage extends StatefulWidget {
 
 class _AuthNetworkImageState extends State<AuthNetworkImage> {
   static final Map<String, Uint8List> _memoryCache = {};
+  static final Map<String, Future<Uint8List?>> _inFlight = {};
+  static final Map<String, DateTime> _lastRefreshAt = {};
   static final ValueNotifier<int> _cacheVersion = ValueNotifier<int>(0);
   Uint8List? _bytes;
 
   String get _cacheKey =>
       AuthNetworkImage.buildCacheKey(widget.endpoint, widget.queryParams);
+
+  static bool _bytesEqual(Uint8List? a, Uint8List b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static Future<Uint8List?> _fetchDeduplicated({
+    required String key,
+    required String endpoint,
+    Map<String, dynamic>? queryParams,
+    required String requestType,
+  }) {
+    final existing = _inFlight[key];
+    if (existing != null) return existing;
+
+    final future = () async {
+      try {
+        final data = await ApiClient.instance.getImageBytes(
+          endpoint,
+          queryParams: queryParams,
+          requestType: requestType,
+        );
+        if (data != null && !_bytesEqual(_memoryCache[key], data)) {
+          _memoryCache[key] = data;
+          _cacheVersion.value++;
+          await AuthNetworkImage._writeDiskCache(key, data);
+        }
+        return data;
+      } finally {
+        _inFlight.remove(key);
+      }
+    }();
+
+    _inFlight[key] = future;
+    return future;
+  }
 
   @override
   void initState() {
@@ -1186,8 +1343,10 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
     if (!mounted || widget.initialBytes != null || widget.endpoint.isEmpty) return;
     final cached = _memoryCache[_cacheKey];
     if (cached != null) {
-      setState(() => _bytes = cached);
-    } else {
+      if (!identical(_bytes, cached)) {
+        setState(() => _bytes = cached);
+      }
+    } else if (_bytes != null) {
       setState(() => _bytes = null);
       _load();
     }
@@ -1207,25 +1366,42 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
 
   Future<void> _load() async {
     final keyAtRequest = _cacheKey;
-    final data = await ApiClient.instance.getImageBytes(
-      widget.endpoint,
+    // 1. Check fast local disk cache first for instant display
+    final diskBytes = await AuthNetworkImage._readDiskCache(keyAtRequest);
+    if (diskBytes != null) {
+      _memoryCache[keyAtRequest] = diskBytes;
+      if (mounted && keyAtRequest == _cacheKey) {
+        setState(() => _bytes = diskBytes);
+      }
+      return;
+    }
+
+    // 2. Fetch from network (deduplicated across all widgets)
+    final data = await _fetchDeduplicated(
+      key: keyAtRequest,
+      endpoint: widget.endpoint,
       queryParams: widget.queryParams,
       requestType: widget.requestType,
     );
     if (data != null && mounted && keyAtRequest == _cacheKey) {
-      _memoryCache[keyAtRequest] = data;
       setState(() => _bytes = data);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeW = (widget.width != null && widget.width!.isFinite && widget.width! > 0)
+        ? (widget.width! * dpr).round()
+        : null;
     final img = _bytes != null
         ? Image.memory(
             _bytes!,
             width: widget.width,
             height: widget.height,
+            cacheWidth: decodeW,
             fit: widget.fit,
+            gaplessPlayback: true,
             errorBuilder: (_, __, ___) => Image.asset(
               widget.placeholderAsset,
               width: widget.width,
@@ -1392,15 +1568,61 @@ class _ExpandableReadMoreTextState extends State<ExpandableReadMoreText> {
 
 void showToast(BuildContext context, String message) {
   if (message.isEmpty) return;
+  final mq = MediaQuery.of(context);
+  final hMargin = mq.size.width < 360 ? 12.0 : 16.0;
+  final bottomMargin = (mq.padding.bottom > 0 ? mq.padding.bottom : 8.0) + 8.0;
+  final fontSize = mq.size.width < 360 ? 12.5 : 13.5;
+
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'Montserrat'),
-        ),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: EdgeInsets.fromLTRB(hMargin, 0, hMargin, bottomMargin),
         duration: const Duration(seconds: 2),
+        content: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.darkBlue, AppColors.lightBlue],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.blueLightStroke, width: 0.8),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33064E89),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
 }

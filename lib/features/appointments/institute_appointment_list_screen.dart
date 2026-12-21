@@ -354,20 +354,18 @@ class _InstituteAppointmentListScreenState
                     },
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      width: 33,
-                      height: 33,
+                      width: 36,
+                      height: 36,
                       margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Image.asset(
-                        'assets/images/filter_icon.png',
-                        errorBuilder: (_, __, ___) => const Icon(
+                      child: const Center(
+                        child: Icon(
                           Icons.filter_alt,
                           color: AppColors.blue,
-                          size: 18,
+                          size: 20,
                         ),
                       ),
                     ),
@@ -468,7 +466,12 @@ class _InstituteAppointmentListScreenState
                               ],
                             )
                           : ListView.builder(
-                              padding: const EdgeInsets.all(12),
+                              padding: EdgeInsets.fromLTRB(
+                                12,
+                                12,
+                                12,
+                                MediaQuery.paddingOf(context).bottom + 14,
+                              ),
                               itemCount: _items.length + (_hasMore ? 1 : 0),
                               itemBuilder: (_, i) {
                                 if (i == _items.length) {

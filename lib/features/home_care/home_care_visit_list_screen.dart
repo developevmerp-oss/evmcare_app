@@ -104,7 +104,12 @@ class _HomeCareVisitListScreenState extends State<HomeCareVisitListScreen> {
                           ],
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.all(12),
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            12,
+                            12,
+                            MediaQuery.paddingOf(context).bottom + 14,
+                          ),
                           itemCount: _items.length + (_hasMore ? 1 : 0),
                           itemBuilder: (_, i) {
                             if (i == _items.length) {

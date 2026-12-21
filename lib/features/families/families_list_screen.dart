@@ -287,16 +287,20 @@ class _FamiliesListScreenState extends State<FamiliesListScreen> {
                 child: RefreshIndicator(
                   onRefresh: _loadFamilies,
                   child: ListView(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                     children: [
-                      Image.asset(
-                        'assets/images/familty_list_image.png',
-                        width: double.infinity,
-                        height: 130,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          'assets/images/familty_list_image.png',
+                          width: double.infinity,
+                          height: (MediaQuery.sizeOf(context).height * 0.44)
+                              .clamp(240.0, 440.0),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                       if (_loading)
                         const EvmShimmerList(count: 5, height: 100)
                       else if (_families.isEmpty)

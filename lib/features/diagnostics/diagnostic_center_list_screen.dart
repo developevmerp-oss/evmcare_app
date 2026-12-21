@@ -449,7 +449,7 @@ class _DiagnosticCenterListScreenState
                           ),
                           child: const Center(
                             child: Icon(
-                              Icons.tune,
+                              Icons.filter_alt,
                               size: 20,
                               color: AppColors.blue,
                             ),

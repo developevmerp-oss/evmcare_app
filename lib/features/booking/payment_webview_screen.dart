@@ -242,7 +242,10 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
               minHeight: 3,
             ),
           Expanded(
-            child: WebViewWidget(controller: _controller),
+            child: SafeArea(
+              top: false,
+              child: WebViewWidget(controller: _controller),
+            ),
           ),
         ],
       ),

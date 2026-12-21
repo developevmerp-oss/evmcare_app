@@ -98,52 +98,83 @@ class _CircularLoaderPainter extends CustomPainter {
 class LoadingDialog {
   LoadingDialog._();
 
-  static bool _isShowing = false;
+  static Route<void>? _activeRoute;
+  static int _dialogSeq = 0;
+  static int _activeId = 0;
 
   static void show(BuildContext context, [String message = 'Please wait...']) {
-    if (_isShowing) return;
-    _isShowing = true;
-    showDialog<void>(
+    if (_activeRoute != null && _activeRoute!.isActive) return;
+    final id = ++_dialogSeq;
+    _activeId = id;
+    final hasMessage = message.trim().isNotEmpty;
+    final navigator = Navigator.of(context, rootNavigator: true);
+
+    final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => PopScope(
         canPop: false,
-        child: Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularLoader(size: 46),
-                const SizedBox(width: 18),
-                Flexible(
-                  child: Text(
-                    message,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.black,
-                    ),
+        child: hasMessage
+            ? Dialog(
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularLoader(size: 46),
+                      const SizedBox(width: 18),
+                      Flexible(
+                        child: Text(
+                          message,
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.black,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
+              )
+            : UnconstrainedBox(
+                child: Material(
+                  color: Colors.white,
+                  elevation: 6,
+                  borderRadius: BorderRadius.circular(14),
+                  child: const Padding(
+                    padding: EdgeInsets.all(22),
+                    child: CircularLoader(size: 48),
+                  ),
+                ),
+              ),
       ),
-    ).then((_) {
-      _isShowing = false;
+    );
+
+    _activeRoute = route;
+    navigator.push(route).then((_) {
+      if (_activeId == id) {
+        _activeRoute = null;
+      }
     });
   }
 
   static void hide(BuildContext context) {
-    if (!_isShowing) return;
-    _isShowing = false;
-    if (Navigator.of(context, rootNavigator: true).canPop()) {
-      Navigator.of(context, rootNavigator: true).pop();
+    final route = _activeRoute;
+    if (route == null) return;
+    _activeRoute = null;
+    if (!route.isActive) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
     }
   }
 }

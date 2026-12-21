@@ -82,6 +82,8 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     private lateinit var localRenderView: TextureRenderView
     private lateinit var tvRemoteStatusOverlay: TextView
     private lateinit var tvLocalStatusOverlay: TextView
+    private lateinit var tvRemotePipName: TextView
+    private lateinit var tvLocalPipName: TextView
     private lateinit var remoteBorderOverlay: View
     private lateinit var localBorderOverlay: View
     private lateinit var controlsBar: LinearLayout
@@ -110,6 +112,8 @@ class ChimeVideoCallActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var token: String = ""
     private var meetingId: String = ""
+    private var doctorName: String = ""
+    private var patientName: String = "You"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,6 +121,8 @@ class ChimeVideoCallActivity : AppCompatActivity() {
 
         token = intent.getStringExtra("TOKEN") ?: ""
         meetingId = intent.getStringExtra("MEETING_ID") ?: ""
+        doctorName = (intent.getStringExtra("DOCTOR_NAME") ?: "").trim().ifEmpty { "Doctor" }
+        patientName = (intent.getStringExtra("PATIENT_NAME") ?: "").trim().ifEmpty { "You" }
 
         buildUi()
 
@@ -156,6 +162,29 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             setColor(Color.TRANSPARENT)
             setStroke(dp(2), Color.argb(220, 255, 255, 255))
         }
+        visibility = View.GONE
+    }
+
+    private fun pipWidthPx(): Int {
+        val screenW = resources.displayMetrics.widthPixels
+        return (screenW * 0.28f).toInt().coerceIn(dp(96), dp(130))
+    }
+
+    private fun pipHeightPx(): Int {
+        val screenH = resources.displayMetrics.heightPixels
+        return (screenH * 0.20f).toInt().coerceIn(dp(136), dp(180))
+    }
+
+    private fun createPipNameLabel(): TextView = TextView(this).apply {
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setBackgroundColor(Color.argb(150, 0, 0, 0))
+        setPadding(dp(6), dp(3), dp(6), dp(4))
+        elevation = dp(2).toFloat()
         visibility = View.GONE
     }
 
@@ -208,6 +237,15 @@ class ChimeVideoCallActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+        tvRemotePipName = createPipNameLabel()
+        remoteContainer.addView(
+            tvRemotePipName,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        )
         rootLayout.addView(
             remoteContainer,
             FrameLayout.LayoutParams(
@@ -256,16 +294,34 @@ class ChimeVideoCallActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
-        rootLayout.addView(localContainer, FrameLayout.LayoutParams(dp(112), dp(160)))
+        tvLocalPipName = createPipNameLabel()
+        localContainer.addView(
+            tvLocalPipName,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        )
+        rootLayout.addView(localContainer, FrameLayout.LayoutParams(pipWidthPx(), pipHeightPx()))
 
-        // 3. Top doctor name label
+        // 3. Top participant name pill (always above PiP & status overlays)
+        val nameBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.argb(115, 0, 0, 0))
+        }
         tvDoctorName = TextView(this).apply {
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            elevation = dp(6).toFloat()
-            setShadowLayer(3f, 1f, 1f, Color.BLACK)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxWidth = (resources.displayMetrics.widthPixels - pipWidthPx() - dp(36)).coerceAtLeast(dp(120))
+            background = nameBg
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            elevation = dp(12).toFloat()
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
         }
         val doctorParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -273,7 +329,8 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             Gravity.TOP or Gravity.START
         ).apply {
             topMargin = dp(16)
-            marginStart = dp(10)
+            marginStart = dp(12)
+            marginEnd = dp(12)
         }
         rootLayout.addView(tvDoctorName, doctorParams)
 
@@ -339,7 +396,9 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         applyLayoutMode(snapPip = false)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
             safeTopInset = bars.top
             safeBottomInset = bars.bottom
             (tvDoctorName.layoutParams as FrameLayout.LayoutParams).topMargin = bars.top + dp(12)
@@ -361,6 +420,7 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         }
 
         setContentView(rootLayout)
+        ViewCompat.requestApplyInsets(rootLayout)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -475,6 +535,16 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             PipCorner.TOP_LEFT, PipCorner.TOP_RIGHT -> b.minY
             PipCorner.BOTTOM_LEFT, PipCorner.BOTTOM_RIGHT -> b.maxY
         }
+        val nameParams = tvDoctorName.layoutParams as FrameLayout.LayoutParams
+        val desiredGravity = if (corner == PipCorner.TOP_LEFT) {
+            Gravity.TOP or Gravity.END
+        } else {
+            Gravity.TOP or Gravity.START
+        }
+        if (nameParams.gravity != desiredGravity) {
+            nameParams.gravity = desiredGravity
+            tvDoctorName.layoutParams = nameParams
+        }
         pip.animate().cancel()
         if (animate) {
             pip.animate()
@@ -518,7 +588,7 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         fullContainer.setPadding(0, 0, 0, 0)
         fullContainer.elevation = 0f
         fullContainer.clipToOutline = false
-        fullContainer.outlineProvider = ViewOutlineProvider.BACKGROUND
+        fullContainer.outlineProvider = ViewOutlineProvider.    BACKGROUND
         fullContainer.x = 0f
         fullContainer.y = 0f
         fullContainer.layoutParams = FrameLayout.LayoutParams(
@@ -532,6 +602,12 @@ class ChimeVideoCallActivity : AppCompatActivity() {
             VideoScalingType.AspectFit
         }
 
+        val fullPipLabel = if (isSwapped) localBorderOverlay else remoteBorderOverlay
+        val pipNameLabel = if (isSwapped) tvRemotePipName else tvLocalPipName
+        val fullNameLabel = if (isSwapped) tvLocalPipName else tvRemotePipName
+        fullPipLabel.visibility = View.GONE
+        fullNameLabel.visibility = View.GONE
+
         // PiP container
         val pipInset = dp(2)
         pipContainer.animate().cancel()
@@ -539,10 +615,15 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         pipContainer.elevation = dp(8).toFloat()
         pipContainer.outlineProvider = pipOutlineProvider
         pipContainer.clipToOutline = true
-        pipContainer.layoutParams = FrameLayout.LayoutParams(dp(112), dp(160))
+        pipContainer.layoutParams = FrameLayout.LayoutParams(pipWidthPx(), pipHeightPx())
         pipBorder.visibility = View.VISIBLE
         pipRender.scalingType = VideoScalingType.AspectFill
         attachPipTouchHandling(pipContainer)
+
+        // Update dynamic names for both full-screen top label and PiP badge
+        updateParticipantLabels()
+        pipNameLabel.bringToFront()
+        pipBorder.bringToFront()
 
         // Keep Z-order: full-screen at bottom, then PiP, then doctor name & controls
         pipContainer.bringToFront()
@@ -655,13 +736,38 @@ class ChimeVideoCallActivity : AppCompatActivity() {
         audioVideo?.start()
     }
 
-    private fun setupControls() {
-        val doctorName = intent.getStringExtra("DOCTOR_NAME") ?: ""
-        if (doctorName.isNotEmpty()) {
-            tvDoctorName.text = doctorName
+    private fun updateParticipantLabels() {
+        val activeFullName = if (isSwapped) patientName else doctorName
+        val activePipName = if (isSwapped) doctorName else patientName
+
+        if (activeFullName.isNotEmpty()) {
+            tvDoctorName.text = activeFullName
+            tvDoctorName.visibility = View.VISIBLE
         } else {
             tvDoctorName.visibility = View.GONE
         }
+
+        if (isSwapped) {
+            tvLocalPipName.visibility = View.GONE
+            if (activePipName.isNotEmpty()) {
+                tvRemotePipName.text = activePipName
+                tvRemotePipName.visibility = View.VISIBLE
+            } else {
+                tvRemotePipName.visibility = View.GONE
+            }
+        } else {
+            tvRemotePipName.visibility = View.GONE
+            if (activePipName.isNotEmpty()) {
+                tvLocalPipName.text = activePipName
+                tvLocalPipName.visibility = View.VISIBLE
+            } else {
+                tvLocalPipName.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun setupControls() {
+        updateParticipantLabels()
 
         btnMute.setOnClickListener {
             val av = audioVideo ?: return@setOnClickListener

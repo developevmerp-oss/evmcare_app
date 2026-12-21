@@ -281,7 +281,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                       ),
                       child: const Center(
                         child: Icon(
-                          Icons.tune,
+                          Icons.filter_alt,
                           size: 20,
                           color: AppColors.blue,
                         ),

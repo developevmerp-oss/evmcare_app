@@ -22,6 +22,8 @@ class ChimeService {
     final mediaPlacement =
         Map<String, dynamic>.from(meeting['MediaPlacement'] ?? {});
 
+    final prefs = AppPreferences.instance;
+    final fullPatientName = '${prefs.firstName} ${prefs.lastName}'.trim();
     final args = {
       'meetingId': meeting['MeetingId']?.toString() ?? '',
       'externalMeetingId': meeting['ExternalMeetingId']?.toString() ?? '',
@@ -33,7 +35,8 @@ class ChimeService {
       'attendeeId': attendee['AttendeeId']?.toString() ?? '',
       'joinToken': attendee['JoinToken']?.toString() ?? '',
       'doctorName': doctorName,
-      'token': AppPreferences.instance.token,
+      'patientName': fullPatientName.isNotEmpty ? fullPatientName : 'You',
+      'token': prefs.token,
     };
 
     if (Platform.isAndroid) {

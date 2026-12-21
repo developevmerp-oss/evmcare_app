@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/chime_service.dart';
+import '../../core/services/profile_sync_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
@@ -35,15 +36,25 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Map<String, dynamic>> _wallets = [];
 
   Timer? _waitingTimer;
+  Timer? _autoRefreshTimer;
+  DateTime? _waitingEndAt;
   int _remainingSeconds = 0;
   bool _loadingNext = true;
+
+  void _onProfileSynced() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ProfileSyncService.instance.version.addListener(_onProfileSynced);
     _clearFilterPrefs();
     _refreshAll();
+    _autoRefreshTimer = Timer.periodic(const Duration(minutes: 6), (_) {
+      if (mounted) _refreshAll();
+    });
   }
 
   Future<void> _clearFilterPrefs() async {
@@ -53,8 +64,10 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    ProfileSyncService.instance.version.removeListener(_onProfileSynced);
     WidgetsBinding.instance.removeObserver(this);
     _waitingTimer?.cancel();
+    _autoRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -67,6 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<void> _refreshAll() async {
     await Future.wait([
+      ProfileSyncService.instance.syncNow(forceImage: true),
       _callNextAppointmentApi(),
       _loadPreferredPharmacy(),
       _loadLatestMembership(),
@@ -113,9 +127,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     final waitingTime =
         int.tryParse(obj['waiting_time']?.toString() ?? '0') ?? 0;
     if (waitingTime <= 0) {
+      _waitingEndAt = null;
       setState(() => _remainingSeconds = 0);
       return;
     }
+    _waitingEndAt = DateTime.now().add(Duration(seconds: waitingTime));
     setState(() => _remainingSeconds = waitingTime);
     _waitingTimer?.cancel();
     _waitingTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -123,12 +139,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         t.cancel();
         return;
       }
-      if (_remainingSeconds <= 1) {
+      final endAt = _waitingEndAt;
+      final rem = endAt != null ? endAt.difference(DateTime.now()).inSeconds : 0;
+      if (rem <= 0) {
         t.cancel();
+        _waitingEndAt = null;
         setState(() => _remainingSeconds = 0);
         _callNextAppointmentApi();
       } else {
-        setState(() => _remainingSeconds--);
+        setState(() => _remainingSeconds = rem);
       }
     });
   }

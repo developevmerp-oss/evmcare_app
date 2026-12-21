@@ -8,6 +8,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/profile_sync_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -41,7 +42,12 @@ class SettingsScreen extends StatelessWidget {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    14,
+                    14,
+                    MediaQuery.paddingOf(context).bottom + 14,
+                  ),
                   children: [
                     EvmCard(
                       borderRadius: 11,
@@ -174,7 +180,8 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _profile;
   bool _loading = true;
   int _avatarEpoch = 0;
@@ -182,11 +189,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ProfileSyncService.instance.version.addListener(_onRemoteProfileChanged);
     _loadProfile();
   }
 
+  @override
+  void dispose() {
+    ProfileSyncService.instance.version.removeListener(_onRemoteProfileChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadProfile();
+    }
+  }
+
+  void _onRemoteProfileChanged() {
+    final latest = ProfileSyncService.instance.latestProfile;
+    if (!mounted || latest == null) return;
+    setState(() {
+      _profile = Map<String, dynamic>.from(latest);
+      _loading = false;
+      _avatarEpoch++;
+    });
+  }
+
   Future<void> _loadProfile() async {
-    setState(() => _loading = true);
+    if (_profile == null) {
+      setState(() => _loading = true);
+    }
+    AuthNetworkImage.refreshCache(
+      ApiEndpoints.getPatientProfile,
+      queryParams: const {'docType': 'ProfilePic'},
+      force: true,
+    );
     try {
       final res = await ApiClient.instance.get(ApiEndpoints.getProfile);
       if (!mounted) return;
@@ -226,6 +266,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.white,
+      floatingActionButton: _profile == null
+          ? null
+          : FloatingActionButton(
+              backgroundColor: AppColors.darkBlue,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: () async {
+                final updated = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ProfileUpdateScreen(profileObj: _profile!),
+                  ),
+                );
+                if (updated == true) _loadProfile();
+              },
+              child: const Icon(Icons.edit),
+            ),
       body: Stack(
         children: [
           const EvmPlusRedWatermark(),
@@ -234,27 +291,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               EvmAppHeader(
                 title: s.get('lblProfile'),
                 onBack: () => Navigator.of(context).pop(),
-                actions: [
-                  if (_profile != null)
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.white),
-                      onPressed: () async {
-                        final updated = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ProfileUpdateScreen(profileObj: _profile!),
-                          ),
-                        );
-                        if (updated == true) _loadProfile();
-                      },
-                    ),
-                ],
               ),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularLoader())
                     : ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          16,
+                          16,
+                          MediaQuery.paddingOf(context).bottom + 84,
+                        ),
                         children: [
                           Center(
                             child: AuthNetworkImage(
@@ -490,11 +537,18 @@ class _ProfileUpdateScreenState extends State<ProfileUpdateScreen> {
   }
 
   Future<void> _pickAndCropImage() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 85,
+    );
     if (picked == null) return;
     final cropped = await ImageCropper().cropImage(
       sourcePath: picked.path,
-      compressQuality: 90,
+      maxWidth: 800,
+      maxHeight: 800,
+      compressQuality: 85,
       aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
       uiSettings: [
         AndroidUiSettings(
@@ -887,18 +941,46 @@ class EmergencyInfoScreen extends StatefulWidget {
   State<EmergencyInfoScreen> createState() => _EmergencyInfoScreenState();
 }
 
-class _EmergencyInfoScreenState extends State<EmergencyInfoScreen> {
+class _EmergencyInfoScreenState extends State<EmergencyInfoScreen>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _profile;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ProfileSyncService.instance.version.addListener(_onRemoteProfileChanged);
     _load();
   }
 
+  @override
+  void dispose() {
+    ProfileSyncService.instance.version.removeListener(_onRemoteProfileChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _load();
+    }
+  }
+
+  void _onRemoteProfileChanged() {
+    final latest = ProfileSyncService.instance.latestProfile;
+    if (!mounted || latest == null) return;
+    setState(() {
+      _profile = Map<String, dynamic>.from(latest);
+      _loading = false;
+    });
+  }
+
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (_profile == null) {
+      setState(() => _loading = true);
+    }
     try {
       final res = await ApiClient.instance.get(ApiEndpoints.getProfile);
       if (!mounted) return;
@@ -931,6 +1013,23 @@ class _EmergencyInfoScreenState extends State<EmergencyInfoScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.white,
+      floatingActionButton: _profile == null
+          ? null
+          : FloatingActionButton(
+              backgroundColor: AppColors.darkBlue,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              onPressed: () async {
+                final updated = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        EmergencyInfoUpdateScreen(profileObj: _profile!),
+                  ),
+                );
+                if (updated == true) _load();
+              },
+              child: const Icon(Icons.edit),
+            ),
       body: Stack(
         children: [
           const EvmPlusRedWatermark(),
@@ -939,27 +1038,17 @@ class _EmergencyInfoScreenState extends State<EmergencyInfoScreen> {
               EvmAppHeader(
                 title: s.get('lblEmergencyInfo'),
                 onBack: () => Navigator.of(context).pop(),
-                actions: [
-                  if (_profile != null)
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.white),
-                      onPressed: () async {
-                        final updated = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                EmergencyInfoUpdateScreen(profileObj: _profile!),
-                          ),
-                        );
-                        if (updated == true) _load();
-                      },
-                    ),
-                ],
               ),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularLoader())
                     : ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          16,
+                          16,
+                          MediaQuery.paddingOf(context).bottom + 84,
+                        ),
                         children: [
                           const Padding(
                             padding: EdgeInsets.only(bottom: 8),
@@ -1019,7 +1108,7 @@ class _EmergencyInfoScreenState extends State<EmergencyInfoScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-              width: 130,
+              width: MediaQuery.sizeOf(context).width < 360 ? 110 : 130,
               child: Text(k,
                   style: const TextStyle(
                       fontWeight: FontWeight.w600, color: AppColors.greyDark))),

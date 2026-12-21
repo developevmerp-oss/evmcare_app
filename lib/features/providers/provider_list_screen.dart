@@ -862,7 +862,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       border: Border.all(color: AppColors.cardStroke),
                     ),
                     child: const Icon(
-                      Icons.tune,
+                      Icons.filter_alt,
                       size: 20,
                       color: AppColors.blue,
                     ),

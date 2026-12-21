@@ -162,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    LoadingDialog.show(context, s.get('lblPleaseWait'));
+    LoadingDialog.show(context, '');
     try {
       final fcmToken = await NotificationService.instance.getFcmToken();
       final res = await ApiClient.instance.post(
@@ -243,19 +243,23 @@ class _LoginScreenState extends State<LoginScreen> {
     final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.white,
+      resizeToAvoidBottomInset: false,
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+              ),
               child: Column(
                 children: [
                   SizedBox(
-                    height: 280,
+                    height: MediaQuery.viewPaddingOf(context).top + 250,
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
                         Container(
-                          height: 185,
+                          height: MediaQuery.viewPaddingOf(context).top + 145,
                           width: double.infinity,
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(

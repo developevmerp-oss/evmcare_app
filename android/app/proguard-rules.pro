@@ -6,7 +6,7 @@
 -keepattributes InnerClasses,EnclosingMethod
 
 # App native Kotlin activities, channels, and receivers
--keep class com.evmcare.evmcare_flutter.** { *; }
+-keep class com.evmcare.patient.** { *; }
 
 # AWS Chime SDK, WebRTC, and native JNI audio/video renderers (TextureRenderView / VideoClient)
 -keep class com.amazonaws.** { *; }

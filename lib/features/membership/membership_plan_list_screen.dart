@@ -144,6 +144,23 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                 '';
                             final labs = _labTests[id] ?? [];
                             final imgs = _imagingTests[id] ?? [];
+                            final rawAmount = double.tryParse(
+                                    p['amount']?.toString() ?? '0') ??
+                                0;
+                            final discountPct = double.tryParse(
+                                    p['discount']?.toString() ?? '0') ??
+                                0;
+                            final apiFinal = double.tryParse(
+                                p['final_amount']?.toString() ?? '');
+                            final finalAmount = apiFinal ??
+                                (discountPct > 0
+                                    ? (rawAmount -
+                                        (rawAmount * discountPct / 100))
+                                    : rawAmount);
+                            final hasDiscount =
+                                discountPct > 0 && finalAmount < rawAmount;
+                            final isSmall =
+                                MediaQuery.sizeOf(context).width < 360;
 
                             return Container(
                               margin: const EdgeInsets.only(bottom: 14),
@@ -210,26 +227,98 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                           ],
                                           const SizedBox(height: 12),
                                           Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
                                             children: [
                                               Expanded(
                                                 child: Column(
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(
-                                                      '${s.get('lblETB')} ${DateTimeUtils.formatAmount(p['amount'] ?? 0)}',
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Montserrat',
-                                                        fontSize: 16,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        color: AppColors.blue,
-                                                      ),
+                                                    Wrap(
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      spacing: 6,
+                                                      runSpacing: 2,
+                                                      children: [
+                                                        Text(
+                                                          '${s.get('lblETB')} ${DateTimeUtils.formatAmount(finalAmount)}',
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'Montserrat',
+                                                            fontSize: isSmall
+                                                                ? 15
+                                                                : 16,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color:
+                                                                AppColors.blue,
+                                                          ),
+                                                        ),
+                                                        if (hasDiscount)
+                                                          Text(
+                                                            '${s.get('lblETB')} ${DateTimeUtils.formatAmount(rawAmount)}',
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Montserrat',
+                                                              fontSize: isSmall
+                                                                  ? 11.5
+                                                                  : 12.5,
+                                                              decoration:
+                                                                  TextDecoration
+                                                                      .lineThrough,
+                                                              color: AppColors
+                                                                  .greyDark,
+                                                            ),
+                                                          ),
+                                                      ],
                                                     ),
+                                                    if (hasDiscount)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 2),
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 6,
+                                                                  vertical: 2),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: const Color(
+                                                                0xFFE8F5E9),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        4),
+                                                          ),
+                                                          child: Text(
+                                                            '${DateTimeUtils.formatAmount(discountPct)}% ${s.get('lblDiscount')}',
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Montserrat',
+                                                              fontSize: isSmall
+                                                                  ? 10
+                                                                  : 10.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color:
+                                                                  const Color(
+                                                                      0xFF2E7D32),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    const SizedBox(height: 2),
                                                     Text(
                                                       '${s.get('lblValidity')}: ${p['duration'] ?? 0} Months',
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
+                                                      style: TextStyle(
+                                                        fontSize: isSmall
+                                                            ? 11
+                                                            : 12,
                                                         color:
                                                             AppColors.greyDark,
                                                       ),
@@ -237,6 +326,7 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                                   ],
                                                 ),
                                               ),
+                                              const SizedBox(width: 8),
                                               Expanded(
                                                 child: EvmGradientButton(
                                                   text: s.get('lblPurchaseNow'),
@@ -255,9 +345,8 @@ class _MembershipPlanListScreenState extends State<MembershipPlanListScreen> {
                                                                 p['title'] ?? '',
                                                             'description': desc,
                                                             'amount':
-                                                                p['amount']
-                                                                        ?.toString() ??
-                                                                    '0',
+                                                                finalAmount
+                                                                    .toString(),
                                                           },
                                                           onNavigateDestination:
                                                               widget

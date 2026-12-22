@@ -465,7 +465,7 @@ class _HospitalListScreenState extends State<HospitalListScreen> {
                       border: Border.all(color: AppColors.cardStroke),
                     ),
                     child: const Icon(
-                      Icons.filter_alt,
+                      Icons.filter_alt_outlined,
                       size: 20,
                       color: AppColors.blue,
                     ),

@@ -1676,8 +1676,12 @@ class AboutUsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isSmall = screenW < 360;
+    final hPad = isSmall ? 14.0 : 18.0;
+
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
           const EvmPlusRedWatermark(),
@@ -1689,138 +1693,134 @@ class AboutUsScreen extends StatelessWidget {
               ),
               Expanded(
                 child: ListView(
-                  padding: EdgeInsets.zero,
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    16,
+                    hPad,
+                    16,
+                  ),
                   children: [
-                    SizedBox(
-                      height: 270,
-                      child: Stack(
-                        clipBehavior: Clip.none,
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isSmall ? 16 : 24,
+                        vertical: isSmall ? 16 : 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.blueLightStroke,
+                          width: 0.9,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x08064E89),
+                            blurRadius: 5,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Column(
                         children: [
-                          Container(
-                            height: 185,
-                            width: double.infinity,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                              ),
-                              borderRadius: BorderRadius.only(
-                                bottomLeft: Radius.circular(40),
-                                bottomRight: Radius.circular(40),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: 0,
-                            left: 0,
+                          SizedBox(
+                            height: isSmall ? 96 : 114,
                             child: Image.asset(
-                              'assets/images/plus_1.png',
-                              width: 170,
-                              height: 170,
+                              'assets/images/evm_logo_new.png',
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
-                                  const SizedBox.shrink(),
-                            ),
-                          ),
-                          Positioned(
-                            top: 56,
-                            left: 28,
-                            right: 28,
-                            child: Container(
-                              height: 170,
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Colors.black12,
-                                    blurRadius: 10,
-                                    offset: Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Image.asset(
-                                'assets/images/evm_logo_new.png',
+                              errorBuilder: (_, __, ___) => Image.asset(
+                                'assets/images/evmcare_logo.png',
                                 fit: BoxFit.contain,
                               ),
                             ),
                           ),
-                          const Positioned(
-                            bottom: 4,
-                            left: 0,
-                            right: 0,
-                            child: Text(
-                              'Healing Virtually, Caring Globally',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontSize: 15,
-                                color: AppColors.black,
-                              ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Healing Virtually, Caring Globally',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: isSmall ? 13 : 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkBlue,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                    const SizedBox(height: 14),
+                    EvmCard(
+                      padding: EdgeInsets.all(isSmall ? 14 : 16),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             s.get('lblAboutUs'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Montserrat',
                               fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: AppColors.blue,
+                              fontSize: isSmall ? 15 : 16,
+                              color: AppColors.darkBlue,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             s.get('Aboutus'),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              height: 1.45,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: isSmall ? 12.5 : 13.5,
+                              height: 1.5,
                               color: AppColors.black,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          _redPill(
-                            Icons.phone,
-                            s.get('lblSupportNo'),
-                            () => launchUrl(
-                              Uri.parse('tel:${s.get('lblSupportNo')}'),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          _redPill(
-                            Icons.email,
-                            s.get('lblEmailAboutUs'),
-                            () => launchUrl(Uri.parse(
-                                'mailto:info@ethiovirtualmed.com?subject=Subject&body=Body')),
-                          ),
-                          const SizedBox(height: 10),
-                          _redPill(
-                            Icons.language,
-                            'https://evmcare.com/',
-                            () => launchUrl(
-                              Uri.parse('https://evmcare.com/'),
-                              mode: LaunchMode.externalApplication,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          SafeArea(
-                            top: false,
-                            child: EvmGradientButton(
-                              text: s.get('lblBackToSetting'),
-                              onPressed: () => Navigator.of(context).pop(),
                             ),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _redPill(
+                      Icons.phone_rounded,
+                      s.get('lblSupportNo'),
+                      () => launchUrl(
+                        Uri.parse(
+                            'tel:${s.get('lblSupportNo').replaceAll(' ', '')}'),
+                      ),
+                      isSmall: isSmall,
+                    ),
+                    const SizedBox(height: 10),
+                    _redPill(
+                      Icons.email_rounded,
+                      s.get('lblEmailAboutUs'),
+                      () => launchUrl(Uri.parse(
+                          'mailto:${s.get('lblEmailAboutUs')}?subject=Support&body=')),
+                      isSmall: isSmall,
+                    ),
+                    const SizedBox(height: 10),
+                    _redPill(
+                      Icons.language_rounded,
+                      'https://evmcare.com/',
+                      () => launchUrl(
+                        Uri.parse('https://evmcare.com/'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      isSmall: isSmall,
+                    ),
                   ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    8,
+                    hPad,
+                    MediaQuery.paddingOf(context).bottom + 14,
+                  ),
+                  child: EvmGradientButton(
+                    text: s.get('lblBackToSetting'),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ),
               ),
             ],
@@ -1830,29 +1830,52 @@ class AboutUsScreen extends StatelessWidget {
     );
   }
 
-  Widget _redPill(IconData icon, String label, VoidCallback onTap) => InkWell(
+  Widget _redPill(
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool isSmall = false,
+  }) =>
+      InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          padding: EdgeInsets.symmetric(
+            horizontal: isSmall ? 14 : 16,
+            vertical: isSmall ? 11 : 12,
+          ),
           decoration: BoxDecoration(
             color: AppColors.red,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x22B71C1C),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             children: [
-              Icon(icon, color: Colors.white, size: 18),
+              Icon(icon, color: Colors.white, size: isSmall ? 18 : 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
                     fontFamily: 'Montserrat',
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
+                    fontSize: isSmall ? 12.5 : 13.5,
                   ),
                 ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Colors.white70,
+                size: 14,
               ),
             ],
           ),

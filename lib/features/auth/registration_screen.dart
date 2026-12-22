@@ -166,6 +166,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isSmall = screenW < 360;
+    final hPad = isSmall ? 18.0 : 24.0;
+    final cardInsetH = isSmall ? 20.0 : 28.0;
+
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
@@ -175,16 +181,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               child: Column(
                 children: [
                   SizedBox(
-                    height: 270,
+                    height: topInset + (isSmall ? 232 : 250),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
                         Container(
-                          height: 185,
+                          height: topInset + (isSmall ? 135 : 145),
                           width: double.infinity,
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
                               colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
                             ),
                             borderRadius: BorderRadius.only(
                               bottomLeft: Radius.circular(40),
@@ -193,15 +201,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ),
                         ),
                         Positioned(
-                          top: MediaQuery.viewPaddingOf(context).top,
+                          top: topInset,
                           left: 0,
                           child: IgnorePointer(
                             child: Opacity(
                               opacity: 0.28,
                               child: Image.asset(
-                                'assets/images/plus_1.png',
-                                width: 150,
-                                height: 150,
+                                'assets/images/plus.png',
+                                width: 160,
+                                height: 160,
                                 fit: BoxFit.contain,
                                 errorBuilder: (_, __, ___) =>
                                     const SizedBox.shrink(),
@@ -210,21 +218,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ),
                         ),
                         Positioned(
-                          top: MediaQuery.viewPaddingOf(context).top + 56,
-                          left: 28,
-                          right: 28,
+                          top: topInset + (isSmall ? 46 : 52),
+                          left: cardInsetH,
+                          right: cardInsetH,
                           child: Container(
-                            height: 200,
+                            height: isSmall ? 148 : 162,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 14),
+                                horizontal: 24, vertical: 16),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(14),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Colors.black12,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
+                                  color: Color(0x08064E89),
+                                  blurRadius: 5,
+                                  offset: Offset(0, 1),
                                 ),
                               ],
                             ),
@@ -232,20 +240,26 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               child: Image.asset(
                                 'assets/images/evm_logo_new.png',
                                 fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => Image.asset(
+                                  'assets/images/evmcare_logo.png',
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const Positioned(
+                        Positioned(
                           bottom: 0,
-                          left: 0,
-                          right: 0,
+                          left: 16,
+                          right: 16,
                           child: Text(
                             'Healing Virtually, Caring Globally',
                             textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Montserrat',
-                              fontSize: 15,
+                              fontSize: isSmall ? 14.5 : 16,
                               color: AppColors.black,
                             ),
                           ),
@@ -253,22 +267,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       ],
                     ),
                   ),
+                  SizedBox(height: isSmall ? 18 : 22),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                    padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
                           s.get('lblRegistrationAllCaps'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Montserrat',
-                            fontSize: 24,
+                            fontSize: isSmall ? 24 : 28,
                             fontWeight: FontWeight.bold,
                             color: AppColors.lblBlue,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         Row(
                           children: [
                             Expanded(
@@ -276,6 +291,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 controller: _firstNameCtrl,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblFirstName'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ),
                               ),
                             ),
@@ -285,20 +302,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 controller: _lastNameCtrl,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblLastName'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Row(
                           children: [
                             const SizedBox(
-                              width: 50,
+                              width: 52,
                               child: Text(
                                 '+251',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
+                                  fontFamily: 'Montserrat',
                                   color: AppColors.red,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -312,17 +332,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 maxLength: 9,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblMobile'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ).copyWith(counterText: ''),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         if (!_otpSent)
                           Container(
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
                                 colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
                               ),
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -333,11 +357,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 foregroundColor: Colors.white,
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
                               onPressed: () =>
                                   _generateOtp(showDisclaimer: true),
-                              child:
-                                  Text(s.get('lblGenerateVerificationCode')),
+                              child: Text(
+                                s.get('lblGenerateVerificationCode'),
+                                style: const TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
                         if (_otpSent) ...[

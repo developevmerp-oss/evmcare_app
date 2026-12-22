@@ -36,6 +36,9 @@ class DiagnosticFilterScreen extends StatefulWidget {
 }
 
 class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
+  static List<Map<String, dynamic>>? _regionsCache;
+  static final Map<int, List<Map<String, dynamic>>> _citiesCache = {};
+
   List<Map<String, dynamic>> _regions = [];
   List<Map<String, dynamic>> _cities = [];
 
@@ -45,6 +48,9 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
   String _selectedDate = '';
   String _latitude = '';
   String _longitude = '';
+  bool _loadingRegions = false;
+  bool _loadingCities = false;
+  int _citiesEpoch = 0;
 
   String get _prefix => widget.isImaging ? 'imaging' : 'laboratory';
 
@@ -72,6 +78,9 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
     } catch (_) {}
 
     _loadRegions();
+    if (_selectedRegionId != 0) {
+      _loadCities(_selectedRegionId);
+    }
     _checkLocation();
   }
 
@@ -116,6 +125,16 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
   }
 
   Future<void> _loadRegions() async {
+    final cached = _regionsCache;
+    if (cached != null) {
+      setState(() {
+        _regions = cached;
+        _loadingRegions = false;
+      });
+      return;
+    }
+
+    setState(() => _loadingRegions = true);
     try {
       final res = await ApiClient.instance.get(
         ApiEndpoints.regionList,
@@ -123,27 +142,55 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
       );
       if (!mounted) return;
       if (res is List) {
+        final parsed =
+            res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _regionsCache = parsed;
         setState(() {
-          _regions = res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _regions = parsed;
+          _loadingRegions = false;
         });
+      } else {
+        setState(() => _loadingRegions = false);
       }
-      if (_selectedRegionId != 0) await _loadCities(_selectedRegionId);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _loadingRegions = false);
+    }
   }
 
   Future<void> _loadCities(int regionId) async {
+    final epoch = ++_citiesEpoch;
+    final cached = _citiesCache[regionId];
+    if (cached != null) {
+      setState(() {
+        _cities = cached;
+        _loadingCities = false;
+      });
+      return;
+    }
+
+    setState(() => _loadingCities = true);
     try {
       final res = await ApiClient.instance.get(
         ApiEndpoints.cityList,
         paramString: 'region_id=$regionId',
       );
-      if (!mounted) return;
+      if (!mounted || epoch != _citiesEpoch) return;
       if (res is List) {
+        final parsed =
+            res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _citiesCache[regionId] = parsed;
         setState(() {
-          _cities = res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _cities = parsed;
+          _loadingCities = false;
         });
+      } else {
+        setState(() => _loadingCities = false);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted && epoch == _citiesEpoch) {
+        setState(() => _loadingCities = false);
+      }
+    }
   }
 
   Future<void> _applyFilter() async {
@@ -227,12 +274,18 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                  padding: EdgeInsets.fromLTRB(
+                    MediaQuery.sizeOf(context).width < 360 ? 14 : 16,
+                    16,
+                    MediaQuery.sizeOf(context).width < 360 ? 14 : 16,
+                    20,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _sectionLabel(s.get('lblSelectRegion')),
                       DropdownButtonFormField<int>(
+                        key: ValueKey('region-${_regions.length}-$_loadingRegions'),
                         value: _regions.any((r) =>
                                 int.tryParse(r['id']?.toString() ?? '0') ==
                                 _selectedRegionId)
@@ -241,6 +294,19 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                         isExpanded: true,
                         decoration: evmRoundedInputDecoration(
                           hint: s.get('lblSelectRegion'),
+                          suffixIcon: _loadingRegions
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                )
+                              : null,
                         ),
                         items: [
                           DropdownMenuItem(
@@ -252,20 +318,23 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                                 child: Text(r['name']?.toString() ?? ''),
                               )),
                         ],
-                        onChanged: (v) {
-                          setState(() {
-                            _selectedRegionId = v ?? 0;
-                            _selectedCityId = 0;
-                            _cities = [];
-                          });
-                          if (_selectedRegionId != 0) {
-                            _loadCities(_selectedRegionId);
-                          }
-                        },
+                        onChanged: _loadingRegions
+                            ? null
+                            : (v) {
+                                setState(() {
+                                  _selectedRegionId = v ?? 0;
+                                  _selectedCityId = 0;
+                                  _cities = [];
+                                });
+                                if (_selectedRegionId != 0) {
+                                  _loadCities(_selectedRegionId);
+                                }
+                              },
                       ),
                       const SizedBox(height: 14),
                       _sectionLabel(s.get('lblSelectCity')),
                       DropdownButtonFormField<int>(
+                        key: ValueKey('city-$_selectedRegionId-${_cities.length}-$_loadingCities'),
                         value: _cities.any((c) =>
                                 int.tryParse(c['id']?.toString() ?? '0') ==
                                 _selectedCityId)
@@ -274,6 +343,19 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                         isExpanded: true,
                         decoration: evmRoundedInputDecoration(
                           hint: s.get('lblSelectCity'),
+                          suffixIcon: _loadingCities
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.blue,
+                                    ),
+                                  ),
+                                )
+                              : null,
                         ),
                         items: [
                           DropdownMenuItem(
@@ -285,8 +367,9 @@ class _DiagnosticFilterScreenState extends State<DiagnosticFilterScreen> {
                                 child: Text(c['name']?.toString() ?? ''),
                               )),
                         ],
-                        onChanged: (v) =>
-                            setState(() => _selectedCityId = v ?? 0),
+                        onChanged: _loadingCities
+                            ? null
+                            : (v) => setState(() => _selectedCityId = v ?? 0),
                       ),
                       if (hasKeys) ...[
                         const SizedBox(height: 14),

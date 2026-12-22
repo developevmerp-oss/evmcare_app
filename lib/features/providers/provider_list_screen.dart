@@ -466,43 +466,39 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
               },
             );
           } else if (activeTitle == s.get('lblGender')) {
-            rightPane = Padding(
+            final isSmall = MediaQuery.sizeOf(ctx).width < 360;
+            final labelSize = isSmall ? 13.0 : 14.0;
+            rightPane = SingleChildScrollView(
               padding: const EdgeInsets.all(10),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: RadioListTile<int>(
+                  for (final entry in <(int, String)>[
+                    (0, s.get('lblAny')),
+                    (1, s.get('lblMale')),
+                    (2, s.get('lblFemale')),
+                  ])
+                    RadioListTile<int>(
                       dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: 0,
+                      activeColor: AppColors.darkBlue,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 4),
+                      value: entry.$1,
                       groupValue: selGender,
-                      title: Text(s.get('lblAny'),
-                          style: const TextStyle(fontSize: 12)),
-                      onChanged: (v) => setS(() => selGender = v ?? 0),
+                      title: Text(
+                        entry.$2,
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: labelSize,
+                          fontWeight: selGender == entry.$1
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: AppColors.black,
+                        ),
+                      ),
+                      onChanged: (v) => setS(() => selGender = v ?? entry.$1),
                     ),
-                  ),
-                  Expanded(
-                    child: RadioListTile<int>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: 1,
-                      groupValue: selGender,
-                      title: Text(s.get('lblMale'),
-                          style: const TextStyle(fontSize: 12)),
-                      onChanged: (v) => setS(() => selGender = v ?? 1),
-                    ),
-                  ),
-                  Expanded(
-                    child: RadioListTile<int>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: 2,
-                      groupValue: selGender,
-                      title: Text(s.get('lblFemale'),
-                          style: const TextStyle(fontSize: 12)),
-                      onChanged: (v) => setS(() => selGender = v ?? 2),
-                    ),
-                  ),
                 ],
               ),
             );
@@ -862,7 +858,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       border: Border.all(color: AppColors.cardStroke),
                     ),
                     child: const Icon(
-                      Icons.filter_alt,
+                      Icons.filter_alt_outlined,
                       size: 20,
                       color: AppColors.blue,
                     ),

@@ -199,7 +199,7 @@ class DateTimeUtils {
       } catch (_) {
         return raw;
       }
-    });
+    }).replaceAll(RegExp(r'\bfaq\b', caseSensitive: false), 'FAQ');
   }
 
   /// Parses `"MM/dd/yyyy HH:mm:ss"` (or `"yyyy-MM-dd HH:mm:ss"`) and adds +3 hours (mirrors Android Calendar.HOUR_OF_DAY + 3).

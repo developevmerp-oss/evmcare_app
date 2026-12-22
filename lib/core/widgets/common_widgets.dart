@@ -544,52 +544,59 @@ class SegmentedControlRow extends StatelessWidget {
     final fontSize = MediaQuery.sizeOf(context).width < 360 ? 11.0 : 12.5;
     return Container(
       constraints: const BoxConstraints(minHeight: 38),
-      decoration: BoxDecoration(
+      foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.darkBlue, width: 1),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: List.generate(labels.length, (i) {
-          final selected = i == selectedIndex;
-          return Expanded(
-            child: InkWell(
-              onTap: () => onChanged(i),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 38),
-                decoration: BoxDecoration(
-                  gradient: selected
-                      ? const LinearGradient(
-                          colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                        )
-                      : null,
-                  color: selected ? null : Colors.white,
-                  border: i > 0
-                      ? const Border(
-                          left: BorderSide(color: AppColors.darkBlue, width: 0.8),
-                        )
-                      : null,
-                ),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    labels[i],
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : AppColors.lblBlue,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: List.generate(labels.length, (i) {
+              final selected = i == selectedIndex;
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onChanged(i),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 38),
+                    decoration: BoxDecoration(
+                      gradient: selected
+                          ? const LinearGradient(
+                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                            )
+                          : null,
+                      color: selected ? null : Colors.white,
+                      border: i > 0
+                          ? const Border(
+                              left: BorderSide(
+                                  color: AppColors.darkBlue, width: 0.9),
+                            )
+                          : null,
+                    ),
+                    alignment: Alignment.center,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : AppColors.lblBlue,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          );
-        }),
+              );
+            }),
+          ),
+        ),
       ),
     );
   }

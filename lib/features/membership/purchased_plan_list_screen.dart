@@ -163,7 +163,7 @@ class _PurchasedPlanListScreenState extends State<PurchasedPlanListScreen> {
                                             MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
-                                            'Amount : ${s.get('lblETB')} ${DateTimeUtils.formatAmount(p['amount'] ?? 0)}',
+                                            'Amount : ${s.get('lblETB')} ${DateTimeUtils.formatAmount(p['final_amount'] ?? p['amount'] ?? 0)}',
                                             style: const TextStyle(
                                               fontFamily: 'Montserrat',
                                               fontWeight: FontWeight.bold,

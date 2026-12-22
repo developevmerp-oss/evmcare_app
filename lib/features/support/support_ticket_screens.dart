@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/api_endpoints.dart';
@@ -5,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
+import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 
@@ -533,10 +535,15 @@ class SupportTicketDetailsScreen extends StatefulWidget {
 }
 
 class _SupportTicketDetailsScreenState
-    extends State<SupportTicketDetailsScreen> {
+    extends State<SupportTicketDetailsScreen> with WidgetsBindingObserver {
   final _msgCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
+  bool _isFetching = false;
+  bool _pendingRefresh = false;
+  bool _shownEmptyToast = false;
+  Timer? _pollTimer;
 
   int get _ticketId =>
       int.tryParse(widget.bundle['id']?.toString() ?? '0') ?? 0;
@@ -544,17 +551,66 @@ class _SupportTicketDetailsScreenState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadMessages();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (mounted &&
+          state != AppLifecycleState.paused &&
+          state != AppLifecycleState.detached) {
+        _loadMessages(silent: true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _msgCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadMessages() async {
-    setState(() => _loading = true);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadMessages(silent: true);
+    }
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  bool _messagesChanged(
+      List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i]['id'] != b[i]['id'] || a[i]['text'] != b[i]['text']) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (_isFetching) {
+      if (!silent) _pendingRefresh = true;
+      return;
+    }
+    _isFetching = true;
+    if (!silent && _messages.isEmpty) {
+      setState(() => _loading = true);
+    }
     try {
       final res = await ApiClient.instance.post(
         ApiEndpoints.supportTicketDiscussionList,
@@ -566,15 +622,27 @@ class _SupportTicketDetailsScreenState
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList()
           : <Map<String, dynamic>>[];
-      setState(() {
-        _messages = list;
-        _loading = false;
-      });
-      if (list.isEmpty && mounted) {
-        showToast(context, AppStrings.of(context).get('lblNoResponseFromAdminTeam'));
+      final changed = _messagesChanged(_messages, list);
+      if (changed || _loading) {
+        setState(() {
+          _messages = list;
+          _loading = false;
+        });
+        if (changed) _scrollToBottom();
+      }
+      if (!silent && list.isEmpty && !_shownEmptyToast && mounted) {
+        _shownEmptyToast = true;
+        showToast(
+            context, AppStrings.of(context).get('lblNoResponseFromAdminTeam'));
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _loading) setState(() => _loading = false);
+    } finally {
+      _isFetching = false;
+      if (_pendingRefresh && mounted) {
+        _pendingRefresh = false;
+        _loadMessages(silent: true);
+      }
     }
   }
 
@@ -612,250 +680,357 @@ class _SupportTicketDetailsScreenState
     final rawReason = b['reasons_text']?.toString() ?? '';
     final reasonText =
         (rawReason.isEmpty || rawReason == 'null') ? '-' : rawReason;
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isSmall = screenW < 360;
+    final maxBubbleW = screenW * 0.78;
+    final infoFontSize = isSmall ? 11.5 : 12.5;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFF3F6FA),
       body: Stack(
         children: [
+          const EvmPlusRedWatermark(),
           Column(
             children: [
               EvmAppHeader(
                 title: s.get('lblSupportTicketDetails'),
                 onBack: () => Navigator.of(context).pop(),
               ),
-              EvmCard(
-                margin: const EdgeInsets.fromLTRB(10, 20, 10, 0),
-                padding: const EdgeInsets.all(15),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${s.get('lblSupportTicketId')} : ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        Text(
-                          '${b['id'] ?? ''}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          isOpen ? s.get('lblOpen') : s.get('lblClosed'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: isOpen ? AppColors.green : AppColors.greyDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${s.get('lblDate')} : ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            b['created_timestamp']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.black,
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isSmall ? 10 : 14,
+                  12,
+                  isSmall ? 10 : 14,
+                  6,
+                ),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.blueLightStroke),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x12064E89),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${s.get('lblSupportTicketId')} : ${b['id'] ?? ''}',
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: isSmall ? 12.5 : 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.darkBlue,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${s.get('lblReason')} : ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            reasonText,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.black,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isOpen
+                                  ? const Color(0xFFE8F5E9)
+                                  : const Color(0xFFECEFF1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              isOpen ? s.get('lblOpen') : s.get('lblClosed'),
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isOpen
+                                    ? const Color(0xFF2E7D32)
+                                    : AppColors.greyDark,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${s.get('lblTitle')} : ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            b['title']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.black,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${s.get('lblDescription')} : ',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            b['issue_text']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.black,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      _ticketInfoRow(
+                        s.get('lblDate'),
+                        b['created_timestamp']?.toString() ?? '',
+                        infoFontSize,
+                      ),
+                      const SizedBox(height: 4),
+                      _ticketInfoRow(
+                        s.get('lblReason'),
+                        reasonText,
+                        infoFontSize,
+                      ),
+                      const SizedBox(height: 4),
+                      _ticketInfoRow(
+                        s.get('lblTitle'),
+                        b['title']?.toString() ?? '',
+                        infoFontSize,
+                      ),
+                      const SizedBox(height: 4),
+                      _ticketInfoRow(
+                        s.get('lblDescription'),
+                        b['issue_text']?.toString() ?? '',
+                        infoFontSize,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(
                 child: _loading
-                    ? const EvmShimmerList(count: 4, height: 60)
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(15, 15, 15, 10),
-                        itemCount: _messages.length,
-                        itemBuilder: (_, i) {
-                          final m = _messages[i];
-                          final isPatient =
-                              (m['created_by_id']?.toString() ?? 'null') ==
-                                  'null';
-                          final rawTs =
-                              m['created_timestamp']?.toString() ?? '';
-                          var formattedTs = rawTs.split(' ').first;
-                          try {
-                            final dt = DateFormat('MM/dd/yyyy HH:mm:ss', 'en_US')
-                                .parse(rawTs);
-                            formattedTs =
-                                DateFormat('MM/dd/yyyy', 'en_US').format(dt);
-                          } catch (_) {}
-                          final bubbleColor =
-                              isPatient ? AppColors.lightBlue : AppColors.lblBlue;
-                          return Align(
-                            alignment: isPatient
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: EdgeInsets.fromLTRB(
-                                isPatient ? 60 : 0,
-                                0,
-                                isPatient ? 0 : 60,
-                                12,
+                    ? const EvmShimmerList(count: 4, height: 64)
+                    : _messages.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                s.get('lblNoResponseFromAdminTeam'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontFamily: 'Montserrat',
+                                  fontSize: 13,
+                                  color: AppColors.greyDark,
+                                ),
                               ),
-                              padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: bubbleColor, width: 1),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    m['text']?.toString() ?? '',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      color: bubbleColor,
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: _scrollCtrl,
+                            padding: EdgeInsets.fromLTRB(
+                              isSmall ? 10 : 14,
+                              8,
+                              isSmall ? 10 : 14,
+                              12,
+                            ),
+                            itemCount: _messages.length,
+                            itemBuilder: (_, i) {
+                              final m = _messages[i];
+                              final isPatient =
+                                  (m['created_by_id']?.toString() ?? 'null') ==
+                                      'null';
+                              final rawTs =
+                                  m['created_timestamp']?.toString() ?? '';
+                              final shifted =
+                                  DateTimeUtils.addThreeHoursFormatted(rawTs);
+                              final formattedTs = shifted.isNotEmpty
+                                  ? shifted
+                                  : rawTs;
+
+                              final bubble = ConstrainedBox(
+                                constraints:
+                                    BoxConstraints(maxWidth: maxBubbleW),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: isPatient
+                                        ? const LinearGradient(
+                                            colors: [
+                                              AppColors.darkBlue,
+                                              AppColors.lightBlue,
+                                            ],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          )
+                                        : null,
+                                    color: isPatient ? null : Colors.white,
+                                    borderRadius: BorderRadius.only(
+                                      topLeft: const Radius.circular(16),
+                                      topRight: const Radius.circular(16),
+                                      bottomLeft: Radius.circular(
+                                          isPatient ? 16 : 4),
+                                      bottomRight: Radius.circular(
+                                          isPatient ? 4 : 16),
+                                    ),
+                                    border: isPatient
+                                        ? null
+                                        : Border.all(
+                                            color: AppColors.blueLightStroke,
+                                            width: 0.8,
+                                          ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x0F000000),
+                                        blurRadius: 4,
+                                        offset: Offset(0, 1),
+                                      ),
+                                    ],
+                                  ),
+                                  child: IntrinsicWidth(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (!isPatient) ...[
+                                          Text(
+                                            s.get('lblSupport'),
+                                            style: TextStyle(
+                                              fontFamily: 'Montserrat',
+                                              fontSize: isSmall ? 11 : 11.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.darkBlue,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                        ],
+                                        Text(
+                                          m['text']?.toString() ?? '',
+                                          style: TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: isSmall ? 13 : 13.5,
+                                            color: isPatient
+                                                ? Colors.white
+                                                : AppColors.black,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                        if (formattedTs.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Text(
+                                              formattedTs,
+                                              style: TextStyle(
+                                                fontFamily: 'Montserrat',
+                                                fontSize: 9.5,
+                                                color: isPatient
+                                                    ? Colors.white70
+                                                    : AppColors.greyDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  if (formattedTs.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                          top: 4, left: 8),
-                                      child: Align(
-                                        alignment: Alignment.bottomRight,
-                                        widthFactor: 1,
+                                ),
+                              );
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Row(
+                                  mainAxisAlignment: isPatient
+                                      ? MainAxisAlignment.end
+                                      : MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    if (!isPatient) ...[
+                                      CircleAvatar(
+                                        radius: isSmall ? 13 : 15,
+                                        backgroundColor: AppColors.darkBlue,
                                         child: Text(
-                                          formattedTs,
+                                          s.get('lblSupport').isNotEmpty
+                                              ? s
+                                                  .get('lblSupport')
+                                                  .trim()[0]
+                                                  .toUpperCase()
+                                              : 'S',
                                           style: TextStyle(
-                                            fontSize: 10,
-                                            color: bubbleColor,
+                                            fontFamily: 'Montserrat',
+                                            fontSize: isSmall ? 11 : 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    bubble,
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
               ),
               if (isOpen)
-                Padding(
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: AppColors.cardStroke, width: 0.8),
+                    ),
+                  ),
                   padding: EdgeInsets.fromLTRB(
-                    10,
-                    6,
-                    10,
-                    20 + MediaQuery.of(context).padding.bottom,
+                    isSmall ? 10 : 12,
+                    8,
+                    isSmall ? 10 : 12,
+                    MediaQuery.paddingOf(context).bottom + 8,
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        flex: 90,
-                        child: TextField(
-                          controller: _msgCtrl,
-                          decoration: evmRoundedInputDecoration(
-                            hintText: s.get('lblSendMessage'),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F6FA),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: AppColors.cardStroke),
+                          ),
+                          child: TextField(
+                            controller: _msgCtrl,
+                            minLines: 1,
+                            maxLines: 4,
+                            textInputAction: TextInputAction.newline,
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: isSmall ? 13 : 14,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: s.get('lblSendMessage'),
+                              hintStyle: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: isSmall ? 13 : 14,
+                                color: AppColors.greyDark,
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 10,
-                        child: InkWell(
-                          onTap: _send,
-                          child: Image.asset(
-                            'assets/images/send_icon.png',
-                            height: 25,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.send,
-                              color: AppColors.darkBlue,
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: _send,
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [AppColors.darkBlue, AppColors.lightBlue],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(0x33064E89),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.send_rounded,
+                            color: Colors.white,
+                            size: 20,
                           ),
                         ),
                       ),
@@ -864,9 +1039,35 @@ class _SupportTicketDetailsScreenState
                 ),
             ],
           ),
-          const EvmPlusRedWatermark(),
         ],
       ),
+    );
+  }
+
+  Widget _ticketInfoRow(String label, String value, double fontSize) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label : ',
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontSize: fontSize,
+            fontWeight: FontWeight.bold,
+            color: AppColors.black,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: fontSize,
+              color: AppColors.greyDark,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

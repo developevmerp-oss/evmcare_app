@@ -617,7 +617,7 @@ class _ProfessionalAppointmentListScreenState
                       ),
                       child: const Center(
                         child: Icon(
-                          Icons.filter_alt,
+                          Icons.filter_alt_outlined,
                           color: AppColors.blue,
                           size: 20,
                         ),

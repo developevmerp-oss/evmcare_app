@@ -6,6 +6,133 @@ import '../../core/network/api_client.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 
+Widget _buildForgetHeader(BuildContext context) {
+  final topInset = MediaQuery.viewPaddingOf(context).top;
+  final screenW = MediaQuery.sizeOf(context).width;
+  final isSmall = screenW < 360;
+  final cardInsetH = isSmall ? 20.0 : 28.0;
+
+  return SizedBox(
+    height: topInset + (isSmall ? 232 : 250),
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          height: topInset + (isSmall ? 135 : 145),
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(40),
+              bottomRight: Radius.circular(40),
+            ),
+          ),
+        ),
+        Positioned(
+          top: topInset,
+          left: 0,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: 0.28,
+              child: Image.asset(
+                'assets/images/plus.png',
+                width: 160,
+                height: 160,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: topInset + (isSmall ? 46 : 52),
+          left: cardInsetH,
+          right: cardInsetH,
+          child: Container(
+            height: isSmall ? 148 : 162,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x08064E89),
+                  blurRadius: 5,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Image.asset(
+                'assets/images/evm_logo_new.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Image.asset(
+                  'assets/images/evmcare_logo.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          left: 16,
+          right: 16,
+          child: Text(
+            'Healing Virtually, Caring Globally',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontSize: isSmall ? 14.5 : 16,
+              color: AppColors.black,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _buildGoToLoginFooter(BuildContext context, AppStrings s) {
+  final isSmall = MediaQuery.sizeOf(context).width < 360;
+  final barW = isSmall ? 48.0 : 80.0;
+  return SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 20, top: 8),
+      child: InkWell(
+        onTap: () => Navigator.of(context).pop(),
+        child: Row(
+          children: [
+            Container(width: barW, height: 7.5, color: AppColors.blue),
+            Expanded(
+              child: Text(
+                s.get('lblGoToLogin'),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: isSmall ? 14.5 : 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.blue,
+                ),
+              ),
+            ),
+            Container(width: barW, height: 7.5, color: AppColors.blue),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class ForgetPassword1Screen extends StatefulWidget {
   const ForgetPassword1Screen({super.key});
 
@@ -60,6 +187,8 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final hPad = isSmall ? 18.0 : 24.0;
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
@@ -68,110 +197,33 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  SizedBox(
-                    height: 270,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          height: 180,
-                          width: double.infinity,
-                          padding: EdgeInsets.only(
-                              top: MediaQuery.of(context).padding.top + 14),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                            ),
-                            borderRadius: BorderRadius.only(
-                              bottomLeft: Radius.circular(40),
-                              bottomRight: Radius.circular(40),
-                            ),
-                          ),
-                          child: Text(
-                            s.get('lblForgetPasswordAllCaps'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: MediaQuery.viewPaddingOf(context).top,
-                          left: 0,
-                          child: IgnorePointer(
-                            child: Opacity(
-                              opacity: 0.28,
-                              child: Image.asset(
-                                'assets/images/plus_1.png',
-                                width: 150,
-                                height: 150,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 82,
-                          left: 28,
-                          right: 28,
-                          child: Container(
-                            height: 150,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black12,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Image.asset(
-                                'assets/images/evm_logo_new.png',
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Text(
-                            'Healing Virtually, Caring Globally',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 15,
-                              color: AppColors.black,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildForgetHeader(context),
+                  SizedBox(height: isSmall ? 18 : 22),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 36, 24, 20),
+                    padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                          s.get('lblForgetPasswordAllCaps'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 24 : 28,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.lblBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
                         Row(
                           children: [
                             const SizedBox(
-                              width: 50,
+                              width: 52,
                               child: Text(
                                 '+251',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
+                                  fontFamily: 'Montserrat',
                                   color: AppColors.red,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -185,16 +237,20 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
                                 maxLength: 9,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblMobile'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ).copyWith(counterText: ''),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 20),
                         Container(
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
                               colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -204,9 +260,19 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
                               shadowColor: Colors.transparent,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             onPressed: _sendOtp,
-                            child: Text(s.get('lblGenerateVerificationCode')),
+                            child: Text(
+                              s.get('lblGenerateVerificationCode'),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -216,33 +282,7 @@ class _ForgetPassword1ScreenState extends State<ForgetPassword1Screen> {
               ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 20, top: 8),
-              child: InkWell(
-                onTap: () => Navigator.of(context).pop(),
-                child: Row(
-                  children: [
-                    Container(width: 80, height: 7.5, color: AppColors.blue),
-                    Expanded(
-                      child: Text(
-                        s.get('lblGoToLogin'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.blue,
-                        ),
-                      ),
-                    ),
-                    Container(width: 80, height: 7.5, color: AppColors.blue),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _buildGoToLoginFooter(context, s),
         ],
       ),
     );
@@ -354,6 +394,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final hPad = isSmall ? 18.0 : 24.0;
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(
@@ -362,110 +404,33 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  SizedBox(
-                    height: 270,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          height: 180,
-                          width: double.infinity,
-                          padding: EdgeInsets.only(
-                              top: MediaQuery.of(context).padding.top + 14),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF064E89), Color(0xFF2196BD)],
-                            ),
-                            borderRadius: BorderRadius.only(
-                              bottomLeft: Radius.circular(40),
-                              bottomRight: Radius.circular(40),
-                            ),
-                          ),
-                          child: Text(
-                            s.get('lblForgetPasswordAllCaps'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: MediaQuery.viewPaddingOf(context).top,
-                          left: 0,
-                          child: IgnorePointer(
-                            child: Opacity(
-                              opacity: 0.28,
-                              child: Image.asset(
-                                'assets/images/plus_1.png',
-                                width: 150,
-                                height: 150,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 82,
-                          left: 28,
-                          right: 28,
-                          child: Container(
-                            height: 150,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black12,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Image.asset(
-                                'assets/images/evm_logo_new.png',
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Text(
-                            'Healing Virtually, Caring Globally',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontSize: 15,
-                              color: AppColors.black,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _buildForgetHeader(context),
+                  SizedBox(height: isSmall ? 18 : 22),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                    padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text(
+                          s.get('lblForgetPasswordAllCaps'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 24 : 28,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.lblBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
                         Row(
                           children: [
                             const SizedBox(
-                              width: 50,
+                              width: 52,
                               child: Text(
                                 '+251',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
+                                  fontFamily: 'Montserrat',
                                   color: AppColors.red,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
@@ -478,12 +443,14 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                                 enabled: false,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblMobile'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Row(
                           children: [
                             Expanded(
@@ -491,6 +458,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                                 controller: _newPassCtrl,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('Password'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ),
                               ),
                             ),
@@ -500,6 +469,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                                 controller: _confirmPassCtrl,
                                 decoration: evmRoundedInputDecoration(
                                   hint: s.get('lblReTypePassword'),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 14),
                                 ),
                               ),
                             ),
@@ -529,6 +500,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                           maxLength: 6,
                           decoration: evmRoundedInputDecoration(
                             hint: s.get('lblVerificationCode'),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 14),
                           ).copyWith(counterText: ''),
                         ),
                         const SizedBox(height: 6),
@@ -547,6 +520,8 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
                               colors: [Color(0xFF064E89), Color(0xFF2196BD)],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
                             ),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -556,9 +531,19 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
                               shadowColor: Colors.transparent,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             onPressed: _resetPassword,
-                            child: Text(s.get('lblSetPasswordAllCaps')),
+                            child: Text(
+                              s.get('lblSetPasswordAllCaps'),
+                              style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -568,33 +553,7 @@ class _ForgetPassword2ScreenState extends State<ForgetPassword2Screen> {
               ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 20, top: 8),
-              child: InkWell(
-                onTap: () => Navigator.of(context).pop(),
-                child: Row(
-                  children: [
-                    Container(width: 80, height: 7.5, color: AppColors.blue),
-                    Expanded(
-                      child: Text(
-                        s.get('lblGoToLogin'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.blue,
-                        ),
-                      ),
-                    ),
-                    Container(width: 80, height: 7.5, color: AppColors.blue),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _buildGoToLoginFooter(context, s),
         ],
       ),
     );

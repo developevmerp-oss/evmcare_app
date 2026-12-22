@@ -463,7 +463,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                       border: Border.all(color: AppColors.cardStroke),
                     ),
                     child: const Icon(
-                      Icons.filter_alt,
+                      Icons.filter_alt_outlined,
                       size: 20,
                       color: AppColors.blue,
                     ),

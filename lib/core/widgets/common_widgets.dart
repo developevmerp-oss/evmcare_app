@@ -1568,6 +1568,8 @@ class _ExpandableReadMoreTextState extends State<ExpandableReadMoreText> {
 
 void showToast(BuildContext context, String message) {
   if (message.isEmpty) return;
+  final formattedMessage =
+      message.replaceAll(RegExp(r'\bfaq\b', caseSensitive: false), 'FAQ');
   final mq = MediaQuery.of(context);
   final hMargin = mq.size.width < 360 ? 12.0 : 16.0;
   final bottomMargin = (mq.padding.bottom > 0 ? mq.padding.bottom : 8.0) + 8.0;
@@ -1611,7 +1613,7 @@ void showToast(BuildContext context, String message) {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  message,
+                  formattedMessage,
                   style: TextStyle(
                     fontFamily: 'Montserrat',
                     fontSize: fontSize,

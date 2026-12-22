@@ -303,9 +303,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(14),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Colors.black12,
-                                  blurRadius: 10,
-                                  offset: Offset(0, 4),
+                                  color: Color(0x08064E89),
+                                  blurRadius: 5,
+                                  offset: Offset(0, 1),
                                 ),
                               ],
                             ),

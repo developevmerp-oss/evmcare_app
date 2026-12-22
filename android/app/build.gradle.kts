@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.evmcare.evmcare_flutter"
+    namespace = "com.evmcare.patient"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -23,15 +23,32 @@ android {
         versionCode = 48
         versionName = "4.0.16"
         multiDexEnabled = true
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+        density {
+            enableSplit = true
+        }
+        abi {
+            enableSplit = false
         }
     }
 
@@ -42,8 +59,17 @@ android {
 
     packaging {
         jniLibs {
+            useLegacyPackaging = false
             pickFirsts.add("**/*.so")
         }
+    }
+
+    androidResources {
+        noCompress += listOf("pdf")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 

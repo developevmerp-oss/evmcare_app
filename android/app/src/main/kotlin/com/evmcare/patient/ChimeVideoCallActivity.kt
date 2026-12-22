@@ -1,4 +1,4 @@
-package com.evmcare.evmcare_flutter
+package com.evmcare.patient
 
 import android.Manifest
 import android.annotation.SuppressLint

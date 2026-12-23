@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
@@ -28,6 +31,7 @@ class HomeCareDetailsScreen extends StatefulWidget {
 class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
   Map<String, dynamic>? _detail;
   Map<String, dynamic>? _stats;
+  GoogleMapController? _mapController;
 
   int get _id => int.tryParse(widget.detailsBundle['id']?.toString() ?? '0') ?? 0;
   int get _type =>
@@ -58,9 +62,60 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
   }
 
   @override
+  void dispose() {
+    _mapController?.dispose();
+    super.dispose();
+  }
+
+  void _openExternalMap({
+    required double lat,
+    required double lng,
+    required bool hasExact,
+    required String address,
+  }) {
+    final query = hasExact ? '$lat,$lng' : Uri.encodeComponent(address);
+    launchUrl(
+      Uri.parse('https://maps.google.com/?q=$query'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  ({double lat, double lng, bool hasExact}) _resolveCoords() {
+    final geo = (_detail?['geo_location'] ??
+            widget.detailsBundle['geo_location'] ??
+            '')
+        .toString()
+        .trim();
+    if (geo.isNotEmpty && geo != 'null' && geo.contains(',')) {
+      final parts = geo.split(',');
+      if (parts.length >= 2) {
+        final la = double.tryParse(parts[0].trim());
+        final ln = double.tryParse(parts[1].trim());
+        if (la != null && ln != null && (la != 0 || ln != 0)) {
+          return (lat: la, lng: ln, hasExact: true);
+        }
+      }
+    }
+    final la = double.tryParse(
+        (_detail?['latitude'] ?? widget.detailsBundle['latitude'] ?? '')
+            .toString());
+    final ln = double.tryParse(
+        (_detail?['longitude'] ?? widget.detailsBundle['longitude'] ?? '')
+            .toString());
+    if (la != null && ln != null && (la != 0 || ln != 0)) {
+      return (lat: la, lng: ln, hasExact: true);
+    }
+    // Default to Addis Ababa when coordinates are not set on the institute.
+    return (lat: 9.0320, lng: 38.7469, hasExact: false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final b = widget.detailsBundle;
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final coords = _resolveCoords();
+    final mapTarget = LatLng(coords.lat, coords.lng);
     final name = _detail?['institute_name']?.toString() ??
         b['name']?.toString() ??
         '';
@@ -227,65 +282,53 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                             .toList(),
                                       ),
                                     ],
-                                    if ((mobile.isNotEmpty &&
-                                            mobile != 'null') ||
-                                        (email.isNotEmpty &&
-                                            email != 'null')) ...[
+                                    if (mobile.isNotEmpty &&
+                                        mobile != 'null') ...[
                                       const SizedBox(height: 12),
                                       Row(
                                         children: [
-                                          if (mobile.isNotEmpty &&
-                                              mobile != 'null')
-                                            Expanded(
-                                              child: Row(
-                                                children: [
-                                                  const CircleIconBadge(
-                                                    icon: Icons.call,
-                                                    size: 24,
-                                                    iconSize: 13,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Expanded(
-                                                    child: Text(
-                                                      mobile,
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: AppColors.black,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
+                                          const CircleIconBadge(
+                                            icon: Icons.call,
+                                            size: 24,
+                                            iconSize: 13,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              mobile,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.black,
                                               ),
                                             ),
-                                          if (email.isNotEmpty &&
-                                              email != 'null')
-                                            Expanded(
-                                              child: Row(
-                                                children: [
-                                                  const CircleIconBadge(
-                                                    icon: Icons.email_outlined,
-                                                    size: 24,
-                                                    iconSize: 13,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Expanded(
-                                                    child: Text(
-                                                      email,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: AppColors.black,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    if (email.isNotEmpty &&
+                                        email != 'null') ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const CircleIconBadge(
+                                            icon: Icons.email_outlined,
+                                            size: 24,
+                                            iconSize: 13,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              email,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.black,
                                               ),
                                             ),
+                                          ),
                                         ],
                                       ),
                                     ],
@@ -313,43 +356,191 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 10),
-                                      InkWell(
-                                        onTap: () => launchUrl(
-                                          Uri.parse(
-                                              'https://maps.google.com/?q=${Uri.encodeComponent(address)}'),
-                                          mode: LaunchMode.externalApplication,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.background,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            border: Border.all(
-                                                color:
-                                                    AppColors.blueLightStroke),
+                                      Container(
+                                        height: isSmall ? 165 : 195,
+                                        foregroundDecoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: AppColors.blueLightStroke,
+                                            width: 1,
                                           ),
-                                          child: Row(
-                                            children: [
-                                              const Icon(Icons.map,
-                                                  size: 20,
-                                                  color: AppColors.red),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: Text(
-                                                  address,
-                                                  style: const TextStyle(
-                                                    fontSize: 12.5,
-                                                    color: AppColors.lightBlue,
-                                                    fontWeight: FontWeight.w600,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Stack(
+                                          children: [
+                                            GoogleMap(
+                                              key: ValueKey(
+                                                  'map-${coords.lat}-${coords.lng}'),
+                                              onMapCreated: (c) =>
+                                                  _mapController = c,
+                                              initialCameraPosition:
+                                                  CameraPosition(
+                                                target: mapTarget,
+                                                zoom: coords.hasExact
+                                                    ? 14.5
+                                                    : 11.5,
+                                              ),
+                                              onTap: (_) => _openExternalMap(
+                                                lat: coords.lat,
+                                                lng: coords.lng,
+                                                hasExact: coords.hasExact,
+                                                address: address,
+                                              ),
+                                              markers: {
+                                                Marker(
+                                                  markerId: const MarkerId(
+                                                      'institute_marker'),
+                                                  position: mapTarget,
+                                                  infoWindow: InfoWindow(
+                                                    title: name,
+                                                    snippet: address,
+                                                  ),
+                                                  onTap: () => _openExternalMap(
+                                                    lat: coords.lat,
+                                                    lng: coords.lng,
+                                                    hasExact: coords.hasExact,
+                                                    address: address,
+                                                  ),
+                                                ),
+                                              },
+                                              zoomControlsEnabled: false,
+                                              myLocationButtonEnabled: false,
+                                              mapToolbarEnabled: false,
+                                              gestureRecognizers: <Factory<
+                                                  OneSequenceGestureRecognizer>>{
+                                                Factory<
+                                                    OneSequenceGestureRecognizer>(
+                                                  () =>
+                                                      EagerGestureRecognizer(),
+                                                ),
+                                              },
+                                            ),
+                                            Positioned(
+                                              top: 8,
+                                              right: 8,
+                                              child: Material(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.92),
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                                elevation: 2,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                  onTap: () => _openExternalMap(
+                                                    lat: coords.lat,
+                                                    lng: coords.lng,
+                                                    hasExact: coords.hasExact,
+                                                    address: address,
+                                                  ),
+                                                  child: const Padding(
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6,
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.directions,
+                                                          size: 15,
+                                                          color: AppColors
+                                                              .darkBlue,
+                                                        ),
+                                                        SizedBox(width: 4),
+                                                        Text(
+                                                          'Directions',
+                                                          style: TextStyle(
+                                                            fontFamily:
+                                                                'Montserrat',
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: AppColors
+                                                                .darkBlue,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
                                               ),
-                                              const Icon(Icons.open_in_new,
-                                                  size: 16,
-                                                  color: AppColors.blue),
-                                            ],
-                                          ),
+                                            ),
+                                            Positioned(
+                                              bottom: 8,
+                                              right: 8,
+                                              child: Material(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.92),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                elevation: 2,
+                                                child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    InkWell(
+                                                      borderRadius:
+                                                          const BorderRadius
+                                                              .vertical(
+                                                        top: Radius.circular(8),
+                                                      ),
+                                                      onTap: () =>
+                                                          _mapController
+                                                              ?.animateCamera(
+                                                        CameraUpdate.zoomIn(),
+                                                      ),
+                                                      child: const SizedBox(
+                                                        width: 34,
+                                                        height: 32,
+                                                        child: Icon(
+                                                          Icons.add,
+                                                          size: 18,
+                                                          color: AppColors
+                                                              .darkBlue,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const Divider(
+                                                      height: 1,
+                                                      thickness: 0.8,
+                                                      color:
+                                                          AppColors.cardStroke,
+                                                    ),
+                                                    InkWell(
+                                                      borderRadius:
+                                                          const BorderRadius
+                                                              .vertical(
+                                                        bottom:
+                                                            Radius.circular(8),
+                                                      ),
+                                                      onTap: () =>
+                                                          _mapController
+                                                              ?.animateCamera(
+                                                        CameraUpdate.zoomOut(),
+                                                      ),
+                                                      child: const SizedBox(
+                                                        width: 34,
+                                                        height: 32,
+                                                        child: Icon(
+                                                          Icons.remove,
+                                                          size: 18,
+                                                          color: AppColors
+                                                              .darkBlue,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                         ),
                                       ),
                                     ],
@@ -438,24 +629,27 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _GradientStatCard(
-                              label: _type == 6
-                                  ? s.get('lblSuccessfulConsultations')
-                                  : s.get('lblCompletedVisits'),
-                              value: countPrimary,
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _GradientStatCard(
+                                label: _type == 6
+                                    ? s.get('lblSuccessfulConsultations')
+                                    : s.get('lblCompletedVisits'),
+                                value: countPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _GradientStatCard(
-                              label: 'Patients Treated',
-                              value: countPatients,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _GradientStatCard(
+                                label: 'Patients Treated',
+                                value: countPatients,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -476,8 +670,12 @@ class _GradientStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmall ? 8 : 12,
+        vertical: isSmall ? 12 : 16,
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFBFE3F4), Color(0xFFDFF1F9), Color(0xFFFFFFFF)],
@@ -488,12 +686,13 @@ class _GradientStatCard extends StatelessWidget {
         border: Border.all(color: AppColors.cardStroke),
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 22,
+              fontSize: isSmall ? 20 : 22,
               fontWeight: FontWeight.bold,
               color: AppColors.blue,
             ),
@@ -502,8 +701,10 @@ class _GradientStatCard extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: isSmall ? 11 : 12,
               fontWeight: FontWeight.w600,
               color: AppColors.greyDark,
             ),

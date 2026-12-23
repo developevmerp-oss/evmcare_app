@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../constants/api_endpoints.dart';
 import '../storage/app_preferences.dart';
@@ -40,6 +40,92 @@ class ApiClient {
         sendTimeout: const Duration(seconds: 60),
       ),
     );
+    if (!kReleaseMode) {
+      _dio.interceptors.add(_createLoggingInterceptor());
+    }
+  }
+
+  Interceptor _createLoggingInterceptor() {
+    return InterceptorsWrapper(
+      onRequest: (options, handler) {
+        options.extra['_reqStartMs'] = DateTime.now().millisecondsSinceEpoch;
+        final buf = StringBuffer()
+          ..writeln('==================== API REQUEST ====================')
+          ..writeln('${options.method} ${options.uri}')
+          ..writeln('Headers: ${_formatJson(options.headers)}');
+        if (options.queryParameters.isNotEmpty) {
+          buf.writeln('QueryParams: ${_formatJson(options.queryParameters)}');
+        }
+        if (options.data != null) {
+          buf.writeln('Body: ${_formatBody(options.data)}');
+        }
+        buf.writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(options);
+      },
+      onResponse: (response, handler) {
+        final startMs = response.requestOptions.extra['_reqStartMs'] as int?;
+        final elapsed = startMs != null
+            ? '${DateTime.now().millisecondsSinceEpoch - startMs}ms'
+            : '-';
+        final buf = StringBuffer()
+          ..writeln('==================== API RESPONSE ===================')
+          ..writeln(
+              '${response.requestOptions.method} ${response.requestOptions.uri} -> ${response.statusCode} ($elapsed)')
+          ..writeln('Response: ${_formatBody(response.data)}')
+          ..writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(response);
+      },
+      onError: (e, handler) {
+        final startMs = e.requestOptions.extra['_reqStartMs'] as int?;
+        final elapsed = startMs != null
+            ? '${DateTime.now().millisecondsSinceEpoch - startMs}ms'
+            : '-';
+        final buf = StringBuffer()
+          ..writeln('===================== API ERROR =====================')
+          ..writeln(
+              '${e.requestOptions.method} ${e.requestOptions.uri} -> ${e.response?.statusCode ?? e.type.name} ($elapsed)')
+          ..writeln('Error: ${e.message}');
+        if (e.response?.data != null) {
+          buf.writeln('ErrorBody: ${_formatBody(e.response?.data)}');
+        }
+        buf.writeln('=====================================================');
+        debugPrint(buf.toString());
+        handler.next(e);
+      },
+    );
+  }
+
+  String _formatBody(dynamic data) {
+    if (data == null) return 'null';
+    if (data is FormData) {
+      final fields = {for (final e in data.fields) e.key: e.value};
+      final files = data.files
+          .map((f) => '${f.key}: ${f.value.filename} (${f.value.length} bytes)')
+          .toList();
+      return _formatJson({'fields': fields, 'files': files});
+    }
+    if (data is List<int>) {
+      return '<binary ${data.length} bytes>';
+    }
+    return _formatJson(data);
+  }
+
+  String _formatJson(dynamic data) {
+    const encoder = JsonEncoder.withIndent('  ');
+    try {
+      if (data is String) {
+        final trimmed = data.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          return encoder.convert(jsonDecode(trimmed));
+        }
+        return data;
+      }
+      return encoder.convert(data);
+    } catch (_) {
+      return data.toString();
+    }
   }
 
   static final ApiClient instance = ApiClient._();
@@ -328,22 +414,35 @@ class ApiClient {
 
   ApiException _toApiException(DioException e) {
     final raw = e.response?.data?.toString() ?? '';
-    String msg = e.message ?? 'Request failed';
+    final statusCode = e.response?.statusCode;
+    String msg = statusCode != null
+        ? 'Request failed ($statusCode). Please try again.'
+        : 'Network request failed. Please check your connection.';
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) {
-        msg = decoded['msg']?.toString() ??
+        final candidate = decoded['msg']?.toString() ??
             decoded['message']?.toString() ??
             decoded['obj']?.toString() ??
-            msg;
+            decoded['error']?.toString();
+        if (candidate != null &&
+            candidate.trim().isNotEmpty &&
+            candidate.trim().toLowerCase() != 'null') {
+          msg = statusCode == 404
+              ? 'Service not found (404). Please contact support.'
+              : candidate.trim();
+        }
       }
     } catch (_) {
-      if (raw.isNotEmpty) msg = raw;
+      if (raw.isNotEmpty && raw.length < 200) msg = raw;
+    }
+    if (kDebugMode) {
+      debugPrint('API ERROR [$statusCode] ${e.requestOptions.uri}: $raw');
     }
     return ApiException(
       rawBody: raw,
       message: msg,
-      statusCode: e.response?.statusCode,
+      statusCode: statusCode,
     );
   }
 }

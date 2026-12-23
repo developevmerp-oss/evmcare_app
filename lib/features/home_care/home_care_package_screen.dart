@@ -174,68 +174,53 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                             ),
                                           ),
                                         ],
-                                        if ((instMobile.isNotEmpty &&
-                                                instMobile != 'null') ||
-                                            (instEmail.isNotEmpty &&
-                                                instEmail != 'null')) ...[
+                                        if (instMobile.isNotEmpty &&
+                                            instMobile != 'null') ...[
                                           const SizedBox(height: 8),
                                           Row(
                                             children: [
-                                              if (instMobile.isNotEmpty &&
-                                                  instMobile != 'null')
-                                                Expanded(
-                                                  flex: 4,
-                                                  child: Row(
-                                                    children: [
-                                                      const CircleIconBadge(
-                                                        icon: Icons.call,
-                                                        size: 22,
-                                                        iconSize: 12,
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Expanded(
-                                                        child: Text(
-                                                          instMobile,
-                                                          style: const TextStyle(
-                                                            fontSize: 12,
-                                                            color: AppColors.blue,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
+                                              const CircleIconBadge(
+                                                icon: Icons.call,
+                                                size: 22,
+                                                iconSize: 12,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  instMobile,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.blue,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
-                                              if (instEmail.isNotEmpty &&
-                                                  instEmail != 'null')
-                                                Expanded(
-                                                  flex: 6,
-                                                  child: Row(
-                                                    children: [
-                                                      const CircleIconBadge(
-                                                        icon: Icons
-                                                            .email_outlined,
-                                                        size: 22,
-                                                        iconSize: 12,
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Expanded(
-                                                        child: Text(
-                                                          instEmail,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: const TextStyle(
-                                                            fontSize: 12,
-                                                            color: AppColors.blue,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                        if (instEmail.isNotEmpty &&
+                                            instEmail != 'null') ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const CircleIconBadge(
+                                                icon: Icons.email_outlined,
+                                                size: 22,
+                                                iconSize: 12,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  instEmail,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    color: AppColors.blue,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
+                                              ),
                                             ],
                                           ),
                                         ],

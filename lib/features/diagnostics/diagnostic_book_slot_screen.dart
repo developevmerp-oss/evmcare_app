@@ -485,13 +485,15 @@ class _DiagnosticBookSlotScreenState extends State<DiagnosticBookSlotScreen> {
           ),
           const SizedBox(height: 8),
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 2.3,
+              childAspectRatio:
+                  MediaQuery.sizeOf(context).width < 360 ? 2.05 : 2.3,
             ),
             itemCount: list.length,
             itemBuilder: (_, i) {

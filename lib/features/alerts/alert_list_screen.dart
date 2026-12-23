@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -283,8 +284,13 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                       ),
                                       const SizedBox(height: 10),
                                       Text(
-                                        DateTimeUtils.shiftNotificationTextUtcToEat(
+                                        NotificationService
+                                            .formatNotificationText(
                                           item['title']?.toString() ?? '',
+                                          type: alertType,
+                                          contextText:
+                                              item['description']?.toString() ??
+                                                  '',
                                         ),
                                         style: const TextStyle(
                                           fontFamily: 'Montserrat',
@@ -329,8 +335,12 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                       ),
                                       const SizedBox(height: 8),
                                       ExpandableReadMoreText(
-                                        text: DateTimeUtils.shiftNotificationTextUtcToEat(
+                                        text: NotificationService
+                                            .formatNotificationText(
                                           item['description']?.toString() ?? '',
+                                          type: alertType,
+                                          contextText:
+                                              item['title']?.toString() ?? '',
                                         ),
                                       ),
                                       if (hasLink) ...[

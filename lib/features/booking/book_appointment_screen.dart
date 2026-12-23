@@ -472,64 +472,60 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                                           color: AppColors.greyDark),
                                     ),
                                   const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      if ((d['mobile'] ??
-                                              d['public_contact_no'] ??
-                                              '')
-                                          .toString()
-                                          .isNotEmpty)
+                                  if ((d['mobile'] ??
+                                          d['public_contact_no'] ??
+                                          '')
+                                      .toString()
+                                      .isNotEmpty) ...[
+                                    Row(
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.call,
+                                          size: 24,
+                                          iconSize: 13,
+                                        ),
+                                        const SizedBox(width: 6),
                                         Expanded(
-                                          child: Row(
-                                            children: [
-                                              const CircleIconBadge(
-                                                asset:
-                                                    'assets/images/ic_phone_call.png',
-                                                fallbackIcon: Icons.call,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child: Text(
-                                                  (d['mobile'] ??
-                                                          d['public_contact_no'])
-                                                      .toString(),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      fontSize: 12),
-                                                ),
-                                              ),
-                                            ],
+                                          child: Text(
+                                            (d['mobile'] ??
+                                                    d['public_contact_no'])
+                                                .toString(),
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         ),
-                                      if ((d['email'] ?? '')
+                                      ],
+                                    ),
+                                  ],
+                                  if ((d['email'] ?? '')
                                           .toString()
-                                          .isNotEmpty)
+                                          .isNotEmpty &&
+                                      d['email'].toString() != 'null') ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const CircleIconBadge(
+                                          icon: Icons.email_outlined,
+                                          size: 24,
+                                          iconSize: 13,
+                                        ),
+                                        const SizedBox(width: 6),
                                         Expanded(
-                                          child: Row(
-                                            children: [
-                                              const CircleIconBadge(
-                                                asset:
-                                                    'assets/images/ic_email_24.png',
-                                                fallbackIcon: Icons.email,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child: Text(
-                                                  d['email'].toString(),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                      fontSize: 12),
-                                                ),
-                                              ),
-                                            ],
+                                          child: Text(
+                                            d['email'].toString(),
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         ),
-                                    ],
-                                  ),
+                                      ],
+                                    ),
+                                  ],
                                   if (addr.isNotEmpty) ...[
                                     const SizedBox(height: 8),
                                     Row(
@@ -960,13 +956,15 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           ),
           const SizedBox(height: 8),
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 2.0,
+              childAspectRatio:
+                  MediaQuery.sizeOf(context).width < 360 ? 1.85 : 2.0,
             ),
             itemCount: list.length,
             itemBuilder: (_, i) {

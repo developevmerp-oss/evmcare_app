@@ -347,6 +347,7 @@ class _ProfessionalAppointmentListScreenState
     );
     if (ok != true || !mounted) return;
 
+    final pType = int.tryParse(appt['provider_type']?.toString() ?? '0') ?? 0;
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       await ApiClient.instance.post(
@@ -355,7 +356,17 @@ class _ProfessionalAppointmentListScreenState
       );
       if (!mounted) return;
       LoadingDialog.hide(context);
-      _loadAppointments(isFirstLoad: true);
+      if (pType == 6) {
+        await AppPreferences.instance.setInt('SelectedRadioButtonId', 3);
+        if (!mounted) return;
+        setState(() {
+          _followUpNeeded = 0;
+          _status = -1;
+          _approved = 2;
+          _closed = 2;
+        });
+      }
+      await _loadAppointments(isFirstLoad: true);
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -389,42 +400,82 @@ class _ProfessionalAppointmentListScreenState
 
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: Text(s.get('lblCancelAppointment')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(s.get('lblAreYouSureToCancelAppointment')),
-              const SizedBox(height: 10),
-              if (reasons.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  value: selectedReason,
-                  isExpanded: true,
-                  items: reasonItems
-                      .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                      .toList(),
-                  onChanged: (v) => setS(
-                    () => selectedReason = v ?? s.get('lblSelectReason'),
+      builder: (ctx) {
+        final isSmall = MediaQuery.sizeOf(ctx).width < 360;
+        return StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            title: Text(
+              s.get('lblCancelAppointment'),
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontWeight: FontWeight.bold,
+                fontSize: isSmall ? 15 : 16,
+                color: AppColors.blue,
+              ),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.get('lblAreYouSureToCancelAppointment'),
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: isSmall ? 12.5 : 13.5,
                   ),
                 ),
+                const SizedBox(height: 10),
+                if (reasons.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    value: selectedReason,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: isSmall ? 8 : 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    items: reasonItems
+                        .map(
+                          (r) => DropdownMenuItem(
+                            value: r,
+                            child: Text(
+                              r,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: isSmall ? 12.5 : 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setS(
+                      () => selectedReason = v ?? s.get('lblSelectReason'),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(s.get('lblCancel')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(s.get('lblYes')),
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(s.get('lblCancel')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(s.get('lblYes')),
-            ),
-          ],
-        ),
-      ),
+        );
+      },
     );
     if (confirm != true || !mounted) return;
 
+    final pType = int.tryParse(appt['provider_type']?.toString() ?? '0') ?? 0;
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       final res = await ApiClient.instance.post(
@@ -440,7 +491,17 @@ class _ProfessionalAppointmentListScreenState
       final code = res is Map ? res['response_code']?.toString() : null;
       if (res is Map && (code == null || code == '200')) {
         showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
-        _loadAppointments(isFirstLoad: true);
+        if (pType == 6) {
+          await AppPreferences.instance.setInt('SelectedRadioButtonId', 2);
+          if (!mounted) return;
+          setState(() {
+            _followUpNeeded = 0;
+            _status = 1;
+            _approved = 0;
+            _closed = 2;
+          });
+        }
+        await _loadAppointments(isFirstLoad: true);
       } else if (res is Map) {
         final msg = (res['obj'] ?? res['msg'] ?? '').toString();
         if (msg.isNotEmpty) showToast(context, msg);
@@ -990,7 +1051,16 @@ class _ProfessionalAppointmentListScreenState
                                     (type == 2 && status == 0));
                             final showDetails =
                                 isSelf && status == 1 && approved == 1;
+                            final paidAmount = double.tryParse(
+                                  (item['total_amount'] ??
+                                          item['payment_amount'] ??
+                                          '0')
+                                      .toString(),
+                                ) ??
+                                0;
                             final showClaim =
+                                pType != 6 &&
+                                paidAmount > 0 &&
                                 (status == -2 ||
                                     status == -3 ||
                                     status == -4 ||

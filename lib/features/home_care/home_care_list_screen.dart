@@ -184,6 +184,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                       const SizedBox(height: 8),
                       Expanded(
                         child: GridView.builder(
+                          padding: EdgeInsets.zero,
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
@@ -455,8 +456,8 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                   onTap: _openFilterBottomSheet,
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    width: 40,
-                    height: 40,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
@@ -473,18 +474,26 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                 Expanded(
                   flex: 5,
                   child: SizedBox(
-                    height: 40,
+                    height: 42,
                     child: TextField(
                       controller: _searchCtrl,
-                      style: const TextStyle(fontSize: 12.5),
+                      textAlignVertical: TextAlignVertical.center,
+                      style: TextStyle(
+                        fontSize:
+                            MediaQuery.sizeOf(context).width < 360 ? 11.5 : 12.5,
+                      ),
                       decoration: InputDecoration(
                         hintText: s.get('lblSearchByName'),
-                        hintStyle: const TextStyle(fontSize: 12),
-                        isDense: true,
+                        hintStyle: TextStyle(
+                          fontSize: MediaQuery.sizeOf(context).width < 360
+                              ? 11
+                              : 12,
+                        ),
+                        constraints: const BoxConstraints.tightFor(height: 42),
                         fillColor: Colors.white,
                         filled: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                            horizontal: 8, vertical: 0),
                         prefixIcon: InkWell(
                           onTap: () async {
                             final map =
@@ -540,7 +549,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                 Expanded(
                   flex: 5,
                   child: SizedBox(
-                    height: 40,
+                    height: 42,
                     child: DropdownButtonFormField<int>(
                       value: _specialities.any((sp) =>
                               int.tryParse(sp['id']?.toString() ?? '0') ==
@@ -548,16 +557,17 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                           ? _selectedSpecId
                           : 0,
                       isExpanded: true,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize:
+                            MediaQuery.sizeOf(context).width < 360 ? 11 : 12,
                         color: AppColors.black,
                       ),
                       decoration: InputDecoration(
-                        isDense: true,
+                        constraints: const BoxConstraints.tightFor(height: 42),
                         fillColor: Colors.white,
                         filled: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                            horizontal: 10, vertical: 0),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide:

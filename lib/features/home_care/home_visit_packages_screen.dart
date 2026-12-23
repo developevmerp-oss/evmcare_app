@@ -216,6 +216,52 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                 item['cancellation_reason']?.toString() ?? '';
                             final rejectedReason =
                                 item['rejected_reason']?.toString() ?? '';
+                            final hasCancelReason = cancelReason.isNotEmpty &&
+                                cancelReason.toLowerCase() != 'null';
+                            final isRejected = rejected == 1 ||
+                                (cancelReq == 0 && hasCancelReason);
+                            final pkgStatusRaw = item['package_status']
+                                    ?.toString()
+                                    .trim()
+                                    .toLowerCase() ??
+                                '';
+                            final statusRaw = item['status']
+                                    ?.toString()
+                                    .trim()
+                                    .toLowerCase() ??
+                                '';
+                            final visitsStatusRaw = item['home_visits_status']
+                                    ?.toString()
+                                    .trim()
+                                    .toLowerCase() ??
+                                '';
+                            final completedVisits = int.tryParse(
+                                    item['completed_home_visits_count']
+                                            ?.toString() ??
+                                        '0') ??
+                                0;
+                            final assignedVisits = int.tryParse(
+                                    item['assigned_home_visits_count']
+                                            ?.toString() ??
+                                        '0') ??
+                                0;
+                            final pendingVisits = int.tryParse(
+                                    item['pending_home_visits_count']
+                                            ?.toString() ??
+                                        '0') ??
+                                0;
+                            final isCompleted = !isRejected &&
+                                cancelReq == 0 &&
+                                (pkgStatusRaw == '2' ||
+                                    pkgStatusRaw == '3' ||
+                                    pkgStatusRaw == 'completed' ||
+                                    statusRaw == '2' ||
+                                    statusRaw == '3' ||
+                                    statusRaw == 'completed' ||
+                                    visitsStatusRaw == 'completed' ||
+                                    (completedVisits > 0 &&
+                                        pendingVisits == 0 &&
+                                        assignedVisits == 0));
                             final pkgPrice = DateTimeUtils.formatAmount(
                                 item['package_price'] ?? item['price'] ?? 0);
                             final purchasedDate = DateTimeUtils.formatDateOnly(
@@ -226,10 +272,13 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                     ?.toString() ??
                                 '';
 
-                            final showClaim = ((cancelApp == 1 &&
-                                        refundedAmount != 0) ||
-                                    rejected == 1) &&
+                            final showClaim = !isCompleted &&
+                                ((cancelApp == 1 && refundedAmount != 0) ||
+                                    isRejected) &&
                                 paymentStatus == 1;
+                            final claimAmount = refundedAmount > 0
+                                ? DateTimeUtils.formatAmount(refundedAmount)
+                                : pkgPrice;
                             final claimOpen = _openClaimRows.contains(id);
 
                             return EvmCard(
@@ -402,7 +451,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                 ),
                                               ),
                                             )
-                                          else if (rejected == 1)
+                                          else if (isRejected)
                                             Padding(
                                               padding:
                                                   const EdgeInsets.only(top: 8),
@@ -423,15 +472,38 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                           .isNotEmpty &&
                                                       rejectedReason != 'null')
                                                     Text(
-                                                      'Rejected Reason: $rejectedReason',
+                                                      '${s.get('lblRejectedReason')}: $rejectedReason',
+                                                      style: const TextStyle(
+                                                          fontSize: 12),
+                                                    )
+                                                  else if (hasCancelReason)
+                                                    Text(
+                                                      '${s.get('lblRejectedReason')}: $cancelReason',
                                                       style: const TextStyle(
                                                           fontSize: 12),
                                                     ),
                                                 ],
                                               ),
+                                            )
+                                          else if (isCompleted)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 8),
+                                              child: Text(
+                                                s.get('lblPackageCompleted'),
+                                                style: TextStyle(
+                                                  color: AppColors.green,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: MediaQuery.sizeOf(
+                                                                  context)
+                                                              .width <
+                                                          360
+                                                      ? 12.5
+                                                      : 13.5,
+                                                ),
+                                              ),
                                             ),
-                                          if (cancelReason.isNotEmpty &&
-                                              cancelReason != 'null')
+                                          if (!isRejected && hasCancelReason)
                                             Padding(
                                               padding:
                                                   const EdgeInsets.only(top: 4),
@@ -440,6 +512,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                       fontSize: 12)),
                                             ),
                                           if (cancelApp == 1 &&
+                                              !isRejected &&
                                               refundedAmount == 0)
                                             Padding(
                                               padding:
@@ -500,7 +573,29 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                             'cancellation_approval_status':
                                                                 cancelApp,
                                                             'rejected':
-                                                                rejected,
+                                                                isRejected
+                                                                    ? 1
+                                                                    : 0,
+                                                            'is_completed':
+                                                                isCompleted
+                                                                    ? 1
+                                                                    : 0,
+                                                            'rejected_reason':
+                                                                rejectedReason,
+                                                            'cancellation_reason':
+                                                                cancelReason,
+                                                            'refunded_amount':
+                                                                refundedAmount,
+                                                            'payment_status':
+                                                                paymentStatus,
+                                                            'refund_type':
+                                                                refundType,
+                                                            'refund_account_number':
+                                                                refundAcc,
+                                                            'refund_bank_name':
+                                                                item['refund_bank_name']
+                                                                        ?.toString() ??
+                                                                    '',
                                                           },
                                                         ),
                                                       ),
@@ -549,7 +644,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                             const SizedBox(height: 8),
                                             EvmGradientButton(
                                               text:
-                                                  '${s.get('lblClaimRefundCAPS')} (${s.get('lblETB')} $refundedAmount)',
+                                                  '${s.get('lblClaimRefundCAPS')} (${s.get('lblETB')} $claimAmount)',
                                               height: 38,
                                               onPressed: () {
                                                 setState(() {
@@ -568,7 +663,28 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                               children: [
                                                 Expanded(
                                                   child: EvmGradientButton(
-                                                    height: 44,
+                                                    height: MediaQuery.sizeOf(
+                                                                    context)
+                                                                .width <
+                                                            360
+                                                        ? 48
+                                                        : 44,
+                                                    text:
+                                                        '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                    onPressed: () =>
+                                                        _refundToWallet(
+                                                            id, pkgId),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: EvmGradientButton(
+                                                    height: MediaQuery.sizeOf(
+                                                                    context)
+                                                                .width <
+                                                            360
+                                                        ? 48
+                                                        : 44,
                                                     text:
                                                         '${s.get('lblRefundToBank')}\n(${s.get('lblWithin7Days')})',
                                                     onPressed: () async {
@@ -590,17 +706,6 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                             isFirstLoad: true);
                                                       }
                                                     },
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: EvmGradientButton(
-                                                    height: 44,
-                                                    text:
-                                                        '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
-                                                    onPressed: () =>
-                                                        _refundToWallet(
-                                                            id, pkgId),
                                                   ),
                                                 ),
                                               ],

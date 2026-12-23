@@ -52,13 +52,34 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
     }
   }
 
-  Future<void> _downloadDoc(int documentId) async {
+  Future<void> _downloadDoc(Map<String, dynamic> doc) async {
     final s = AppStrings.of(context);
+    final fileName = doc['file_name']?.toString().trim() ?? '';
+    final docId = int.tryParse(
+          (doc['document_id'] ?? doc['id'])?.toString() ?? '0',
+        ) ??
+        0;
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
+      String endpoint = 'api/v1/instituteDocument/viewFileById';
+      Map<String, dynamic> queryParams = {'document_id': docId};
+
+      // API returns file_name formatted as "<userId>_<docType>.<ext>"
+      // e.g. "934_IHV127.jpg" -> downloadFileByID?userId=934&docType=IHV127
+      final dotIdx = fileName.lastIndexOf('.');
+      final stem = dotIdx > 0 ? fileName.substring(0, dotIdx) : fileName;
+      final underscoreIdx = stem.indexOf('_');
+      if (underscoreIdx > 0 && underscoreIdx + 1 < stem.length) {
+        endpoint = 'api/v1/instituteDocument/downloadFileByID';
+        queryParams = {
+          'userId': stem.substring(0, underscoreIdx),
+          'docType': stem.substring(underscoreIdx + 1),
+        };
+      }
+
       final file = await ApiClient.instance.downloadAndDetectFile(
-        'api/v1/instituteDocument/viewFileById',
-        queryParams: {'document_id': documentId},
+        endpoint,
+        queryParams: queryParams,
         baseFileName: '${_visitId}_VisitDocument',
       );
       if (!mounted) return;
@@ -199,37 +220,37 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                       Center(child: Text(s.get('lblNoDocumentsNotesSubmitted')))
                     else
                       ..._docs.map((d) {
-                        final docId =
-                            int.tryParse(d['document_id']?.toString() ?? '0') ??
-                                0;
-                        final fileName = d['file_name']?.toString() ?? 'null';
-                        final canDownload = docId != 0 &&
-                            fileName.isNotEmpty &&
-                            fileName != 'null';
+                        final fileName =
+                            d['file_name']?.toString().trim() ?? '';
+                        final canDownload = fileName.isNotEmpty &&
+                            fileName.toLowerCase() != 'null';
                         final ts = DateTimeUtils.formatDateOnly(
                             d['created_timestamp']?.toString());
+                        final isSmall = MediaQuery.sizeOf(context).width < 360;
                         return EvmCard(
                           margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
+                          padding: EdgeInsets.all(isSmall ? 12 : 14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  Image.asset(
-                                    'assets/images/pdf.png',
-                                    width: 34,
-                                    height: 34,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.picture_as_pdf,
-                                      size: 32,
-                                      color: AppColors.red,
+                                  if (canDownload) ...[
+                                    Image.asset(
+                                      'assets/images/pdf.png',
+                                      width: isSmall ? 30 : 34,
+                                      height: isSmall ? 30 : 34,
+                                      errorBuilder: (_, __, ___) => Icon(
+                                        Icons.picture_as_pdf,
+                                        size: isSmall ? 28 : 32,
+                                        color: AppColors.red,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  const DashedDividerVertical(height: 44),
-                                  const SizedBox(width: 10),
+                                    const SizedBox(width: 10),
+                                    const DashedDividerVertical(height: 44),
+                                    const SizedBox(width: 10),
+                                  ],
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -237,44 +258,79 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                                       children: [
                                         Text(
                                           d['title']?.toString() ?? '',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: 'Montserrat',
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 14,
+                                            fontSize: isSmall ? 13.5 : 14,
                                             color: AppColors.blue,
                                           ),
                                         ),
                                         if ((d['description']?.toString() ?? '')
-                                            .isNotEmpty)
+                                                .isNotEmpty &&
+                                            d['description'].toString() !=
+                                                'null')
                                           Text(
                                             d['description']?.toString() ?? '',
-                                            style: const TextStyle(
-                                              fontSize: 12,
+                                            style: TextStyle(
+                                              fontSize: isSmall ? 11.5 : 12,
                                               color: AppColors.greyDark,
                                             ),
                                           ),
                                       ],
                                     ),
                                   ),
-                                  if (canDownload)
-                                    IconButton(
-                                      icon: Image.asset(
-                                        'assets/images/link_view.png',
-                                        width: 24,
-                                        height: 24,
-                                        errorBuilder: (_, __, ___) => const Icon(
-                                            Icons.download,
-                                            color: AppColors.blue),
+                                  if (canDownload) ...[
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      onTap: () => _downloadDoc(d),
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: isSmall ? 10 : 12,
+                                          vertical: 7,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              AppColors.darkBlue,
+                                              AppColors.lightBlue,
+                                            ],
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.download_rounded,
+                                              size: 16,
+                                              color: Colors.white,
+                                            ),
+                                            if (!isSmall) ...[
+                                              const SizedBox(width: 4),
+                                              const Text(
+                                                'Download',
+                                                style: TextStyle(
+                                                  fontFamily: 'Montserrat',
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
                                       ),
-                                      onPressed: () => _downloadDoc(docId),
                                     ),
+                                  ],
                                 ],
                               ),
                               const DashedDividerHorizontal(marginVertical: 8),
                               Text(
                                 '${s.get('lblBy')} ${d['provider_type_initial'] ?? ''} ${d['provider_name'] ?? ''} | $ts',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  fontSize: isSmall ? 11 : 11.5,
                                   color: AppColors.lightBlue,
                                   fontWeight: FontWeight.w600,
                                 ),

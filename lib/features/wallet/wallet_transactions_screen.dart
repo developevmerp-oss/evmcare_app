@@ -26,6 +26,8 @@ class WalletTransactionsScreen extends StatefulWidget {
 class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _txs = [];
+  Map<int, Map<String, dynamic>> _pkgBookingsById = {};
+  final Map<int, String> _instituteNamesById = {};
   bool _loading = true;
 
   @override
@@ -43,16 +45,37 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   Future<void> _loadTxs() async {
     setState(() => _loading = true);
     try {
-      final res = await ApiClient.instance.post(
-        ApiEndpoints.walletTransactionsList,
-        body: {'wallet_id': widget.walletId},
-      );
+      final results = await Future.wait<dynamic>([
+        ApiClient.instance.post(
+          ApiEndpoints.walletTransactionsList,
+          body: {'wallet_id': widget.walletId},
+        ),
+        ApiClient.instance
+            .post(
+              ApiEndpoints.homeVisitPackageList,
+              body: {'patient_id': widget.patientId},
+            )
+            .catchError((_) => null),
+      ]);
       if (!mounted) return;
+      final res = results[0];
+      final pkgRes = results[1];
       final list = res is List
           ? res.map((e) => Map<String, dynamic>.from(e as Map)).toList()
           : <Map<String, dynamic>>[];
+      final pkgMap = <int, Map<String, dynamic>>{};
+      if (pkgRes is Map && pkgRes['obj'] is List) {
+        for (final item in pkgRes['obj'] as List) {
+          if (item is Map) {
+            final m = Map<String, dynamic>.from(item);
+            final id = int.tryParse(m['id']?.toString() ?? '0') ?? 0;
+            if (id > 0) pkgMap[id] = m;
+          }
+        }
+      }
       setState(() {
         _txs = list;
+        _pkgBookingsById = pkgMap;
         _loading = false;
       });
     } catch (_) {
@@ -70,61 +93,264 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
     }
   }
 
-  void _showInfoDialog(Map<String, dynamic> tx) {
+  String? _cleanStr(dynamic v) {
+    final str = v?.toString().trim() ?? '';
+    if (str.isEmpty || str.toLowerCase() == 'null') return null;
+    return str;
+  }
+
+  Future<String?> _resolveInstituteName(int providerId) async {
+    if (providerId <= 0) return null;
+    if (_instituteNamesById.containsKey(providerId)) {
+      return _instituteNamesById[providerId];
+    }
+    try {
+      final res = await ApiClient.instance.post(
+        ApiEndpoints.homeCareDetails,
+        body: {'id': providerId},
+      );
+      if (res is Map && res['obj'] is Map) {
+        final obj = res['obj'] as Map;
+        final name = _cleanStr(obj['institute_name']) ??
+            _cleanStr(obj['display_name']) ??
+            _cleanStr(obj['name']);
+        if (name != null) {
+          _instituteNamesById[providerId] = name;
+          return name;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _showInfoDialog(Map<String, dynamic> tx) async {
     final s = AppStrings.of(context);
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+
     final type = int.tryParse(tx['type']?.toString() ?? '0') ?? 0;
     final pType = int.tryParse(tx['provider_type']?.toString() ?? '0') ?? 0;
-    final slotBookingId =
-        int.tryParse(tx['slot_booking_id']?.toString() ?? '0') ?? 0;
+    final providerId = int.tryParse(tx['provider_id']?.toString() ?? '0') ?? 0;
     final memId =
         int.tryParse(tx['membership_plan_purchased_id']?.toString() ?? '0') ??
             0;
-    final slotDatetime = tx['slot_datetime']?.toString() ?? '';
-    final providerInfo = tx['provider_info']?.toString() ?? '';
+    final isCredit = type == 1 || type == 3;
+    final amt = DateTimeUtils.formatAmount(tx['amount']);
 
-    String dateLabel;
-    if (type == 2 &&
-        slotBookingId != 0 &&
-        (slotDatetime == 'null' || slotDatetime.isEmpty)) {
-      dateLabel = DateTimeUtils.addThreeHoursFormatted(
-          tx['created_timestamp']?.toString());
-    } else {
-      dateLabel = DateTimeUtils.utcToEatFormatted(slotDatetime);
+    final providerInfo = _cleanStr(tx['provider_info']);
+    final membershipTitle = _cleanStr(tx['membership_plan_purchased_title']);
+    final txName = _cleanStr(tx['name']);
+
+    final pkg = memId > 0 ? _pkgBookingsById[memId] : null;
+    final pkgName = pkg != null
+        ? (_cleanStr(pkg['display_name']) ?? _cleanStr(pkg['name']))
+        : null;
+    var instituteName =
+        pkg != null ? _cleanStr(pkg['institute_name']) : null;
+    if (instituteName == null && providerInfo == null && pType == 6 && providerId > 0) {
+      instituteName = await _resolveInstituteName(providerId);
+      if (!mounted) return;
     }
 
-    String msg = '';
-    if (type == 1) {
-      if (pType == 6) {
-        msg = '${s.get('lblRefundForHomecarePackage')}\n$providerInfo';
-      } else {
-        msg = '$providerInfo\n$dateLabel';
-      }
-    } else if (type == 2 && slotBookingId != 0) {
-      if (pType == 6) {
-        msg = '${s.get('lblCreditUsedForHomecarePackage')}\n$providerInfo';
-      } else if (slotDatetime == 'null' || slotDatetime.isEmpty) {
-        msg =
-            '${s.get('lblCreditUsedForInstantConsultation')} - $dateLabel';
-      } else {
-        msg = '$providerInfo\n$dateLabel';
-      }
-    } else if (type == 2 && memId != 0) {
-      if (pType == 6) {
-        msg = '${s.get('lblCreditUsedForHomecarePackage')} $providerInfo';
-      } else {
-        msg =
-            '${s.get('txtTransactionType2Alt2')}${tx['membership_plan_purchased_title'] ?? ''}';
-      }
-    }
+    final actionLabel = type == 1
+        ? (pType == 6
+            ? s.get('lblHomecarePackageRefund')
+            : s.get('lblAppointmentRefunds'))
+        : type == 2
+            ? s.get('lblCreditUsed')
+            : type == 3
+                ? s.get('lblWalletPopUp')
+                : s.get('lblWalletTransactions');
+
+    final primaryName = providerInfo ??
+        pkgName ??
+        membershipTitle ??
+        instituteName ??
+        txName ??
+        actionLabel;
+
+    final secondarySubtitle = (pkgName != null &&
+            instituteName != null &&
+            primaryName != instituteName)
+        ? instituteName
+        : null;
+
+    final createdTs = _cleanStr(tx['created_timestamp']);
+    final slotDatetime = _cleanStr(tx['slot_datetime']);
+    final actionTimestamp = createdTs != null
+        ? DateTimeUtils.addThreeHoursFormatted(createdTs)
+        : '';
+    final slotTimestamp = slotDatetime != null
+        ? DateTimeUtils.utcToEatFormatted(slotDatetime)
+        : '';
+    final actionTimeLabel = type == 1
+        ? 'Refund Time'
+        : type == 2
+            ? 'Debit Time'
+            : type == 3
+                ? 'Credit Time'
+                : 'Transaction Time';
+    final actionTimeIcon =
+        type == 1 ? Icons.replay_rounded : Icons.access_time_rounded;
 
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: Text(msg.trim()),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: EdgeInsets.fromLTRB(
+          isSmall ? 18 : 22,
+          isSmall ? 18 : 22,
+          isSmall ? 18 : 22,
+          8,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              primaryName,
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: isSmall ? 14 : 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.blue,
+              ),
+            ),
+            if (secondarySubtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                secondarySubtitle,
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: isSmall ? 12.5 : 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.lightBlue,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    actionLabel,
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: isSmall ? 12 : 12.5,
+                      color: AppColors.greyDark,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '$amt ${isCredit ? 'Cr' : 'Dr'}',
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: isSmall ? 13 : 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: isCredit ? AppColors.green : AppColors.red,
+                  ),
+                ),
+              ],
+            ),
+            if (slotTimestamp.isNotEmpty && slotTimestamp != actionTimestamp) ...[
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.event_available_outlined,
+                      size: isSmall ? 15 : 16,
+                      color: AppColors.lightBlue,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Appointment Time',
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 11 : 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          slotTimestamp,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 12 : 12.5,
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (actionTimestamp.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      actionTimeIcon,
+                      size: isSmall ? 15 : 16,
+                      color: AppColors.lightBlue,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          actionTimeLabel,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 11 : 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          actionTimestamp,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 12 : 12.5,
+                            color: AppColors.greyDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(s.get('lblOk')),
+            child: Text(
+              s.get('lblOk'),
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontWeight: FontWeight.w600,
+                fontSize: isSmall ? 13 : 14,
+                color: AppColors.blue,
+              ),
+            ),
           ),
         ],
       ),

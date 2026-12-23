@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +30,7 @@ class NotificationService {
 
   static const String channelId = 'evmcare_high_channel';
   static const String joinActionId = 'join_call';
+  static const String _iosJoinCategoryId = 'evmcare_join_category';
   static const String _pendingAlertPrefsKey = 'pending_alert_popup_payload';
   static const String _lastDedupSigKey = 'last_fcm_dedup_sig';
   static const String _lastDedupTsKey = 'last_fcm_dedup_ts';
@@ -209,12 +211,36 @@ class NotificationService {
     try {
       await Firebase.initializeApp();
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
       const androidInit =
           AndroidInitializationSettings('ic_baseline_notifications_24');
-      const darwinInit = DarwinInitializationSettings();
+      final darwinInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+        notificationCategories: <DarwinNotificationCategory>[
+          DarwinNotificationCategory(
+            _iosJoinCategoryId,
+            actions: <DarwinNotificationAction>[
+              DarwinNotificationAction.plain(
+                joinActionId,
+                joinButtonLabel(AppPreferences.instance.preferredLanguageCode),
+                options: <DarwinNotificationActionOption>{
+                  DarwinNotificationActionOption.foreground,
+                },
+              ),
+            ],
+          ),
+        ],
+      );
       await _localNotifications.initialize(
-        const InitializationSettings(android: androidInit, iOS: darwinInit),
+        InitializationSettings(android: androidInit, iOS: darwinInit),
         onDidReceiveNotificationResponse: (details) async {
           await AppPreferences.instance.reload();
           Map<String, dynamic> dataMap = {};
@@ -311,6 +337,16 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
+    } catch (_) {}
+    try {
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin>()
+          ?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
     } catch (_) {}
     try {
       await FirebaseMessaging.instance.requestPermission(
@@ -545,16 +581,133 @@ class NotificationService {
     }
   }
 
+  static bool isHomeCareNotification({
+    String type = '',
+    String title = '',
+    String body = '',
+    Map<String, dynamic>? data,
+  }) {
+    final t = type.trim().toLowerCase();
+    if (t.startsWith('hv:') ||
+        t.startsWith('hc:') ||
+        t.startsWith('ihv:') ||
+        t.startsWith('ihc:') ||
+        t.startsWith('hca:') ||
+        t.startsWith('ha:') ||
+        t.startsWith('hp:') ||
+        t.contains('home') ||
+        t.contains('ihv')) {
+      return true;
+    }
+    final combined = '$title $body'.toLowerCase();
+    if (combined.contains('home care') ||
+        combined.contains('home-care') ||
+        combined.contains('homecare') ||
+        combined.contains('home visit') ||
+        combined.contains('home-visit') ||
+        combined.contains('visit scheduled') ||
+        combined.contains('visit confirmed') ||
+        combined.contains('visit cancelled') ||
+        combined.contains('visit completed') ||
+        combined.contains('visit missed')) {
+      return true;
+    }
+    if (data != null && data.isNotEmpty) {
+      final rawData = data.toString().toLowerCase();
+      if (rawData.contains('home_visit') ||
+          rawData.contains('home_care') ||
+          rawData.contains('homecare') ||
+          rawData.contains('homevisit') ||
+          rawData.contains('institute_home_visit') ||
+          rawData.contains('institute_package')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static String formatNotificationText(
+    String text, {
+    String type = '',
+    String contextText = '',
+    Map<String, dynamic>? data,
+  }) {
+    if (text.isEmpty) return text;
+    if (isHomeCareNotification(
+      type: type,
+      title: text,
+      body: contextText,
+      data: data,
+    )) {
+      return text.replaceAll(RegExp(r'\bfaq\b', caseSensitive: false), 'FAQ');
+    }
+    return DateTimeUtils.shiftNotificationTextUtcToEat(text);
+  }
+
+  static void _logFcmNotification({
+    required String source,
+    required RemoteMessage message,
+    required String type,
+    required String rawTitle,
+    required String rawBody,
+    required String displayTitle,
+    required String displayBody,
+    required bool isHomeCare,
+  }) {
+    if (kReleaseMode) return;
+    final buf = StringBuffer()
+      ..writeln('================ FCM NOTIFICATION ($source) ================')
+      ..writeln('MessageId: ${message.messageId ?? ''}')
+      ..writeln('Type: $type')
+      ..writeln('isHomeCare: $isHomeCare')
+      ..writeln('Notification.title: ${message.notification?.title}')
+      ..writeln('Notification.body: ${message.notification?.body}')
+      ..writeln('RawData: ${jsonEncode(message.data)}')
+      ..writeln('RawTitle: $rawTitle')
+      ..writeln('RawBody: $rawBody')
+      ..writeln('FinalTitle: $displayTitle')
+      ..writeln('FinalBody: $displayBody')
+      ..writeln('===============================================================');
+    debugPrint(buf.toString());
+  }
+
   static Future<void> _persistAndNotifyFromBackground(RemoteMessage message) async {
     final data = message.data;
     final type = data['type']?.toString() ?? '';
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
     final rawBody = data['msg']?.toString() ?? message.notification?.body ?? '';
-    final displayTitle = DateTimeUtils.shiftNotificationTextUtcToEat(
-      title.isEmpty ? 'You have a new notification.' : title,
+    final effectiveTitle =
+        title.isEmpty ? 'You have a new notification.' : title;
+    final isHomeCare = isHomeCareNotification(
+      type: type,
+      title: effectiveTitle,
+      body: rawBody,
+      data: data,
     );
-    final body = DateTimeUtils.shiftNotificationTextUtcToEat(rawBody);
+    final displayTitle = formatNotificationText(
+      effectiveTitle,
+      type: type,
+      contextText: rawBody,
+      data: data,
+    );
+    final body = formatNotificationText(
+      rawBody,
+      type: type,
+      contextText: effectiveTitle,
+      data: data,
+    );
+
+    _logFcmNotification(
+      source: 'BACKGROUND',
+      message: message,
+      type: type,
+      rawTitle: effectiveTitle,
+      rawBody: rawBody,
+      displayTitle: displayTitle,
+      displayBody: body,
+      isHomeCare: isHomeCare,
+    );
 
     await AppPreferences.instance.reload();
     if (_isDuplicatePush(message, displayTitle, body)) return;
@@ -586,8 +739,13 @@ class NotificationService {
       final plugin = FlutterLocalNotificationsPlugin();
       const androidInit =
           AndroidInitializationSettings('ic_baseline_notifications_24');
+      const darwinInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
       await plugin.initialize(
-        const InitializationSettings(android: androidInit),
+        const InitializationSettings(android: androidInit, iOS: darwinInit),
       );
       final channel = AndroidNotificationChannel(
         channelId,
@@ -610,6 +768,13 @@ class NotificationService {
             title: displayTitle,
             body: body,
             type: type,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+            categoryIdentifier:
+                isJoinedNotificationType(type) ? _iosJoinCategoryId : null,
           ),
         ),
         payload: jsonEncode(data),
@@ -642,11 +807,19 @@ class NotificationService {
       final decoded = jsonDecode(data['data']?.toString() ?? '{}');
       if (decoded is Map<String, dynamic>) dataObj = decoded;
     } catch (_) {}
-    final title = DateTimeUtils.shiftNotificationTextUtcToEat(
-      data['title']?.toString() ?? 'You have a new notification.',
+    final rawTitle = data['title']?.toString() ?? 'You have a new notification.';
+    final rawMsg = data['msg']?.toString() ?? '';
+    final title = formatNotificationText(
+      rawTitle,
+      type: 'Alert',
+      contextText: rawMsg,
+      data: data,
     );
-    final body = DateTimeUtils.shiftNotificationTextUtcToEat(
-      data['msg']?.toString() ?? '',
+    final body = formatNotificationText(
+      rawMsg,
+      type: 'Alert',
+      contextText: rawTitle,
+      data: data,
     );
     final webLink = dataObj['web_link']?.toString() ?? '';
     final createdTs = dataObj['created_timestamp']?.toString() ?? '';
@@ -681,10 +854,37 @@ class NotificationService {
     var title = data['title']?.toString() ?? message.notification?.title ?? '';
     if (title.isEmpty) title = getDialogTitle(type);
     final rawBody = data['msg']?.toString() ?? message.notification?.body ?? '';
-    final displayTitle = DateTimeUtils.shiftNotificationTextUtcToEat(
-      title.isEmpty ? 'You have a new notification.' : title,
+    final effectiveTitle =
+        title.isEmpty ? 'You have a new notification.' : title;
+    final isHomeCare = isHomeCareNotification(
+      type: type,
+      title: effectiveTitle,
+      body: rawBody,
+      data: data,
     );
-    final body = DateTimeUtils.shiftNotificationTextUtcToEat(rawBody);
+    final displayTitle = formatNotificationText(
+      effectiveTitle,
+      type: type,
+      contextText: rawBody,
+      data: data,
+    );
+    final body = formatNotificationText(
+      rawBody,
+      type: type,
+      contextText: effectiveTitle,
+      data: data,
+    );
+
+    _logFcmNotification(
+      source: 'FOREGROUND',
+      message: message,
+      type: type,
+      rawTitle: effectiveTitle,
+      rawBody: rawBody,
+      displayTitle: displayTitle,
+      displayBody: body,
+      isHomeCare: isHomeCare,
+    );
 
     if (_isDuplicatePush(message, displayTitle, body)) return;
 
@@ -763,15 +963,19 @@ class NotificationService {
     String? payload,
     String type = '',
   }) async {
-    final eatTitle = DateTimeUtils.shiftNotificationTextUtcToEat(title);
-    final eatBody = DateTimeUtils.shiftNotificationTextUtcToEat(body);
     await _localNotifications.show(
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      eatTitle,
-      eatBody,
+      title,
+      body,
       NotificationDetails(
-        android: _buildAndroidDetails(title: eatTitle, body: eatBody, type: type),
-        iOS: const DarwinNotificationDetails(),
+        android: _buildAndroidDetails(title: title, body: body, type: type),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+          categoryIdentifier:
+              isJoinedNotificationType(type) ? _iosJoinCategoryId : null,
+        ),
       ),
       payload: payload,
     );
@@ -798,8 +1002,8 @@ class NotificationService {
       urgencyText = 'HIGH';
     }
 
-    final eatTitle = DateTimeUtils.shiftNotificationTextUtcToEat(title);
-    final eatMessage = DateTimeUtils.shiftNotificationTextUtcToEat(message);
+    final eatTitle = title.replaceAll(RegExp(r'\bfaq\b', caseSensitive: false), 'FAQ');
+    final eatMessage = message.replaceAll(RegExp(r'\bfaq\b', caseSensitive: false), 'FAQ');
     final formattedDate = int.tryParse(createdTimestamp) != null
         ? DateTimeUtils.epochMillisToNairobi(createdTimestamp)
         : DateTimeUtils.addThreeHoursFormatted(createdTimestamp);

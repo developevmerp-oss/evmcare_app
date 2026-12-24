@@ -28,6 +28,7 @@ class _PurchasedPlanDetailsScreenState
     extends State<PurchasedPlanDetailsScreen> {
   List<Map<String, dynamic>> _labTests = [];
   List<Map<String, dynamic>> _imagingTests = [];
+  bool _loading = true;
   final Map<int, String> _selectedLab = {};
   final Map<int, String> _selectedImaging = {};
 
@@ -80,7 +81,10 @@ class _PurchasedPlanDetailsScreenState
               .toList();
         }
       });
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _loadCities(int regionId, {required bool isImaging}) async {
@@ -246,7 +250,16 @@ class _PurchasedPlanDetailsScreenState
                         ],
                       ),
                     ),
-                    if (_labTests.isNotEmpty) ...[
+                    if (_loading) ...[
+                      const SizedBox(height: 12),
+                      EvmShimmerList(
+                        count: 3,
+                        height: MediaQuery.sizeOf(context).width < 360
+                            ? 84
+                            : 96,
+                      ),
+                    ],
+                    if (!_loading && _labTests.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _buildTestSection(
                         title: s.get('lblLabTestIncluded'),

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
@@ -40,6 +42,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   DateTime? _waitingEndAt;
   int _remainingSeconds = 0;
   bool _loadingNext = true;
+  bool _loadingPharmacy = true;
+  bool _loadingMembership = true;
 
   void _onProfileSynced() {
     if (mounted) setState(() {});
@@ -50,11 +54,52 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ProfileSyncService.instance.version.addListener(_onProfileSynced);
+    _hydrateCachedDashboardData();
     _clearFilterPrefs();
     _refreshAll();
     _autoRefreshTimer = Timer.periodic(const Duration(minutes: 6), (_) {
       if (mounted) _refreshAll();
     });
+  }
+
+  void _hydrateCachedDashboardData() {
+    final pid = AppPreferences.instance.id;
+    if (pid <= 0) return;
+
+    final rawPharm = AppPreferences.instance.getString('cached_pref_pharmacy_$pid');
+    if (rawPharm.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawPharm);
+        if (decoded is Map && decoded.isNotEmpty) {
+          _preferredPharmacy = Map<String, dynamic>.from(decoded);
+          _loadingPharmacy = false;
+        }
+      } catch (_) {}
+    }
+
+    final rawMem = AppPreferences.instance.getString('cached_latest_membership_$pid');
+    if (rawMem.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawMem);
+        if (decoded is Map && decoded.isNotEmpty) {
+          _latestMembership = Map<String, dynamic>.from(decoded);
+          _loadingMembership = false;
+        }
+      } catch (_) {}
+    }
+
+    final rawWallets = AppPreferences.instance.getString('cached_wallets_$pid');
+    if (rawWallets.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawWallets);
+        if (decoded is List) {
+          _wallets = decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
   }
 
   Future<void> _clearFilterPrefs() async {
@@ -153,6 +198,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _loadPreferredPharmacy() async {
+    final pid = AppPreferences.instance.id;
+    if (_preferredPharmacy == null && mounted) {
+      setState(() => _loadingPharmacy = true);
+    }
     try {
       final res = await ApiClient.instance.post(
         ApiEndpoints.pharmacyPreferred,
@@ -160,17 +209,34 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
       if (!mounted) return;
       if (res is Map && res.isNotEmpty) {
-        setState(
-            () => _preferredPharmacy = Map<String, dynamic>.from(res));
+        final map = Map<String, dynamic>.from(res);
+        setState(() => _preferredPharmacy = map);
+        if (pid > 0) {
+          await AppPreferences.instance.setString(
+            'cached_pref_pharmacy_$pid',
+            jsonEncode(map),
+          );
+        }
       } else {
         setState(() => _preferredPharmacy = null);
+        if (pid > 0) {
+          await AppPreferences.instance.remove('cached_pref_pharmacy_$pid');
+        }
       }
     } catch (_) {
-      if (mounted) setState(() => _preferredPharmacy = null);
+      if (mounted && _preferredPharmacy == null) {
+        setState(() => _preferredPharmacy = null);
+      }
+    } finally {
+      if (mounted) setState(() => _loadingPharmacy = false);
     }
   }
 
   Future<void> _loadLatestMembership() async {
+    final pid = AppPreferences.instance.id;
+    if (_latestMembership == null && mounted) {
+      setState(() => _loadingMembership = true);
+    }
     try {
       final res = await ApiClient.instance.post(
         ApiEndpoints.membershipPurchased,
@@ -178,28 +244,62 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
       if (!mounted) return;
       if (res is Map && res.isNotEmpty) {
-        setState(
-            () => _latestMembership = Map<String, dynamic>.from(res));
+        final map = Map<String, dynamic>.from(res);
+        setState(() => _latestMembership = map);
+        if (pid > 0) {
+          await AppPreferences.instance.setString(
+            'cached_latest_membership_$pid',
+            jsonEncode(map),
+          );
+        }
       } else {
         setState(() => _latestMembership = null);
+        if (pid > 0) {
+          await AppPreferences.instance.remove('cached_latest_membership_$pid');
+        }
       }
     } catch (_) {
-      if (mounted) setState(() => _latestMembership = null);
+      if (mounted && _latestMembership == null) {
+        setState(() => _latestMembership = null);
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMembership = false);
     }
   }
 
+  Widget _buildDashboardCardShimmer(BuildContext context, {double height = 115}) {
+    return Shimmer.fromColors(
+      baseColor: AppColors.greyShimmer,
+      highlightColor: Colors.white,
+      child: Container(
+        height: height,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AppColors.greyShimmer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadWallets() async {
+    final pid = AppPreferences.instance.id;
     try {
       final res = await ApiClient.instance.post(
         ApiEndpoints.walletListFilter,
-        body: {'patient_id': AppPreferences.instance.id},
+        body: {'patient_id': pid},
       );
       if (!mounted) return;
       if (res is List) {
-        setState(() {
-          _wallets =
-              res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        });
+        final list =
+            res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        setState(() => _wallets = list);
+        if (pid > 0) {
+          await AppPreferences.instance.setString(
+            'cached_wallets_$pid',
+            jsonEncode(list),
+          );
+        }
       }
     } catch (_) {}
   }
@@ -1062,7 +1162,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   const SizedBox(height: 15),
                   // Preferred Pharmacy Card
-                  if (_preferredPharmacy == null)
+                  if (_loadingPharmacy && _preferredPharmacy == null)
+                    _buildDashboardCardShimmer(
+                      context,
+                      height: MediaQuery.sizeOf(context).width < 360 ? 110 : 120,
+                    )
+                  else if (_preferredPharmacy == null)
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () =>
@@ -1308,7 +1413,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   const SizedBox(height: 15),
                   // Your Healthcare Plan Card
-                  if (_latestMembership == null)
+                  if (_loadingMembership && _latestMembership == null)
+                    _buildDashboardCardShimmer(
+                      context,
+                      height: MediaQuery.sizeOf(context).width < 360 ? 110 : 120,
+                    )
+                  else if (_latestMembership == null)
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () => widget.onNavigateDestination(

@@ -125,17 +125,78 @@ class _HomeVisitPackageDetailsScreenState
   Future<void> _fetchDocs() async {
     if (mounted) setState(() => _loadingDocs = true);
     try {
-      final res = await ApiClient.instance.post(
-        ApiEndpoints.homeVisitPackageDocList,
-        body: {'institute_package_bookings_id': _listId},
-      );
-      if (mounted && res is Map && res['obj'] is List) {
-        setState(() {
-          _docs = (res['obj'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        });
+      if (!_visitsLoadedOnce && !_loadingVisits) {
+        await _fetchVisits();
       }
+      final visitIds = _visits
+          .map((v) => int.tryParse(v['id']?.toString() ?? '0') ?? 0)
+          .where((id) => id > 0)
+          .toSet()
+          .toList();
+
+      final futures = <Future<({bool isNote, dynamic res})>>[
+        ApiClient.instance
+            .post(
+              ApiEndpoints.homeVisitPackageDocList,
+              body: {'institute_package_bookings_id': _listId},
+            )
+            .then((r) => (isNote: false, res: r))
+            .catchError((_) => (isNote: false, res: null)),
+        ApiClient.instance
+            .post(
+              ApiEndpoints.homeVisitPackageNoteList,
+              body: {'institute_package_bookings_id': _listId},
+            )
+            .then((r) => (isNote: true, res: r))
+            .catchError((_) => (isNote: true, res: null)),
+        for (final vid in visitIds) ...[
+          ApiClient.instance
+              .post(
+                ApiEndpoints.homeVisitPackageDocList,
+                body: {'institute_home_visit_id': vid},
+              )
+              .then((r) => (isNote: false, res: r))
+              .catchError((_) => (isNote: false, res: null)),
+          ApiClient.instance
+              .post(
+                ApiEndpoints.homeVisitPackageNoteList,
+                body: {'institute_home_visit_id': vid},
+              )
+              .then((r) => (isNote: true, res: r))
+              .catchError((_) => (isNote: true, res: null)),
+        ],
+      ];
+
+      final responses = await Future.wait(futures);
+      if (!mounted) return;
+
+      final merged = <String, Map<String, dynamic>>{};
+      for (final entry in responses) {
+        final res = entry.res;
+        if (res is Map && res['obj'] is List) {
+          for (final item in res['obj'] as List) {
+            if (item is Map) {
+              final m = Map<String, dynamic>.from(item);
+              final itemId = m['id']?.toString() ?? '';
+              final key = itemId.isNotEmpty
+                  ? '${entry.isNote ? 'note' : 'doc'}:$itemId'
+                  : '${entry.isNote ? 'note' : 'doc'}:${m['title']}|${m['file_name']}|${m['created_timestamp']}';
+              merged[key] = m;
+            }
+          }
+        }
+      }
+
+      final sorted = merged.values.toList()
+        ..sort((a, b) {
+          final aId = int.tryParse(a['id']?.toString() ?? '0') ?? 0;
+          final bId = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
+          return bId.compareTo(aId);
+        });
+
+      setState(() {
+        _docs = sorted;
+      });
     } catch (_) {
     } finally {
       if (mounted) {

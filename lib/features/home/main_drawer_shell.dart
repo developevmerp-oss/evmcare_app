@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -127,7 +129,8 @@ class _MainDrawerShellState extends State<MainDrawerShell>
     showGeneralDialog<void>(
       context: targetContext,
       barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(targetContext).modalBarrierDismissLabel,
+      barrierLabel: MaterialLocalizations.of(targetContext)
+          .modalBarrierDismissLabel,
       barrierColor: Colors.black54,
       transitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (dialogCtx, animation, secondaryAnimation) {
@@ -177,8 +180,9 @@ class _MainDrawerShellState extends State<MainDrawerShell>
     } else if (destination == 'ProfessionalAppointmentList' &&
         args != null &&
         args.containsKey('show_family_bookings')) {
-      AppPreferences.instance
-          .setShowFamilyBookings(args['show_family_bookings'].toString());
+      AppPreferences.instance.setShowFamilyBookings(
+        args['show_family_bookings'].toString(),
+      );
     }
     setState(() {
       _currentRoute = destination;
@@ -274,8 +278,10 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       case 'ProfessionalList':
         return ProviderListScreen(
           providerType: 4,
-          videoOrPersonSelected: int.tryParse(
-                  _currentArgs?['videoOrPersonSelected']?.toString() ?? '0') ??
+          videoOrPersonSelected:
+              int.tryParse(
+                _currentArgs?['videoOrPersonSelected']?.toString() ?? '0',
+              ) ??
               0,
           onMenuPressed: _openDrawer,
           onNavigateDestination: _navigate,
@@ -295,15 +301,18 @@ class _MainDrawerShellState extends State<MainDrawerShell>
           selectedValues: (_currentArgs?['selectedValuesList'] as List?)
               ?.map((e) => e.toString())
               .toList(),
-          purchasedPlanLabId: int.tryParse(
-                  _currentArgs?['purchasedPlanLabId']?.toString() ?? '0') ??
+          purchasedPlanLabId:
+              int.tryParse(
+                _currentArgs?['purchasedPlanLabId']?.toString() ?? '0',
+              ) ??
               0,
-          membershipPlanId: int.tryParse(
-                  _currentArgs?['membership_plan_id']?.toString() ?? '0') ??
+          membershipPlanId:
+              int.tryParse(
+                _currentArgs?['membership_plan_id']?.toString() ?? '0',
+              ) ??
               0,
           isFromPurchasedPlan: _currentArgs?['isFromPurchasedPlan'] == true,
-          fromAppointmentDetail:
-              _currentArgs?['fromAppointmentDetail'] == true,
+          fromAppointmentDetail: _currentArgs?['fromAppointmentDetail'] == true,
           onMenuPressed: _openDrawer,
           onBack: () => _navigate('DashboardNew'),
           onNavigateDestination: _navigate,
@@ -323,15 +332,18 @@ class _MainDrawerShellState extends State<MainDrawerShell>
           selectedValues: (_currentArgs?['selectedValuesList'] as List?)
               ?.map((e) => e.toString())
               .toList(),
-          purchasedPlanLabId: int.tryParse(
-                  _currentArgs?['purchasedPlanLabId']?.toString() ?? '0') ??
+          purchasedPlanLabId:
+              int.tryParse(
+                _currentArgs?['purchasedPlanLabId']?.toString() ?? '0',
+              ) ??
               0,
-          membershipPlanId: int.tryParse(
-                  _currentArgs?['membership_plan_id']?.toString() ?? '0') ??
+          membershipPlanId:
+              int.tryParse(
+                _currentArgs?['membership_plan_id']?.toString() ?? '0',
+              ) ??
               0,
           isFromPurchasedPlan: _currentArgs?['isFromPurchasedPlan'] == true,
-          fromAppointmentDetail:
-              _currentArgs?['fromAppointmentDetail'] == true,
+          fromAppointmentDetail: _currentArgs?['fromAppointmentDetail'] == true,
           onMenuPressed: _openDrawer,
           onBack: () => _navigate('DashboardNew'),
           onNavigateDestination: _navigate,
@@ -531,83 +543,194 @@ class _MainDrawerShellState extends State<MainDrawerShell>
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      _drawerItem(drawerContext, 'assets/images/ic_dashboard.png',
-                          Icons.dashboard, s.get('lblDashboard'), 'DashboardNew'),
-                      _drawerItem(drawerContext, 'assets/images/ic_calendar.png',
-                          Icons.flash_on, s.get('InstantAppointments'),
-                          'InstantConsultation'),
                       _drawerItem(
-                          drawerContext,
-                          null,
-                          Icons.medical_services,
-                          s.get('lblProfessionalAppointments'),
-                          'ProfessionalAppointmentList',
-                          onTapOverride: () {
-                        AppPreferences.instance.setShowFamilyBookings('0');
-                        Navigator.of(drawerContext).pop();
-                        _navigate('ProfessionalAppointmentList');
-                      }),
-                      _drawerItem(drawerContext, null, Icons.biotech,
-                          s.get('InstituteAppointment'), 'InstituteAppointmentList'),
-                      _drawerItem(drawerContext, 'assets/images/ic_stethoscope.png',
-                          Icons.search, s.get('lblSearchProfessionals'),
-                          'ProfessionalList'),
-                      _drawerItem(drawerContext, null, Icons.science,
-                          s.get('lblDashboardLaboratoryCenters'), 'LaboratoryFilter'),
-                      _drawerItem(drawerContext, null, Icons.medical_information,
-                          s.get('lblDashboardImagingCenters'), 'ImagineCenterFilter'),
-                      _drawerItem(drawerContext, 'assets/images/side_nav_home_care.png',
-                          Icons.home_work, s.get('lblHomeCares'), 'HomeCareList'),
-                      _drawerItem(drawerContext, 'assets/images/side_nav_hospital_icon.png',
-                          Icons.local_hospital, s.get('lblHospitalsClinics'),
-                          'HospitalList'),
-                      _drawerItem(drawerContext, 'assets/images/ic_pharmacy.png',
-                          Icons.local_pharmacy,
-                          s.get('lblDashboardPharmacyStores'), 'FindPharmacy'),
-                      _drawerItem(drawerContext, 'assets/images/side_nav_home_visit_icon.png',
-                          Icons.directions_walk, s.get('lblScheduledHomeVisits'),
-                          'HomeCareVisitList'),
+                        drawerContext,
+                        'assets/images/ic_dashboard.png',
+                        Icons.dashboard_outlined,
+                        s.get('lblDashboard'),
+                        'DashboardNew',
+                      ),
                       _drawerItem(
-                          drawerContext,
-                          'assets/images/side_nav_purchase_home_care_icon.png',
-                          Icons.inventory_2,
-                          s.get('lblMyHomecarePackages'),
-                          'PackageBookingHomeCareList'),
-                      _drawerItem(drawerContext, 'assets/images/side_nav_home_care.png',
-                          Icons.event, s.get('lblEvents'), 'EventList'),
-                      _drawerItem(drawerContext, 'assets/images/side_nav_home_care.png',
-                          Icons.notifications_active, s.get('lblAlerts'), 'AlertList'),
-                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
-                      _drawerItem(drawerContext, 'assets/images/family.png',
-                          Icons.family_restroom, s.get('lblFamilyLinking'),
-                          'FamiliesList'),
-                      _drawerItem(drawerContext, 'assets/images/wallet.png',
-                          Icons.account_balance_wallet, s.get('lblSearchWallet'),
-                          'EVMWalletList'),
-                      _drawerItem(drawerContext, null, Icons.card_membership,
-                          s.get('lblMembershipPlanListTitle'), 'MembershipPlanList'),
-                      _drawerItem(drawerContext, null, Icons.verified,
-                          s.get('lblMyMembershipPlan'), 'MembershipPlanPurchasedList'),
-                      _drawerItem(drawerContext, null, Icons.folder_shared,
-                          s.get('lblMedicalHistoryListTitle'), 'MedicalHistory'),
-                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
-                      _drawerItem(drawerContext, 'assets/images/wellness_center.png',
-                          Icons.spa, s.get('lblWellnessCenterTitle'),
-                          'WellnessCenterList'),
-                      const Divider(color: AppColors.greyBorder, thickness: 0.7),
-                      _drawerItem(drawerContext, null, Icons.language,
-                          s.get('TitleChooseLan'), 'ChooseLanguage'),
-                      _drawerItem(drawerContext, 'assets/images/support_ticket.png',
-                          Icons.support_agent, s.get('lblSupport'),
-                          'SupportTicketList'),
-                      _drawerItem(drawerContext,
-                          null, Icons.settings, s.get('lblSetting'), 'Settings'),
+                        drawerContext,
+                        'assets/images/ic_calendar.png',
+                        Icons.flash_on_outlined,
+                        s.get('InstantAppointments'),
+                        'InstantConsultation',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.medical_services_outlined,
+                        s.get('lblProfessionalAppointments'),
+                        'ProfessionalAppointmentList',
+                        onTapOverride: () {
+                          AppPreferences.instance.setShowFamilyBookings('0');
+                          Navigator.of(drawerContext).pop();
+                          _navigate('ProfessionalAppointmentList');
+                        },
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.biotech_outlined,
+                        s.get('InstituteAppointment'),
+                        'InstituteAppointmentList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/ic_stethoscope.png',
+                        Icons.search_outlined,
+                        s.get('lblSearchProfessionals'),
+                        'ProfessionalList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.science_outlined,
+                        s.get('lblDashboardLaboratoryCenters'),
+                        'LaboratoryFilter',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.medical_information_outlined,
+                        s.get('lblDashboardImagingCenters'),
+                        'ImagineCenterFilter',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_home_care.png',
+                        Icons.home_work_outlined,
+                        s.get('lblHomeCares'),
+                        'HomeCareList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_hospital_icon.png',
+                        Icons.local_hospital_outlined,
+                        s.get('lblHospitalsClinics'),
+                        'HospitalList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/ic_pharmacy.png',
+                        Icons.local_pharmacy_outlined,
+                        s.get('lblDashboardPharmacyStores'),
+                        'FindPharmacy',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_home_visit_icon.png',
+                        Icons.directions_walk_outlined,
+                        s.get('lblScheduledHomeVisits'),
+                        'HomeCareVisitList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_purchase_home_care_icon.png',
+                        Icons.inventory_2_outlined,
+                        s.get('lblMyHomecarePackages'),
+                        'PackageBookingHomeCareList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_home_care.png',
+                        Icons.event_outlined,
+                        s.get('lblEvents'),
+                        'EventList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/side_nav_home_care.png',
+                        Icons.notifications_active_outlined,
+                        s.get('lblAlerts'),
+                        'AlertList',
+                      ),
+                      const Divider(
+                        color: AppColors.greyBorder,
+                        thickness: 0.7,
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/family.png',
+                        Icons.family_restroom_outlined,
+                        s.get('lblFamilyLinking'),
+                        'FamiliesList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/wallet.png',
+                        Icons.account_balance_wallet_outlined,
+                        s.get('lblSearchWallet'),
+                        'EVMWalletList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.card_membership_outlined,
+                        s.get('lblMembershipPlanListTitle'),
+                        'MembershipPlanList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.verified_outlined,
+                        s.get('lblMyMembershipPlan'),
+                        'MembershipPlanPurchasedList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.folder_shared_outlined,
+                        s.get('lblMedicalHistoryListTitle'),
+                        'MedicalHistory',
+                      ),
+                      const Divider(
+                        color: AppColors.greyBorder,
+                        thickness: 0.7,
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/wellness_center.png',
+                        Icons.spa_outlined,
+                        s.get('lblWellnessCenterTitle'),
+                        'WellnessCenterList',
+                      ),
+                      const Divider(
+                        color: AppColors.greyBorder,
+                        thickness: 0.7,
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.language_outlined,
+                        s.get('TitleChooseLan'),
+                        'ChooseLanguage',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        'assets/images/support_ticket.png',
+                        Icons.support_agent_outlined,
+                        s.get('lblSupport'),
+                        'SupportTicketList',
+                      ),
+                      _drawerItem(
+                        drawerContext,
+                        null,
+                        Icons.settings_outlined,
+                        s.get('lblSetting'),
+                        'Settings',
+                      ),
                       ListTile(
                         dense: true,
                         visualDensity: const VisualDensity(vertical: -1),
                         minLeadingWidth: 26,
                         horizontalTitleGap: 14,
-                        leading: const Icon(Icons.logout, color: Colors.white, size: 22),
+                        leading: Icon(
+                          Icons.logout_outlined,
+                          color: Colors.white,
+                          size: screenW < 360 ? 20 : 22,
+                        ),
                         title: Text(
                           s.get('Logout'),
                           style: const TextStyle(
@@ -641,6 +764,10 @@ class _MainDrawerShellState extends State<MainDrawerShell>
     VoidCallback? onTapOverride,
   }) {
     final selected = _currentRoute == route;
+    final isSmall = MediaQuery.sizeOf(drawerContext).width < 360;
+    final iconColor = Colors.white.withValues(alpha: 0.9);
+    final pngSize = isSmall ? 18.0 : 20.0;
+    final vecSize = isSmall ? 19.0 : 21.0;
     return ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -1),
@@ -651,23 +778,24 @@ class _MainDrawerShellState extends State<MainDrawerShell>
       leading: iconAsset != null
           ? Image.asset(
               iconAsset,
-              width: 22,
-              height: 22,
-              color: Colors.white,
+              width: pngSize,
+              height: pngSize,
+              color: iconColor,
               errorBuilder: (_, __, ___) =>
-                  Icon(fallbackIcon, color: Colors.white, size: 22),
+                  Icon(fallbackIcon, color: iconColor, size: vecSize),
             )
-          : Icon(fallbackIcon, color: Colors.white, size: 22),
+          : Icon(fallbackIcon, color: iconColor, size: vecSize),
       title: Text(
         title,
         style: TextStyle(
           color: Colors.white,
           fontFamily: 'Montserrat',
-          fontSize: 13.5,
+          fontSize: isSmall ? 12.5 : 13.5,
           fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
         ),
       ),
-      onTap: onTapOverride ??
+      onTap:
+          onTapOverride ??
           () {
             Navigator.of(drawerContext).pop();
             _navigate(route);

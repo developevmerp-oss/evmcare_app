@@ -455,117 +455,128 @@ class _BookAppointmentOptionScreenState
               ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(
+                    MediaQuery.sizeOf(context).width < 360 ? 10 : 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 1. Doctor summary card
-                      EvmCard(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AuthNetworkImage(
-                              endpoint: picEndpoint,
-                              queryParams: {
-                                'userId': b['list_id'] ?? b['provider_id'] ?? 0,
-                                'docType': 'ProfilePic',
-                              },
-                              placeholderAsset: picPlaceholder,
-                              width: 96,
-                              height: 96,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            const SizedBox(width: 10),
-                            const DashedDividerVertical(height: 96),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${_providerPrefix(effectiveProviderType)}$rawName',
-                                    style: const TextStyle(
-                                      fontFamily: 'Montserrat',
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      color: AppColors.lblBlue,
-                                    ),
-                                  ),
-                                  if (qualSpec.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      qualSpec,
-                                      style: const TextStyle(
-                                        fontFamily: 'Montserrat',
-                                        fontSize: 12,
-                                        color: AppColors.lightBlue,
-                                      ),
-                                    ),
-                                  ],
-                                  if (exp.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '$exp ${s.get('lblExYearDesc')}',
-                                      style: const TextStyle(
-                                        fontFamily: 'Montserrat',
-                                        fontSize: 12,
-                                        color: AppColors.greyDark,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  Row(
+                      Builder(
+                        builder: (ctx) {
+                          final isSmall = MediaQuery.sizeOf(ctx).width < 360;
+                          final imgSize = isSmall ? 78.0 : 88.0;
+                          return EvmCard(
+                            padding: EdgeInsets.all(isSmall ? 10 : 12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AuthNetworkImage(
+                                  endpoint: picEndpoint,
+                                  queryParams: {
+                                    'userId':
+                                        b['list_id'] ?? b['provider_id'] ?? 0,
+                                    'docType': 'ProfilePic',
+                                  },
+                                  placeholderAsset: picPlaceholder,
+                                  width: imgSize,
+                                  height: imgSize,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                const SizedBox(width: 10),
+                                DashedDividerVertical(height: imgSize),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const CircleIconBadge(
-                                        asset: 'assets/images/ic_dollar.png',
-                                        fallbackIcon: Icons.attach_money,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          '${s.get('lblConsultationFees')}: $curr ${_formatMoney(_fee)}',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.lblBlue,
-                                          ),
+                                      Text(
+                                        '${_providerPrefix(effectiveProviderType)}$rawName',
+                                        style: TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: isSmall ? 14 : 15,
+                                          color: AppColors.lblBlue,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  if (!showAppointmentLocation &&
-                                      docAddr.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const CircleIconBadge(
-                                          asset:
-                                              'assets/images/ic_location_blue.png',
-                                          fallbackIcon: Icons.location_on,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            docAddr,
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: AppColors.greyDark,
-                                            ),
+                                      if (qualSpec.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          qualSpec,
+                                          style: TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: isSmall ? 11.5 : 12,
+                                            color: AppColors.lightBlue,
                                           ),
                                         ),
                                       ],
-                                    ),
-                                  ],
-                                ],
-                              ),
+                                      if (exp.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$exp ${s.get('lblExYearDesc')}',
+                                          style: TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: isSmall ? 11.5 : 12,
+                                            color: AppColors.greyDark,
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          const CircleIconBadge(
+                                            asset: 'assets/images/ic_dollar.png',
+                                            fallbackIcon: Icons.attach_money,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              '${s.get('lblConsultationFees')}: $curr ${_formatMoney(_fee)}',
+                                              style: TextStyle(
+                                                fontSize: isSmall ? 11.5 : 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.lblBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (!showAppointmentLocation &&
+                                          docAddr.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const CircleIconBadge(
+                                              asset:
+                                                  'assets/images/ic_location_blue.png',
+                                              fallbackIcon: Icons.location_on,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                docAddr,
+                                                style: TextStyle(
+                                                  fontSize:
+                                                      isSmall ? 11 : 11.5,
+                                                  color: AppColors.greyDark,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       // 2. Date/Time & Booking Type card
                       EvmCard(
                         padding: const EdgeInsets.all(14),
@@ -662,13 +673,14 @@ class _BookAppointmentOptionScreenState
                           ),
                         ),
                       ],
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       // 4. Reason for Booking (`tv_reason_for_booking` + `SpReasonForBooking` matching XML)
-                      Text(
+                      RequiredLabel(
                         s.get('lblPleaseEnterReasonWithoutStar'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Montserrat',
-                          fontSize: 14,
+                          fontSize:
+                              MediaQuery.sizeOf(context).width < 360 ? 13 : 14,
                           fontWeight: FontWeight.bold,
                           color: AppColors.blue,
                         ),

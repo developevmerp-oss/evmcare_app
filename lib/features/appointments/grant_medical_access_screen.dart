@@ -384,34 +384,45 @@ class _GrantMedicalAccessScreenState extends State<GrantMedicalAccessScreen> {
               ),
               SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: EvmGradientButton(
-                          text: s.get('lblAddMoreRecords'),
-                          height: 40,
-                          onPressed: () async {
-                            final added = await Navigator.of(context).push<bool>(
-                              MaterialPageRoute(
-                                builder: (_) => const MedicalHistoryAddScreen(),
+                child: Builder(
+                  builder: (ctx) {
+                    final isSmall = MediaQuery.sizeOf(ctx).width < 360;
+                    final btnHeight = isSmall ? 48.0 : 46.0;
+                    return Padding(
+                      padding: EdgeInsets.all(isSmall ? 12 : 14),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: EvmGradientButton(
+                                text: s.get('lblAddMoreRecords'),
+                                height: btnHeight,
+                                onPressed: () async {
+                                  final added =
+                                      await Navigator.of(context).push<bool>(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const MedicalHistoryAddScreen(),
+                                    ),
+                                  );
+                                  if (added == true) _loadMedicalHistory();
+                                },
                               ),
-                            );
-                            if (added == true) _loadMedicalHistory();
-                          },
+                            ),
+                            SizedBox(width: isSmall ? 8 : 10),
+                            Expanded(
+                              child: EvmGradientButton(
+                                text: s.get('lblGiveAccess'),
+                                height: btnHeight,
+                                onPressed: _saveAccess,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: EvmGradientButton(
-                          text: s.get('lblGiveAccess'),
-                          height: 40,
-                          onPressed: _saveAccess,
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
             ],

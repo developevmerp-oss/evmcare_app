@@ -31,6 +31,7 @@ class HomeCareDetailsScreen extends StatefulWidget {
 class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
   Map<String, dynamic>? _detail;
   Map<String, dynamic>? _stats;
+  bool _loading = true;
   GoogleMapController? _mapController;
 
   int get _id => int.tryParse(widget.detailsBundle['id']?.toString() ?? '0') ?? 0;
@@ -58,7 +59,10 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
           _stats = Map<String, dynamic>.from(results[1]['obj'] as Map);
         }
       });
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -181,7 +185,15 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                 onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
-                child: SingleChildScrollView(
+                child: _loading && _detail == null
+                    ? Padding(
+                        padding: EdgeInsets.all(isSmall ? 12 : 14),
+                        child: EvmShimmerList(
+                          count: 3,
+                          height: isSmall ? 96 : 112,
+                        ),
+                      )
+                    : SingleChildScrollView(
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

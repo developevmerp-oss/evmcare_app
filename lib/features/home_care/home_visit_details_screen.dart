@@ -30,19 +30,48 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
     _loadDocs();
   }
 
-  Future<void> _loadDocs() async {
-    setState(() => _loading = true);
+  Future<void> _loadDocs({bool showShimmer = true}) async {
+    if (showShimmer && mounted) setState(() => _loading = true);
     try {
-      final res = await ApiClient.instance.post(
-        ApiEndpoints.homeVisitPackageDocList,
-        body: {'institute_home_visit_id': _visitId, 'approval_status': 1},
-      );
+      final responses = await Future.wait<({bool isNote, dynamic res})>([
+        ApiClient.instance
+            .post(
+              ApiEndpoints.homeVisitPackageDocList,
+              body: {'institute_home_visit_id': _visitId, 'approval_status': 1},
+            )
+            .then((r) => (isNote: false, res: r))
+            .catchError((_) => (isNote: false, res: null)),
+        ApiClient.instance
+            .post(
+              ApiEndpoints.homeVisitPackageNoteList,
+              body: {'institute_home_visit_id': _visitId},
+            )
+            .then((r) => (isNote: true, res: r))
+            .catchError((_) => (isNote: true, res: null)),
+      ]);
       if (!mounted) return;
-      final list = (res is Map && res['obj'] is List)
-          ? (res['obj'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList()
-          : <Map<String, dynamic>>[];
+      final merged = <String, Map<String, dynamic>>{};
+      for (final entry in responses) {
+        final res = entry.res;
+        if (res is Map && res['obj'] is List) {
+          for (final item in res['obj'] as List) {
+            if (item is Map) {
+              final m = Map<String, dynamic>.from(item);
+              final itemId = m['id']?.toString() ?? '';
+              final key = itemId.isNotEmpty
+                  ? '${entry.isNote ? 'note' : 'doc'}:$itemId'
+                  : '${entry.isNote ? 'note' : 'doc'}:${m['title']}|${m['file_name']}|${m['created_timestamp']}';
+              merged[key] = m;
+            }
+          }
+        }
+      }
+      final list = merged.values.toList()
+        ..sort((a, b) {
+          final aId = int.tryParse(a['id']?.toString() ?? '0') ?? 0;
+          final bId = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
+          return bId.compareTo(aId);
+        });
       setState(() {
         _docs = list;
         _loading = false;
@@ -110,9 +139,19 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                 onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(14),
-                  children: [
+                child: RefreshIndicator(
+                  color: AppColors.blue,
+                  backgroundColor: AppColors.white,
+                  onRefresh: () => _loadDocs(showShimmer: false),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      MediaQuery.sizeOf(context).width < 360 ? 12 : 14,
+                      14,
+                      MediaQuery.sizeOf(context).width < 360 ? 12 : 14,
+                      MediaQuery.paddingOf(context).bottom + 16,
+                    ),
+                    children: [
                     EvmCard(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -339,9 +378,10 @@ class _HomeVisitDetailsScreenState extends State<HomeVisitDetailsScreen> {
                           ),
                         );
                       }),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ],

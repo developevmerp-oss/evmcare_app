@@ -248,78 +248,272 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     );
   }
 
+  Widget _buildInstituteCardBody(
+    BuildContext context,
+    Map<String, dynamic> inst, {
+    required String curr,
+    bool showViewMore = false,
+  }) {
+    final s = AppStrings.of(context);
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final st = int.tryParse(inst['start_time']?.toString() ?? '0') ?? 0;
+    final et = int.tryParse(inst['end_time']?.toString() ?? '0') ?? 0;
+    final iAddr = [
+      inst['street'],
+      inst['city'],
+      inst['region'],
+      inst['country'] ?? 'Ethiopia',
+    ]
+        .where((e) =>
+            e != null && e.toString().isNotEmpty && e.toString() != 'null')
+        .join(', ');
+    final vf = inst['video_consultation_fees'];
+    final ipf = inst['in_person_consultation_fees'];
+    final hasVf = vf != null && vf.toString() != 'null';
+    final hasIpf = ipf != null && ipf.toString() != 'null';
+    final badgeSize = isSmall ? 20.0 : 22.0;
+    final badgeIconSize = isSmall ? 12.0 : 13.0;
+    final feeBadgeSize = isSmall ? 24.0 : 28.0;
+    final feeIconSize = isSmall ? 14.0 : 16.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                '${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}  ${inst['institute_name'] ?? ''}',
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontSize: isSmall ? 12 : 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.lblBlue,
+                ),
+              ),
+            ),
+            if (showViewMore && _institutes.length > 1) ...[
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => _showWorksAtSheet(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: Text(
+                    s.get('lblViewMore'),
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: isSmall ? 11.5 : 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.lightBlue,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (iAddr.isNotEmpty) ...[
+          SizedBox(height: isSmall ? 6 : 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleIconBadge(
+                asset: 'assets/images/ic_location_blue.png',
+                fallbackIcon: Icons.location_on,
+                size: badgeSize,
+                iconSize: badgeIconSize,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  iAddr,
+                  style: TextStyle(
+                    fontSize: isSmall ? 11 : 12,
+                    color: AppColors.greyDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (hasVf || hasIpf) ...[
+          DashedDividerHorizontal(marginVertical: isSmall ? 8 : 10),
+          Row(
+            children: [
+              if (hasVf)
+                Expanded(
+                  child: Row(
+                    children: [
+                      CircleIconBadge(
+                        icon: Icons.videocam_outlined,
+                        size: feeBadgeSize,
+                        iconSize: feeIconSize,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Video Consult',
+                              style: TextStyle(
+                                fontSize: isSmall ? 10.5 : 11.5,
+                                color: AppColors.greyDark,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              '$curr ${DateTimeUtils.formatAmount(vf)}',
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: isSmall ? 11.5 : 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.lightBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (hasVf && hasIpf) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: isSmall ? 6 : 10),
+                  child: DashedDividerVertical(height: isSmall ? 28 : 34),
+                ),
+              ],
+              if (hasIpf)
+                Expanded(
+                  child: Row(
+                    children: [
+                      CircleIconBadge(
+                        icon: Icons.person_outline,
+                        size: feeBadgeSize,
+                        iconSize: feeIconSize,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.get('lblInPerson'),
+                              style: TextStyle(
+                                fontSize: isSmall ? 10.5 : 11.5,
+                                color: AppColors.greyDark,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Text(
+                              '$curr ${DateTimeUtils.formatAmount(ipf)}',
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: isSmall ? 11.5 : 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.lightBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   void _showWorksAtSheet(BuildContext context) {
     final s = AppStrings.of(context);
     final d = widget.detailsBundle ?? {};
     final docName = d['name']?.toString() ??
         '${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'.trim();
+    final countryId = int.tryParse(
+            (d['countryId'] ?? d['country_id'])?.toString() ?? '1') ??
+        1;
+    final curr = countryId == 1 ? s.get('lblETB') : s.get('lblUSD');
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$docName ${s.get('lblWorksAt')}',
-              style: const TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-              ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.78,
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              isSmall ? 12 : 16,
+              isSmall ? 14 : 16,
+              isSmall ? 12 : 16,
+              isSmall ? 12 : 16,
             ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: _institutes.length,
-                separatorBuilder: (_, __) => const Divider(height: 12),
-                itemBuilder: (_, idx) {
-                  final inst = _institutes[idx];
-                  final st =
-                      int.tryParse(inst['start_time']?.toString() ?? '0') ?? 0;
-                  final et =
-                      int.tryParse(inst['end_time']?.toString() ?? '0') ?? 0;
-                  final addr = [
-                    inst['street'],
-                    inst['city'],
-                    inst['region'],
-                    'Ethiopia',
-                  ]
-                      .where((e) =>
-                          e != null &&
-                          e.toString().isNotEmpty &&
-                          e.toString() != 'null')
-                      .join(', ');
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        inst['institute_name']?.toString() ?? '',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkBlue),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$docName ${s.get('lblWorksAt')}',
+                        style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: isSmall ? 14.5 : 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.lblBlue,
+                        ),
                       ),
-                      if (addr.isNotEmpty)
-                        Text(addr,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.greyDark)),
-                      Text(
-                        '${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.lightBlue),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => Navigator.of(ctx).pop(),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: isSmall ? 26 : 28,
+                        height: isSmall ? 26 : 28,
+                        decoration: const BoxDecoration(
+                          color: AppColors.lblBlue,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close,
+                          size: isSmall ? 16 : 18,
+                          color: AppColors.white,
+                        ),
                       ),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _institutes.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, idx) => EvmCard(
+                      padding: EdgeInsets.all(isSmall ? 10 : 12),
+                      child: _buildInstituteCardBody(
+                        ctx,
+                        _institutes[idx],
+                        curr: curr,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -715,95 +909,21 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                         ),
                       ),
                     if (_type == 4 && firstInst != null) ...[
-                      Builder(builder: (_) {
-                        final st = int.tryParse(
-                                firstInst['start_time']?.toString() ?? '0') ??
-                            0;
-                        final et = int.tryParse(
-                                firstInst['end_time']?.toString() ?? '0') ??
-                            0;
-                        final iAddr = [
-                          firstInst['street'],
-                          firstInst['city'],
-                          firstInst['region'],
-                          'Ethiopia',
-                        ]
-                            .where((e) =>
-                                e != null &&
-                                e.toString().isNotEmpty &&
-                                e.toString() != 'null')
-                            .join(', ');
-                        final vf = firstInst['video_consultation_fees'];
-                        final ipf = firstInst['in_person_consultation_fees'];
+                      Builder(builder: (ctx) {
+                        final isSmall = MediaQuery.sizeOf(ctx).width < 360;
                         return EvmCard(
-                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${DateTimeUtils.slotIndexTo12Hour(st)} - ${DateTimeUtils.slotIndexTo12Hour(et)}  ${firstInst['institute_name'] ?? ''}',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.lblBlue,
-                                      ),
-                                    ),
-                                  ),
-                                  if (_institutes.length > 1)
-                                    InkWell(
-                                      onTap: () => _showWorksAtSheet(context),
-                                      child: Text(
-                                        s.get('lblViewMore'),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.lightBlue,
-                                          decoration: TextDecoration.underline,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              if (iAddr.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  iAddr,
-                                  style: const TextStyle(
-                                      fontSize: 11.5, color: AppColors.greyDark),
-                                ),
-                              ],
-                              const DashedDividerHorizontal(marginVertical: 8),
-                              Row(
-                                children: [
-                                  if (vf != null && vf.toString() != 'null')
-                                    Expanded(
-                                      child: Text(
-                                        '${s.get('lblVideoConsultation')}: $curr ${DateTimeUtils.formatAmount(vf)}',
-                                        style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.lblBlue),
-                                      ),
-                                    ),
-                                  if (ipf != null && ipf.toString() != 'null')
-                                    Expanded(
-                                      child: Text(
-                                        '${s.get('lblInPerson')}: $curr ${DateTimeUtils.formatAmount(ipf)}',
-                                        style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.lblBlue),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
+                          margin: EdgeInsets.fromLTRB(
+                            isSmall ? 10 : 12,
+                            0,
+                            isSmall ? 10 : 12,
+                            8,
+                          ),
+                          padding: EdgeInsets.all(isSmall ? 10 : 12),
+                          child: _buildInstituteCardBody(
+                            ctx,
+                            firstInst,
+                            curr: curr,
+                            showViewMore: true,
                           ),
                         );
                       }),

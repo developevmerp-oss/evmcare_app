@@ -33,6 +33,7 @@ class _InstantConsultationCountScreenState
   String _doctorCount = '0';
   String _physicianCount = '0';
   String _nursingCount = '0';
+  bool _loading = true;
   int _selectedType = 0;
   int _consultingFeesBundle = 45;
   int _purchasedPlanLabId = 0;
@@ -54,6 +55,7 @@ class _InstantConsultationCountScreenState
   }
 
   Future<void> _loadCounts() async {
+    if (mounted) setState(() => _loading = true);
     try {
       final results = await Future.wait([
         ApiClient.instance
@@ -74,7 +76,10 @@ class _InstantConsultationCountScreenState
       if (mounted) {
         showToast(context, e.jsonBody?['message']?.toString() ?? e.message);
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _onDoctorTap() async {
@@ -390,41 +395,50 @@ class _InstantConsultationCountScreenState
                         ),
                       ),
                       const SizedBox(height: 16),
-                      _CountCard(
-                        title: s.get('lblDoctors'),
-                        asset: 'assets/images/doctor_profile.png',
-                        subtitle: feeStr.isNotEmpty
-                            ? '${s.get('lblConsultationFees')} : $feeStr'
-                            : '',
-                        count: _doctorCount,
-                        availableLabel: s.get('lblAvailable'),
-                        selected: _selectedType == 1,
-                        onTap: _onDoctorTap,
-                      ),
-                      const SizedBox(height: 12),
-                      _CountCard(
-                        title: s.get('lblPhysicianAssistants'),
-                        asset: 'assets/images/physician_profile.png',
-                        subtitle: feeStr.isNotEmpty
-                            ? '${s.get('lblConsultationFees')} : $feeStr'
-                            : '',
-                        count: _physicianCount,
-                        availableLabel: s.get('lblAvailable'),
-                        selected: _selectedType == 2,
-                        onTap: _onPhysicianTap,
-                      ),
-                      const SizedBox(height: 12),
-                      _CountCard(
-                        title: s.get('lblNursingPractitioners'),
-                        asset: 'assets/images/nursing_profile.png',
-                        subtitle: feeStr.isNotEmpty
-                            ? '${s.get('lblConsultationFees')} : $feeStr'
-                            : '',
-                        count: _nursingCount,
-                        availableLabel: s.get('lblAvailable'),
-                        selected: _selectedType == 3,
-                        onTap: _onNursingTap,
-                      ),
+                      if (_loading)
+                        EvmShimmerList(
+                          count: 3,
+                          height: MediaQuery.sizeOf(context).width < 360
+                              ? 86
+                              : 98,
+                        )
+                      else ...[
+                        _CountCard(
+                          title: s.get('lblDoctors'),
+                          asset: 'assets/images/doctor_profile.png',
+                          subtitle: feeStr.isNotEmpty
+                              ? '${s.get('lblConsultationFees')} : $feeStr'
+                              : '',
+                          count: _doctorCount,
+                          availableLabel: s.get('lblAvailable'),
+                          selected: _selectedType == 1,
+                          onTap: _onDoctorTap,
+                        ),
+                        const SizedBox(height: 12),
+                        _CountCard(
+                          title: s.get('lblPhysicianAssistants'),
+                          asset: 'assets/images/physician_profile.png',
+                          subtitle: feeStr.isNotEmpty
+                              ? '${s.get('lblConsultationFees')} : $feeStr'
+                              : '',
+                          count: _physicianCount,
+                          availableLabel: s.get('lblAvailable'),
+                          selected: _selectedType == 2,
+                          onTap: _onPhysicianTap,
+                        ),
+                        const SizedBox(height: 12),
+                        _CountCard(
+                          title: s.get('lblNursingPractitioners'),
+                          asset: 'assets/images/nursing_profile.png',
+                          subtitle: feeStr.isNotEmpty
+                              ? '${s.get('lblConsultationFees')} : $feeStr'
+                              : '',
+                          count: _nursingCount,
+                          availableLabel: s.get('lblAvailable'),
+                          selected: _selectedType == 3,
+                          onTap: _onNursingTap,
+                        ),
+                      ],
                     ],
                   ),
                 ),

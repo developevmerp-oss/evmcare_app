@@ -659,8 +659,11 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                           ],
                                           if (showClaim && claimOpen) ...[
                                             const SizedBox(height: 8),
-                                            Row(
-                                              children: [
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
                                                 Expanded(
                                                   child: EvmGradientButton(
                                                     height: MediaQuery.sizeOf(
@@ -709,6 +712,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                                                   ),
                                                 ),
                                               ],
+                                            ),
                                             ),
                                           ],
                                         ],

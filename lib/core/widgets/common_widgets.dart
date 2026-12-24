@@ -306,6 +306,20 @@ class EvmGradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = uppercase ? text.toUpperCase() : text;
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final textWidget = Text(
+      label,
+      maxLines: label.contains('\n') ? 3 : 2,
+      softWrap: true,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: 'Montserrat',
+        fontSize: isSmall ? 12 : 13,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    );
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(borderRadius),
@@ -328,26 +342,19 @@ class EvmGradientButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(borderRadius),
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: height > 12 ? height - 12 : height),
+            constraints: BoxConstraints(minHeight: height),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.max,
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 6)],
                 Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    softWrap: true,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: label.contains('\n')
+                      ? textWidget
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: textWidget,
+                        ),
                 ),
                 if (trailing != null) ...[const SizedBox(width: 8), trailing!],
               ],
@@ -644,6 +651,7 @@ class EvmSpinnerField<T> extends StatelessWidget {
   final ValueChanged<T?>? onChanged;
   final Widget? hint;
   final double minHeight;
+  final double? menuMaxHeight;
 
   const EvmSpinnerField({
     super.key,
@@ -652,41 +660,53 @@ class EvmSpinnerField<T> extends StatelessWidget {
     required this.onChanged,
     this.hint,
     this.minHeight = 45,
+    this.menuMaxHeight,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    DropdownMenuItem<T>? selectedItem;
+    for (final item in items) {
+      if (item.value == value) {
+        selectedItem = item;
+        break;
+      }
+    }
+
+    return Builder(
+      builder: (fieldCtx) => InkWell(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF233861), width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: Theme(
-          data: Theme.of(context).copyWith(
-            canvasColor: Colors.white,
+        onTap: onChanged == null || items.isEmpty
+            ? null
+            : () => _openAnchoredMenu(fieldCtx),
+        child: Container(
+          constraints: BoxConstraints(minHeight: minHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFF233861), width: 1),
           ),
-          child: DropdownButton<T>(
-            value: value,
-            items: items,
-            onChanged: onChanged,
-            hint: hint,
-            isExpanded: true,
-            dropdownColor: Colors.white,
-            elevation: 3,
-            borderRadius: BorderRadius.circular(8),
-            style: const TextStyle(
-              fontFamily: 'Montserrat',
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-              color: Colors.black,
-            ),
-            icon: Padding(
-              padding: const EdgeInsets.only(right: 2),
-              child: Image.asset(
+          child: Row(
+            children: [
+              Expanded(
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: isSmall ? 13 : 14,
+                    fontWeight: FontWeight.w400,
+                    color: Colors.black,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  child: selectedItem?.child ??
+                      hint ??
+                      const SizedBox.shrink(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Image.asset(
                 'assets/images/ic_down_arrow_grey.png',
                 width: 15,
                 height: 15,
@@ -697,11 +717,108 @@ class EvmSpinnerField<T> extends StatelessWidget {
                   color: AppColors.greyDark,
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openAnchoredMenu(BuildContext fieldCtx) async {
+    final renderBox = fieldCtx.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+    final topLeft = renderBox.localToGlobal(Offset.zero);
+    final fieldSize = renderBox.size;
+    final media = MediaQuery.of(fieldCtx);
+    final screenH = media.size.height;
+    final screenW = media.size.width;
+    final bottomSafe = media.padding.bottom;
+    final topSafe = media.padding.top;
+    final isSmall = screenW < 360;
+
+    final availableBelow = screenH - topLeft.dy - bottomSafe - 12;
+    final availableAbove = (topLeft.dy + fieldSize.height) - topSafe - 12;
+    final openBelow = availableBelow >= 160 || availableBelow >= availableAbove;
+    final rawMaxH = openBelow ? availableBelow : availableAbove;
+    final maxH = (menuMaxHeight != null && menuMaxHeight! < rawMaxH)
+        ? menuMaxHeight!
+        : rawMaxH.clamp(120.0, screenH * 0.72);
+
+    final picked = await showGeneralDialog<T>(
+      context: fieldCtx,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (dialogCtx, _, __) {
+        return Stack(
+          children: [
+            Positioned(
+              left: topLeft.dx.clamp(8.0, screenW - fieldSize.width - 8.0),
+              top: openBelow ? topLeft.dy : null,
+              bottom: openBelow
+                  ? null
+                  : (screenH - (topLeft.dy + fieldSize.height)),
+              width: fieldSize.width,
+              child: Material(
+                color: Colors.white,
+                elevation: 8,
+                shadowColor: Colors.black26,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFF233861), width: 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxH),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    shrinkWrap: true,
+                    itemCount: items.length,
+                    itemBuilder: (_, idx) {
+                      final item = items[idx];
+                      final isSelected = item.value == value;
+                      return InkWell(
+                        onTap: item.enabled
+                            ? () => Navigator.of(dialogCtx).pop(item.value)
+                            : null,
+                        child: Container(
+                          width: double.infinity,
+                          color: isSelected
+                              ? AppColors.background
+                              : Colors.transparent,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isSmall ? 12 : 16,
+                            vertical: isSmall ? 10 : 12,
+                          ),
+                          child: DefaultTextStyle(
+                            style: TextStyle(
+                              fontFamily: 'Montserrat',
+                              fontSize: isSmall ? 13 : 14,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: item.enabled
+                                  ? Colors.black87
+                                  : AppColors.greyDark,
+                            ),
+                            child: item.child,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (picked != null || (items.any((e) => e.value == null))) {
+      if (picked != null) onChanged?.call(picked);
+    }
   }
 }
 

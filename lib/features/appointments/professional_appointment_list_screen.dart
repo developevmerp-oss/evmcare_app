@@ -287,6 +287,21 @@ class _ProfessionalAppointmentListScreenState
         _hasMore = list.length >= 10;
         _loading = false;
       });
+
+      final seenPics = <String>{};
+      for (final item in list) {
+        final pid = int.tryParse(item['provider_id']?.toString() ?? '0') ?? 0;
+        if (pid <= 0) continue;
+        final pt = int.tryParse(item['provider_type']?.toString() ?? '1') ?? 1;
+        final docType = pt == 6 ? 'InstitutePic' : 'ProfilePic';
+        final key = '$pt:$pid:$docType';
+        if (seenPics.add(key)) {
+          AuthNetworkImage.warmCache(
+            _picEndpoint(pt),
+            queryParams: {'userId': pid, 'docType': docType},
+          );
+        }
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -901,7 +916,24 @@ class _ProfessionalAppointmentListScreenState
                       ? ListView(
                           children: [
                             const SizedBox(height: 100),
-                            Center(child: Text(s.get('lblRecordNotFound'))),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20),
+                                child: Text(
+                                  s.get('lblAppointmentNotFound'),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Montserrat',
+                                    fontSize: MediaQuery.sizeOf(context).width <
+                                            360
+                                        ? 13
+                                        : 14,
+                                    color: AppColors.greyDark,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         )
                       : ListView.builder(
@@ -1346,7 +1378,12 @@ class _ProfessionalAppointmentListScreenState
                                               },
                                               placeholderAsset: 'assets/images/homecare_default_profile_image.png',
                                               width: double.infinity,
-                                              height: 150,
+                                              height: MediaQuery.sizeOf(context)
+                                                          .width <
+                                                      360
+                                                  ? 170
+                                                  : 190,
+                                              fit: BoxFit.contain,
                                             ),
                                           ),
                                           const SizedBox(height: 6),
@@ -1884,101 +1921,100 @@ class _ProfessionalAppointmentListScreenState
                                             showJoin ||
                                             showCancel) ...[
                                           const SizedBox(height: 10),
-                                          LayoutBuilder(
-                                            builder: (ctx, c) {
-                                              final halfW =
-                                                  (c.maxWidth - 8) / 2;
-                                              return Wrap(
-                                                spacing: 8,
-                                                runSpacing: 8,
-                                                children: [
-                                                  if (showGrant)
-                                                    SizedBox(
-                                                      width: halfW,
-                                                      child: EvmGradientButton(
-                                                        text: s.get(
-                                                          'lblMedicalRecords',
-                                                        ),
-                                                        uppercase: true,
-                                                        height: 38,
-                                                        onPressed: () {
-                                                          Navigator.of(
-                                                            context,
-                                                          ).push(
-                                                            MaterialPageRoute(
-                                                              builder: (_) => GrantMedicalAccessScreen(
-                                                                grantAccessBundle: {
-                                                                  'provider_type_title':
-                                                                      item['provider_type_title'],
-                                                                  'provider_type_initial':
-                                                                      item['provider_type_initial'],
-                                                                  'DoctorName':
-                                                                      item['provider_name'],
-                                                                  'doctor_id':
-                                                                      item['doctor_id'],
-                                                                  'list_id': id,
-                                                                  'provider_id':
-                                                                      providerId,
-                                                                  'type': pType,
-                                                                  'city':
-                                                                      item['provider_city'],
-                                                                  'region':
-                                                                      item['provider_region'],
-                                                                  'home_care_date':
-                                                                      formattedDate,
-                                                                  'qualification':
-                                                                      item['provider_qualification'],
-                                                                  'speciality':
-                                                                      item['provider_speciality'],
-                                                                  'slot_date':
-                                                                      formattedDate,
-                                                                  'Time':
-                                                                      timeRange,
-                                                                },
-                                                              ),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
+                                          Builder(
+                                            builder: (ctx) {
+                                              final isSmall =
+                                                  MediaQuery.sizeOf(ctx).width <
+                                                      360;
+                                              final btnH =
+                                                  isSmall ? 38.0 : 40.0;
+                                              Widget buildGrantBtn() =>
+                                                  EvmGradientButton(
+                                                    text: s.get(
+                                                      'lblMedicalRecords',
                                                     ),
-                                                  if (showJoin)
-                                                    SizedBox(
-                                                      width: halfW,
-                                                      child: EvmGradientButton(
-                                                        text: s.get(
-                                                          'lblJoinSession',
-                                                        ),
-                                                        uppercase: true,
-                                                        height: 38,
-                                                        onPressed: () =>
-                                                            _joinChime(item),
-                                                      ),
-                                                    ),
-                                                  if (showCancel)
-                                                    SizedBox(
-                                                      width: halfW,
-                                                      height: 38,
-                                                      child: ElevatedButton(
-                                                        style: ElevatedButton.styleFrom(
-                                                          backgroundColor:
-                                                              AppColors.red,
-                                                          foregroundColor:
-                                                              Colors.white,
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 8,
-                                                              ),
-                                                          shape: RoundedRectangleBorder(
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  10,
-                                                                ),
+                                                    uppercase: true,
+                                                    height: btnH,
+                                                    onPressed: () {
+                                                      Navigator.of(
+                                                        context,
+                                                      ).push(
+                                                        MaterialPageRoute(
+                                                          builder: (_) =>
+                                                              GrantMedicalAccessScreen(
+                                                            grantAccessBundle: {
+                                                              'provider_type_title':
+                                                                  item['provider_type_title'],
+                                                              'provider_type_initial':
+                                                                  item['provider_type_initial'],
+                                                              'DoctorName':
+                                                                  item['provider_name'],
+                                                              'doctor_id':
+                                                                  item['doctor_id'],
+                                                              'list_id': id,
+                                                              'provider_id':
+                                                                  providerId,
+                                                              'type': pType,
+                                                              'city':
+                                                                  item['provider_city'],
+                                                              'region':
+                                                                  item['provider_region'],
+                                                              'home_care_date':
+                                                                  formattedDate,
+                                                              'qualification':
+                                                                  item['provider_qualification'],
+                                                              'speciality':
+                                                                  item['provider_speciality'],
+                                                              'slot_date':
+                                                                  formattedDate,
+                                                              'Time': timeRange,
+                                                            },
                                                           ),
                                                         ),
-                                                        onPressed: () =>
-                                                            _cancelAppointment(
-                                                              item,
-                                                            ),
+                                                      );
+                                                    },
+                                                  );
+
+                                              Widget buildJoinBtn() =>
+                                                  EvmGradientButton(
+                                                    text: s.get(
+                                                      'lblJoinSession',
+                                                    ),
+                                                    uppercase: true,
+                                                    height: btnH,
+                                                    onPressed: () =>
+                                                        _joinChime(item),
+                                                  );
+
+                                              Widget buildCancelBtn() =>
+                                                  SizedBox(
+                                                    height: btnH,
+                                                    child: ElevatedButton(
+                                                      style: ElevatedButton
+                                                          .styleFrom(
+                                                        backgroundColor:
+                                                            AppColors.red,
+                                                        foregroundColor:
+                                                            Colors.white,
+                                                        elevation: 0,
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 10,
+                                                        ),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(8),
+                                                        ),
+                                                      ),
+                                                      onPressed: () =>
+                                                          _cancelAppointment(
+                                                        item,
+                                                      ),
+                                                      child: FittedBox(
+                                                        fit: BoxFit.scaleDown,
                                                         child: Text(
                                                           s
                                                               .get(
@@ -1987,16 +2023,62 @@ class _ProfessionalAppointmentListScreenState
                                                               .toUpperCase(),
                                                           textAlign:
                                                               TextAlign.center,
-                                                          style: const TextStyle(
+                                                          style: TextStyle(
                                                             fontFamily:
                                                                 'Montserrat',
-                                                            fontSize: 11,
+                                                            fontSize: isSmall
+                                                                ? 11
+                                                                : 12,
                                                             fontWeight:
                                                                 FontWeight.bold,
                                                           ),
                                                         ),
                                                       ),
                                                     ),
+                                                  );
+
+                                              final topButtons = <Widget>[
+                                                if (showGrant) buildGrantBtn(),
+                                                if (showJoin) buildJoinBtn(),
+                                                if (showCancel &&
+                                                    !(showGrant && showJoin))
+                                                  buildCancelBtn(),
+                                              ];
+
+                                              return Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  if (topButtons.length == 1)
+                                                    topButtons.first
+                                                  else if (topButtons.length ==
+                                                      2)
+                                                    IntrinsicHeight(
+                                                      child: Row(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .stretch,
+                                                        children: [
+                                                          Expanded(
+                                                            child:
+                                                                topButtons[0],
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 8,
+                                                          ),
+                                                          Expanded(
+                                                            child:
+                                                                topButtons[1],
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  if (showGrant &&
+                                                      showJoin &&
+                                                      showCancel) ...[
+                                                    const SizedBox(height: 8),
+                                                    buildCancelBtn(),
+                                                  ],
                                                 ],
                                               );
                                             },
@@ -2123,55 +2205,59 @@ class _ProfessionalAppointmentListScreenState
                                             color: AppColors.lightGreyDashboard,
                                           ),
                                           const SizedBox(height: 6),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: EvmGradientButton(
-                                                  height: 44,
-                                                  text:
-                                                      '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
-                                                  onPressed: () =>
-                                                      _refundToWallet(
-                                                        id,
-                                                        status,
-                                                      ),
+                                          IntrinsicHeight(
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Expanded(
+                                                  child: EvmGradientButton(
+                                                    height: 44,
+                                                    text:
+                                                        '${s.get('lblRefundToWallet')}\n(${s.get('lblInstantRefund')})',
+                                                    onPressed: () =>
+                                                        _refundToWallet(
+                                                          id,
+                                                          status,
+                                                        ),
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: EvmGradientButton(
-                                                  height: 44,
-                                                  text:
-                                                      '${s.get('lblRefundToBank')}\n(${s.get('lblWithin7Days')})',
-                                                  onPressed: () async {
-                                                    final done =
-                                                        await Navigator.of(
-                                                          context,
-                                                        ).push<bool>(
-                                                          MaterialPageRoute(
-                                                            builder: (_) =>
-                                                                BankListScreen(
-                                                                  refundBundle: {
-                                                                    'id': id,
-                                                                    'slot_id':
-                                                                        slotId,
-                                                                    'type':
-                                                                        pType,
-                                                                    'status':
-                                                                        status,
-                                                                  },
-                                                                ),
-                                                          ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: EvmGradientButton(
+                                                    height: 44,
+                                                    text:
+                                                        '${s.get('lblRefundToBank')}\n(${s.get('lblWithin7Days')})',
+                                                    onPressed: () async {
+                                                      final done =
+                                                          await Navigator.of(
+                                                            context,
+                                                          ).push<bool>(
+                                                            MaterialPageRoute(
+                                                              builder: (_) =>
+                                                                  BankListScreen(
+                                                                    refundBundle: {
+                                                                      'id': id,
+                                                                      'slot_id':
+                                                                          slotId,
+                                                                      'type':
+                                                                          pType,
+                                                                      'status':
+                                                                          status,
+                                                                    },
+                                                                  ),
+                                                            ),
+                                                          );
+                                                      if (done == true) {
+                                                        _loadAppointments(
+                                                          isFirstLoad: true,
                                                         );
-                                                    if (done == true) {
-                                                      _loadAppointments(
-                                                        isFirstLoad: true,
-                                                      );
-                                                    }
-                                                  },
+                                                      }
+                                                    },
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ],

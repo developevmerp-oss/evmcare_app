@@ -38,6 +38,7 @@ class _InstantConsultationPaymentScreenState
   late int _membershipPlanId;
 
   final _descCtrl = TextEditingController();
+  bool _loading = true;
   List<Map<String, dynamic>> _doctors = [];
   List<Map<String, dynamic>> _reasons = [];
   int _selectedReasonId = 0;
@@ -77,11 +78,15 @@ class _InstantConsultationPaymentScreenState
   }
 
   Future<void> _loadInitialData() async {
-    await Future.wait([
-      _loadDoctors(),
-      _loadWalletDetail(),
-      _loadReasons(),
-    ]);
+    try {
+      await Future.wait([
+        _loadDoctors(),
+        _loadWalletDetail(),
+        _loadReasons(),
+      ]);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _loadDoctors() async {
@@ -376,7 +381,14 @@ class _InstantConsultationPaymentScreenState
                         ),
                       ),
                       const SizedBox(height: 10),
-                      if (_doctors.isEmpty)
+                      if (_loading)
+                        EvmShimmerList(
+                          count: 1,
+                          height: MediaQuery.sizeOf(context).width < 360
+                              ? 74
+                              : 78,
+                        )
+                      else if (_doctors.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           child: Text(
@@ -394,97 +406,123 @@ class _InstantConsultationPaymentScreenState
                           ),
                         )
                       else ...[
-                        SizedBox(
-                          height: 104,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _doctors.length,
-                            itemBuilder: (_, i) {
-                              final d = _doctors[i];
-                              final exp =
-                                  d['years_of_experience']?.toString() ?? '';
-                              final prefix = _type == 2
-                                  ? 'P.A.'
-                                  : (_type == 3 ? 'N.P.' : 'Dr.');
-                              return EvmCard(
-                                width: 250,
-                                margin: const EdgeInsets.only(right: 10),
-                                padding: const EdgeInsets.all(10),
-                                child: Row(
-                                  children: [
-                                    AuthNetworkImage(
-                                      endpoint: _type == 2
-                                          ? ApiEndpoints.physicianProfilePic
-                                          : (_type == 3
-                                              ? ApiEndpoints.nursingProfilePic
-                                              : ApiEndpoints.doctorProfilePic),
-                                      queryParams: {
-                                        'userId': d['id'],
-                                        'docType': 'ProfilePic',
-                                      },
-                                      placeholderAsset: _type == 2
-                                          ? 'assets/images/physician_profile.png'
-                                          : (_type == 3
-                                              ? 'assets/images/nursing_profile.png'
-                                              : 'assets/images/doctor_profile.png'),
-                                      width: 56,
-                                      height: 56,
-                                      borderRadius: BorderRadius.circular(10),
+                        Builder(
+                          builder: (ctx) {
+                            final screenW = MediaQuery.sizeOf(ctx).width;
+                            final isSmall = screenW < 360;
+                            final imgSize = isSmall ? 52.0 : 56.0;
+                            final cardH = isSmall ? 74.0 : 78.0;
+                            final cardW = isSmall ? 215.0 : 235.0;
+                            return SizedBox(
+                              height: cardH,
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: _doctors.length,
+                                itemBuilder: (_, i) {
+                                  final d = _doctors[i];
+                                  final exp =
+                                      d['years_of_experience']?.toString() ??
+                                          '';
+                                  final prefix = _type == 2
+                                      ? 'P.A.'
+                                      : (_type == 3 ? 'N.P.' : 'Dr.');
+                                  return EvmCard(
+                                    width: cardW,
+                                    margin: EdgeInsets.only(
+                                      right: i == _doctors.length - 1 ? 0 : 10,
                                     ),
-                                    const SizedBox(width: 8),
-                                    const DashedDividerVertical(height: 70),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '$prefix ${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'
-                                                .trim(),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
-                                              color: AppColors.primary,
-                                            ),
-                                          ),
-                                          Text(
-                                            [
-                                              d['qualification'],
-                                              d['speciality_name'],
-                                            ]
-                                                .where((e) =>
-                                                    e != null &&
-                                                    e.toString().isNotEmpty &&
-                                                    e.toString() != 'null')
-                                                .join(' - '),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 11,
-                                                color: AppColors.lightBlue),
-                                          ),
-                                          if (exp.isNotEmpty && exp != 'null')
-                                            Text(
-                                              '$exp ${s.get('lblExYearDesc')}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                  fontSize: 10,
-                                                  color: AppColors.greyDark),
-                                            ),
-                                        ],
-                                      ),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isSmall ? 8 : 10,
+                                      vertical: isSmall ? 8 : 10,
                                     ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
+                                    child: Row(
+                                      children: [
+                                        AuthNetworkImage(
+                                          endpoint: _type == 2
+                                              ? ApiEndpoints.physicianProfilePic
+                                              : (_type == 3
+                                                  ? ApiEndpoints
+                                                      .nursingProfilePic
+                                                  : ApiEndpoints
+                                                      .doctorProfilePic),
+                                          queryParams: {
+                                            'userId': d['id'],
+                                            'docType': 'ProfilePic',
+                                          },
+                                          placeholderAsset: _type == 2
+                                              ? 'assets/images/physician_profile.png'
+                                              : (_type == 3
+                                                  ? 'assets/images/nursing_profile.png'
+                                                  : 'assets/images/doctor_profile.png'),
+                                          width: imgSize,
+                                          height: imgSize,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        DashedDividerVertical(height: imgSize),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '$prefix ${d['first_name'] ?? ''} ${d['last_name'] ?? ''}'
+                                                    .trim(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize:
+                                                      isSmall ? 12 : 12.5,
+                                                  color: AppColors.primary,
+                                                ),
+                                              ),
+                                              Text(
+                                                [
+                                                  d['qualification'],
+                                                  d['speciality_name'],
+                                                ]
+                                                    .where((e) =>
+                                                        e != null &&
+                                                        e
+                                                            .toString()
+                                                            .isNotEmpty &&
+                                                        e.toString() != 'null')
+                                                    .join(' - '),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: isSmall ? 10.5 : 11,
+                                                  color: AppColors.lightBlue,
+                                                ),
+                                              ),
+                                              if (exp.isNotEmpty &&
+                                                  exp != 'null')
+                                                Text(
+                                                  '$exp ${s.get('lblExYearDesc')}',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        isSmall ? 10 : 10.5,
+                                                    color: AppColors.greyDark,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          },
                         ),
                       ],
                       const SizedBox(height: 10),
@@ -528,11 +566,12 @@ class _InstantConsultationPaymentScreenState
                       ),
                       const SizedBox(height: 14),
                       // Uncarded Reason for Booking (`tv_reason_for_booking` + `SpReasonForBooking`)
-                      Text(
+                      RequiredLabel(
                         s.get('lblPleaseEnterReasonWithoutStar'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Montserrat',
-                          fontSize: 14,
+                          fontSize:
+                              MediaQuery.sizeOf(context).width < 360 ? 13 : 14,
                           fontWeight: FontWeight.bold,
                           color: AppColors.blue,
                         ),

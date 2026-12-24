@@ -139,16 +139,29 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
                                                       onTap: () =>
                                                           _downloadAttachment(
                                                               fileName),
-                                                      child: Image.asset(
-                                                        'assets/images/attachment.png',
-                                                        width: 22,
-                                                        height: 22,
-                                                        errorBuilder:
-                                                            (_, __, ___) =>
-                                                                const Icon(
-                                                          Icons.attachment,
-                                                          color: AppColors
-                                                              .lightBlue,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      child: Padding(
+                                                        padding: EdgeInsets.all(
+                                                          MediaQuery.sizeOf(
+                                                                          context)
+                                                                      .width <
+                                                                  360
+                                                              ? 5
+                                                              : 6,
+                                                        ),
+                                                        child: Icon(
+                                                          Icons
+                                                              .download_rounded,
+                                                          size: MediaQuery.sizeOf(
+                                                                          context)
+                                                                      .width <
+                                                                  360
+                                                              ? 24
+                                                              : 26,
+                                                          color:
+                                                              AppColors.blue,
                                                         ),
                                                       ),
                                                     ),

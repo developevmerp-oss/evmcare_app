@@ -39,6 +39,7 @@ class _DiagnosticBookingOptionScreenState
   late String _testCategoryIds;
 
   List<Map<String, dynamic>> _tests = [];
+  bool _loading = true;
   double _totalPrice = 0;
   double _walletAmount = 0;
   int _walletId = 0;
@@ -73,10 +74,14 @@ class _DiagnosticBookingOptionScreenState
   }
 
   Future<void> _loadData() async {
-    await Future.wait([
-      _loadTestsAndPrice(),
-      _loadWallet(),
-    ]);
+    try {
+      await Future.wait([
+        _loadTestsAndPrice(),
+        _loadWallet(),
+      ]);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _loadTestsAndPrice() async {
@@ -477,7 +482,15 @@ class _DiagnosticBookingOptionScreenState
                           ],
                         ),
                       ),
-                      if (_tests.isNotEmpty) ...[
+                      if (_loading && _testCategoryIds.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        EvmShimmerList(
+                          count: 2,
+                          height: MediaQuery.sizeOf(context).width < 360
+                              ? 72
+                              : 84,
+                        ),
+                      ] else if (_tests.isNotEmpty) ...[
                         const Divider(height: 20, color: AppColors.grey),
                         InkWell(
                           onTap: () => setState(

@@ -462,7 +462,25 @@ class _InstituteAppointmentListScreenState
                           ? ListView(
                               children: [
                                 const SizedBox(height: 100),
-                                Center(child: Text(s.get('lblRecordNotFound'))),
+                                Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20),
+                                    child: Text(
+                                      s.get('lblAppointmentNotFound'),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        fontSize:
+                                            MediaQuery.sizeOf(context).width <
+                                                    360
+                                                ? 13
+                                                : 14,
+                                        color: AppColors.greyDark,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             )
                           : ListView.builder(
@@ -546,8 +564,22 @@ class _InstituteAppointmentListScreenState
                                         '';
                                 final patientName =
                                     item['patient_name']?.toString() ?? '';
-                                final providerAddr =
-                                    item['provider_address']?.toString() ?? '';
+                                final rawAddr = (item['provider_address']
+                                            ?.toString() ??
+                                        '')
+                                    .trim()
+                                    .replaceAll(RegExp(r',+$'), '');
+                                final providerAddr = [
+                                  rawAddr,
+                                  item['provider_city']?.toString().trim(),
+                                  item['provider_region']?.toString().trim(),
+                                  item['provider_country']?.toString().trim(),
+                                ]
+                                    .where((e) =>
+                                        e != null &&
+                                        e.isNotEmpty &&
+                                        e.toLowerCase() != 'null')
+                                    .join(', ');
 
                                 String? statusBadge;
                                 Color statusBadgeColor = AppColors.blue;
@@ -763,6 +795,9 @@ class _InstituteAppointmentListScreenState
                                                         }
                                                       : null,
                                                   child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       const CircleIconBadge(
                                                         asset:
@@ -776,11 +811,16 @@ class _InstituteAppointmentListScreenState
                                                       Expanded(
                                                         child: Text(
                                                           providerAddr,
-                                                          style:
-                                                              const TextStyle(
+                                                          style: TextStyle(
                                                             fontFamily:
                                                                 'Montserrat',
-                                                            fontSize: 12,
+                                                            fontSize: MediaQuery
+                                                                        .sizeOf(
+                                                                            context)
+                                                                    .width <
+                                                                360
+                                                                ? 11.5
+                                                                : 12,
                                                             color: AppColors
                                                                 .primary,
                                                             fontWeight:
@@ -930,7 +970,13 @@ class _InstituteAppointmentListScreenState
                                             if (showCancel) ...[
                                               const SizedBox(height: 10),
                                               SizedBox(
-                                                height: 38,
+                                                width: double.infinity,
+                                                height: MediaQuery.sizeOf(
+                                                                context)
+                                                            .width <
+                                                        360
+                                                    ? 38
+                                                    : 40,
                                                 child: ElevatedButton(
                                                   style:
                                                       ElevatedButton.styleFrom(
@@ -938,11 +984,12 @@ class _InstituteAppointmentListScreenState
                                                         AppColors.red,
                                                     foregroundColor:
                                                         Colors.white,
+                                                    elevation: 0,
                                                     shape:
                                                         RoundedRectangleBorder(
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                              10),
+                                                              8),
                                                     ),
                                                   ),
                                                   onPressed: () =>
@@ -952,9 +999,15 @@ class _InstituteAppointmentListScreenState
                                                         .get(
                                                             'lblCancelAppointment')
                                                         .toUpperCase(),
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontFamily: 'Montserrat',
-                                                      fontSize: 11,
+                                                      fontSize:
+                                                          MediaQuery.sizeOf(
+                                                                          context)
+                                                                      .width <
+                                                                  360
+                                                              ? 11
+                                                              : 12,
                                                       fontWeight:
                                                           FontWeight.bold,
                                                     ),
@@ -1038,8 +1091,12 @@ class _InstituteAppointmentListScreenState
                                                     .lightGreyDashboard,
                                               ),
                                               const SizedBox(height: 6),
-                                              Row(
-                                                children: [
+                                              IntrinsicHeight(
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: [
                                                   Expanded(
                                                     child: EvmGradientButton(
                                                       height: 44,
@@ -1084,6 +1141,7 @@ class _InstituteAppointmentListScreenState
                                                     ),
                                                   ),
                                                 ],
+                                              ),
                                               ),
                                             ],
                                           ],

@@ -1797,3 +1797,60 @@ Future<void> showNoInternetDialog(
     ),
   );
 }
+
+/// Gradient-bordered appointment card header pill (red-to-blue border, light fill).
+class EvmAppointmentTitlePill extends StatelessWidget {
+  final String? title;
+  final Widget? child;
+  final EdgeInsetsGeometry? padding;
+  final double? fontSize;
+
+  const EvmAppointmentTitlePill({
+    super.key,
+    this.title,
+    this.child,
+    this.padding,
+    this.fontSize,
+  }) : assert(title != null || child != null);
+
+  @override
+  Widget build(BuildContext context) {
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final radius = isSmall ? 16.0 : 18.0;
+    const borderWidth = 1.3;
+    return Container(
+      padding: const EdgeInsets.all(borderWidth),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFC62828), Color(0xFF0077B6)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Container(
+        padding: padding ??
+            EdgeInsets.symmetric(
+              horizontal: isSmall ? 12 : 16,
+              vertical: isSmall ? 4.5 : 5.5,
+            ),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F0F2),
+          borderRadius: BorderRadius.circular(radius - borderWidth),
+        ),
+        child: child ??
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: fontSize ?? (isSmall ? 12.5 : 13.5),
+                fontWeight: FontWeight.bold,
+                color: AppColors.lblBlue,
+              ),
+            ),
+      ),
+    );
+  }
+}

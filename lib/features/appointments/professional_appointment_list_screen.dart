@@ -1326,10 +1326,16 @@ class _ProfessionalAppointmentListScreenState
                                 children: [
                                   EvmCard(
                                     margin: const EdgeInsets.only(top: 10),
-                                    padding: const EdgeInsets.fromLTRB(
-                                      12,
-                                      24,
-                                      12,
+                                    padding: EdgeInsets.fromLTRB(
+                                      MediaQuery.sizeOf(context).width < 360
+                                          ? 10
+                                          : 12,
+                                      MediaQuery.sizeOf(context).width < 360
+                                          ? 28
+                                          : 30,
+                                      MediaQuery.sizeOf(context).width < 360
+                                          ? 10
+                                          : 12,
                                       14,
                                     ),
                                     child: Column(
@@ -1598,12 +1604,15 @@ class _ProfessionalAppointmentListScreenState
                                                       const SizedBox(height: 5),
                                                       Row(
                                                         children: [
-                                                          const CircleIconBadge(
-                                                            asset: 'assets/images/ic_dollar.png',
-                                                            fallbackIcon: Icons
-                                                                .attach_money,
-                                                            size: 20,
-                                                            iconSize: 12,
+                                                          CircleIconBadge(
+                                                            icon: Icons
+                                                                .payments_outlined,
+                                                            size: MediaQuery.sizeOf(context).width < 360
+                                                                ? 18
+                                                                : 20,
+                                                            iconSize: MediaQuery.sizeOf(context).width < 360
+                                                                ? 11
+                                                                : 12,
                                                           ),
                                                           const SizedBox(
                                                             width: 5,
@@ -2265,16 +2274,25 @@ class _ProfessionalAppointmentListScreenState
                                   ),
                                   Positioned(
                                     top: -2,
-                                    left: 26,
-                                    right: 26,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE7E8EC),
-                                        borderRadius: BorderRadius.circular(15),
+                                    left: MediaQuery.sizeOf(context).width < 360
+                                        ? 16
+                                        : 26,
+                                    right:
+                                        MediaQuery.sizeOf(context).width < 360
+                                            ? 16
+                                            : 26,
+                                    child: EvmAppointmentTitlePill(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal:
+                                            MediaQuery.sizeOf(context).width <
+                                                    360
+                                                ? 10
+                                                : 14,
+                                        vertical:
+                                            MediaQuery.sizeOf(context).width <
+                                                    360
+                                                ? 4
+                                                : 5,
                                       ),
                                       child: Row(
                                         mainAxisAlignment: showTopStopwatch
@@ -2285,9 +2303,14 @@ class _ProfessionalAppointmentListScreenState
                                             child: Text(
                                               pillLabel,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontFamily: 'Montserrat',
-                                                fontSize: 13.5,
+                                                fontSize:
+                                                    MediaQuery.sizeOf(context)
+                                                                .width <
+                                                            360
+                                                        ? 12.5
+                                                        : 13.5,
                                                 fontWeight: FontWeight.bold,
                                                 color: AppColors.lblBlue,
                                               ),

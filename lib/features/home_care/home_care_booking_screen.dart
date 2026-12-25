@@ -415,10 +415,14 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
                                       const SizedBox(height: 6),
                                       Row(
                                         children: [
-                                          const CircleIconBadge(
-                                            icon: Icons.attach_money,
-                                            size: 20,
-                                            iconSize: 12,
+                                          CircleIconBadge(
+                                            icon: Icons.payments_outlined,
+                                            size: MediaQuery.sizeOf(context).width < 360
+                                                ? 18
+                                                : 20,
+                                            iconSize: MediaQuery.sizeOf(context).width < 360
+                                                ? 11
+                                                : 12,
                                           ),
                                           const SizedBox(width: 6),
                                           Text(

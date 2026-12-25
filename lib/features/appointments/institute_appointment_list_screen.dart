@@ -645,8 +645,18 @@ class _InstituteAppointmentListScreenState
                                     children: [
                                       EvmCard(
                                         margin: const EdgeInsets.only(top: 10),
-                                        padding: const EdgeInsets.fromLTRB(
-                                            14, 22, 14, 14),
+                                        padding: EdgeInsets.fromLTRB(
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 12
+                                              : 14,
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 28
+                                              : 30,
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 12
+                                              : 14,
+                                          14,
+                                        ),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
@@ -702,13 +712,15 @@ class _InstituteAppointmentListScreenState
                                                       const SizedBox(height: 4),
                                                       Row(
                                                         children: [
-                                                          const CircleIconBadge(
-                                                            asset:
-                                                                'assets/images/ic_dollar.png',
-                                                            fallbackIcon: Icons
-                                                                .attach_money,
-                                                            size: 20,
-                                                            iconSize: 12,
+                                                          CircleIconBadge(
+                                                            icon: Icons
+                                                                .payments_outlined,
+                                                            size: MediaQuery.sizeOf(context).width < 360
+                                                                ? 18
+                                                                : 20,
+                                                            iconSize: MediaQuery.sizeOf(context).width < 360
+                                                                ? 11
+                                                                : 12,
                                                           ),
                                                           const SizedBox(
                                                               width: 5),
@@ -1149,26 +1161,17 @@ class _InstituteAppointmentListScreenState
                                       ),
                                       Positioned(
                                         top: -2,
-                                        left: 36,
-                                        right: 36,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFE7E8EC),
-                                            borderRadius:
-                                                BorderRadius.circular(15),
-                                          ),
-                                          child: Text(
-                                            providerTypeLabel,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontFamily: 'Montserrat',
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.lblBlue,
-                                            ),
-                                          ),
+                                        left: MediaQuery.sizeOf(context).width <
+                                                360
+                                            ? 20
+                                            : 32,
+                                        right:
+                                            MediaQuery.sizeOf(context).width <
+                                                    360
+                                                ? 20
+                                                : 32,
+                                        child: EvmAppointmentTitlePill(
+                                          title: providerTypeLabel,
                                         ),
                                       ),
                                     ],

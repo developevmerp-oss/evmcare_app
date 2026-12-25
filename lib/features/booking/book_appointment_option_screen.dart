@@ -525,9 +525,10 @@ class _BookAppointmentOptionScreenState
                                       const SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          const CircleIconBadge(
-                                            asset: 'assets/images/ic_dollar.png',
-                                            fallbackIcon: Icons.attach_money,
+                                          CircleIconBadge(
+                                            icon: Icons.payments_outlined,
+                                            size: isSmall ? 20 : 22,
+                                            iconSize: isSmall ? 12 : 13,
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(

@@ -229,22 +229,16 @@ class _AppointmentReportsScreenState extends State<AppointmentReportsScreen> {
                     Positioned(
                       top: -11,
                       left: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE7E8EC),
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Text(
-                          s.get(widget.isImaging
-                              ? 'lblImagingCenter'
-                              : 'lblLaboratoryCenter'),
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.blue,
-                          ),
+                      child: EvmAppointmentTitlePill(
+                        title: s.get(widget.isImaging
+                            ? 'lblImagingCenter'
+                            : 'lblLaboratoryCenter'),
+                        fontSize:
+                            MediaQuery.sizeOf(context).width < 360 ? 10 : 11,
+                        padding: EdgeInsets.symmetric(
+                          horizontal:
+                              MediaQuery.sizeOf(context).width < 360 ? 10 : 12,
+                          vertical: 3,
                         ),
                       ),
                     ),

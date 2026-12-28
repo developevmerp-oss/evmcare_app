@@ -129,11 +129,25 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
       'page_no': _currentPage,
     };
 
+    int selectedProfId = 0;
     if (saved != null) {
+      selectedProfId =
+          int.tryParse(saved['professional_id']?.toString() ?? '0') ?? 0;
+      final savedProfType = saved['professional_type']?.toString() ?? '';
+      if (widget.providerType == 4 && savedProfType.isNotEmpty) {
+        body['provider_type'] = savedProfType == 'pa'
+            ? 2
+            : (savedProfType == 'np' ? 3 : 1);
+      }
       final name = saved[_nameKey]?.toString() ?? '';
       if (name.isNotEmpty) {
         body['first_name'] = name;
         body['last_name'] = name;
+      } else if (selectedProfId != 0) {
+        final pf = saved['professional_first_name']?.toString() ?? '';
+        final pl = saved['professional_last_name']?.toString() ?? '';
+        if (pf.isNotEmpty) body['first_name'] = pf;
+        if (pl.isNotEmpty) body['last_name'] = pl;
       }
       final specId =
           int.tryParse(saved['speciality_id']?.toString() ?? '0') ?? 0;
@@ -191,9 +205,20 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     try {
       final res = await ApiClient.instance.post(_endpoint, body: body);
       if (!mounted || reqId != _activeRequestId) return;
-      final list = res is List
+      var list = res is List
           ? res.map((e) => Map<String, dynamic>.from(e as Map)).toList()
           : <Map<String, dynamic>>[];
+      if (selectedProfId != 0) {
+        final exact = list
+            .where((e) =>
+                (int.tryParse((e['id'] ?? e['provider_id'])?.toString() ?? '0') ??
+                    0) ==
+                selectedProfId)
+            .toList();
+        if (exact.isNotEmpty) {
+          list = exact;
+        }
+      }
       setState(() {
         _items.addAll(list);
         _hasMore = list.length >= 10;
@@ -225,6 +250,35 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     await _loadProviders(isFirstLoad: true);
   }
 
+  Future<List<Map<String, dynamic>>> _fetchPublicProviders(String date) async {
+    const types = ['doctor', 'pa', 'np'];
+    final results = await Future.wait(
+      types.map((typeStr) async {
+        try {
+          final res = await ApiClient.instance.get(
+            ApiEndpoints.publicProviders,
+            queryParams: {
+              'type': typeStr,
+              'date': date,
+              'nowait': '1',
+            },
+          );
+          final raw = res is Map ? res['obj'] : res;
+          if (raw is List) {
+            return raw
+                .map((e) => {
+                      ...Map<String, dynamic>.from(e as Map),
+                      '_provider_type': typeStr,
+                    })
+                .toList();
+          }
+        } catch (_) {}
+        return <Map<String, dynamic>>[];
+      }),
+    );
+    return results.expand((list) => list).toList();
+  }
+
   Future<void> _openFilterBottomSheet() async {
     final s = AppStrings.of(context);
     final saved = AppPreferences.instance.getJsonMap(_prefKey) ?? {};
@@ -233,6 +287,11 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     int selCity = int.tryParse(saved['city_id']?.toString() ?? '0') ?? 0;
     int selSpec =
         int.tryParse(saved['speciality_id']?.toString() ?? '0') ?? 0;
+    int selProfId =
+        int.tryParse(saved['professional_id']?.toString() ?? '0') ?? 0;
+    String selProfType = saved['professional_type']?.toString() ?? '';
+    String selProfFirst = saved['professional_first_name']?.toString() ?? '';
+    String selProfLast = saved['professional_last_name']?.toString() ?? '';
     int selGender = int.tryParse(
             (saved['Gender'] ?? saved['gender'])?.toString() ?? '0') ??
         0;
@@ -240,6 +299,9 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
 
     List<Map<String, dynamic>> countries = [];
     List<Map<String, dynamic>> cities = [];
+    List<Map<String, dynamic>> publicProviders = [];
+    bool loadingPublicProviders = widget.providerType == 4;
+    String profTypeFilter = selProfType; // '' = All (default), doctor, pa, np
     final citySearchCtrl = TextEditingController();
 
     LoadingDialog.show(context, s.get('lblPleaseWait'));
@@ -267,10 +329,12 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
       s.get('lblCountry'),
       s.get('lblCity'),
       if (widget.providerType == 4) s.get('lblSpeciality'),
+      if (widget.providerType == 4) 'Professional',
       s.get('lblGender'),
       s.get('lblDate'),
     ];
     int activeRailIdx = 0;
+    bool publicProvidersStarted = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -281,6 +345,18 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
+          if (widget.providerType == 4 && !publicProvidersStarted) {
+            publicProvidersStarted = true;
+            _fetchPublicProviders(selDate).then((list) {
+              if (ctx.mounted) {
+                setS(() {
+                  publicProviders = list;
+                  loadingPublicProviders = false;
+                });
+              }
+            });
+          }
+          final isSmall = MediaQuery.sizeOf(ctx).width < 360;
           final filteredCities = citySearchCtrl.text.trim().isEmpty
               ? cities
               : cities
@@ -466,6 +542,169 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                 );
               },
             );
+          } else if (activeTitle == 'Professional') {
+            final profTypeOptions = [
+              ('', s.get('lblAll')),
+              ('doctor', s.get('lblProfessionalDoctors')),
+              ('pa', s.get('lblPhysicianAssistants')),
+              ('np', s.get('lblNursingPractitioners')),
+            ];
+            final filteredProfs = profTypeFilter.isEmpty
+                ? publicProviders
+                : publicProviders
+                    .where(
+                      (p) => (p['_provider_type']?.toString() ?? 'doctor') ==
+                          profTypeFilter,
+                    )
+                    .toList();
+
+            rightPane = Padding(
+              padding: EdgeInsets.all(isSmall ? 6 : 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final entry in profTypeOptions)
+                    InkWell(
+                      onTap: () => setS(() {
+                        profTypeFilter = entry.$1;
+                        selProfType = entry.$1;
+                        if (selProfId != 0) {
+                          selProfId = 0;
+                          selProfFirst = '';
+                          selProfLast = '';
+                        }
+                      }),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isSmall ? 10 : 12,
+                          vertical: isSmall ? 9 : 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: profTypeFilter == entry.$1
+                              ? AppColors.blue.withValues(alpha: 0.12)
+                              : AppColors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: profTypeFilter == entry.$1
+                                ? AppColors.blue
+                                : AppColors.cardStroke,
+                            width: profTypeFilter == entry.$1 ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          entry.$2,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: isSmall ? 11.5 : 12.5,
+                            fontWeight: profTypeFilter == entry.$1
+                                ? FontWeight.bold
+                                : FontWeight.w500,
+                            color: profTypeFilter == entry.$1
+                                ? AppColors.blue
+                                : AppColors.black,
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: loadingPublicProviders
+                        ? EvmShimmerList(
+                            count: 4,
+                            height: isSmall ? 48 : 54,
+                          )
+                        : filteredProfs.isEmpty
+                            ? const SizedBox.shrink()
+                            : ListView.builder(
+                                itemCount: filteredProfs.length,
+                                itemBuilder: (_, idx) {
+                                  final p = filteredProfs[idx];
+                                  final pid = int.tryParse(
+                                          p['id']?.toString() ?? '0') ??
+                                      0;
+                                  final pType =
+                                      p['_provider_type']?.toString() ??
+                                          'doctor';
+                                  final prefix = pType == 'pa'
+                                      ? 'P.A. '
+                                      : (pType == 'np' ? 'N.P. ' : 'Dr. ');
+                                  final first =
+                                      p['first_name']?.toString().trim() ?? '';
+                                  final last =
+                                      p['last_name']?.toString().trim() ?? '';
+                                  final spec =
+                                      p['speciality_name']?.toString().trim() ??
+                                          '';
+                                  final selected = selProfId == pid &&
+                                      selProfType == pType;
+                                  return InkWell(
+                                    onTap: () => setS(() {
+                                      selProfId = pid;
+                                      selProfType = pType;
+                                      selProfFirst = first;
+                                      selProfLast = last;
+                                    }),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: isSmall ? 8 : 10,
+                                        vertical: isSmall ? 7 : 9,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? AppColors.blue
+                                                .withValues(alpha: 0.12)
+                                            : AppColors.white,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: selected
+                                              ? AppColors.blue
+                                              : AppColors.cardStroke,
+                                          width: selected ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '$prefix$first $last'.trim(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: isSmall ? 11.5 : 12.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w600,
+                                              color: selected
+                                                  ? AppColors.blue
+                                                  : AppColors.black,
+                                            ),
+                                          ),
+                                          if (spec.isNotEmpty &&
+                                              spec != 'null')
+                                            Text(
+                                              spec,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: isSmall ? 10 : 11,
+                                                color: AppColors.greyDark,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                  ),
+                ],
+              ),
+            );
           } else if (activeTitle == s.get('lblGender')) {
             final isSmall = MediaQuery.sizeOf(ctx).width < 360;
             final labelSize = isSmall ? 13.0 : 14.0;
@@ -530,7 +769,23 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       lastDate: DateTime(now.year + 2),
                     );
                     if (d != null) {
-                      setS(() => selDate = '${d.month}/${d.day}/${d.year}');
+                      final newDate = '${d.month}/${d.day}/${d.year}';
+                      setS(() {
+                        selDate = newDate;
+                        if (widget.providerType == 4) {
+                          loadingPublicProviders = true;
+                        }
+                      });
+                      if (widget.providerType == 4) {
+                        _fetchPublicProviders(newDate).then((list) {
+                          if (ctx.mounted) {
+                            setS(() {
+                              publicProviders = list;
+                              loadingPublicProviders = false;
+                            });
+                          }
+                        });
+                      }
                     }
                   },
                 ),
@@ -623,53 +878,72 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                 SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    padding: EdgeInsets.fromLTRB(
+                      isSmall ? 12 : 16,
+                      10,
+                      isSmall ? 12 : 16,
+                      12,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(40),
-                              side: const BorderSide(color: AppColors.blue),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            height: isSmall ? 40 : 44,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                side: const BorderSide(color: AppColors.blue),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
-                            ),
-                            onPressed: () async {
-                              Navigator.of(ctx).pop();
-                              await _resetFilters();
-                            },
-                            child: Text(
-                              s.get('lblClearFilter'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.blue,
+                              onPressed: () async {
+                                Navigator.of(ctx).pop();
+                                await _resetFilters();
+                              },
+                              child: Text(
+                                s.get('lblClearFilter'),
+                                style: TextStyle(
+                                  fontSize: isSmall ? 13 : 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.blue,
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: EvmGradientButton(
-                            text: s.get('lblApplyFilter'),
-                            height: 40,
-                            onPressed: () async {
-                              await AppPreferences.instance
-                                  .setJsonMap(_prefKey, {
-                                'country_id': selCountry,
-                                'city_id': selCity,
-                                'speciality_id': selSpec,
-                                'Gender': selGender,
-                                'date': selDate,
-                                if (_searchCtrl.text.trim().isNotEmpty)
-                                  _nameKey: _searchCtrl.text.trim(),
-                              });
-                              if (mounted) {
-                                setState(() => _selectedSpecialityId = selSpec);
-                              }
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              _loadProviders(isFirstLoad: true);
-                            },
+                          child: SizedBox(
+                            height: isSmall ? 40 : 44,
+                            child: EvmGradientButton(
+                              text: s.get('lblApplyFilter'),
+                              height: isSmall ? 40 : 44,
+                              padding: EdgeInsets.zero,
+                              onPressed: () async {
+                                await AppPreferences.instance
+                                    .setJsonMap(_prefKey, {
+                                  'country_id': selCountry,
+                                  'city_id': selCity,
+                                  'speciality_id': selSpec,
+                                  'professional_id': selProfId,
+                                  'professional_type': selProfType,
+                                  'professional_first_name': selProfFirst,
+                                  'professional_last_name': selProfLast,
+                                  'Gender': selGender,
+                                  'date': selDate,
+                                  if (_searchCtrl.text.trim().isNotEmpty)
+                                    _nameKey: _searchCtrl.text.trim(),
+                                });
+                                if (mounted) {
+                                  setState(
+                                      () => _selectedSpecialityId = selSpec);
+                                }
+                                if (ctx.mounted) Navigator.of(ctx).pop();
+                                _loadProviders(isFirstLoad: true);
+                              },
+                            ),
                           ),
                         ),
                       ],
@@ -999,15 +1273,79 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                           children: [
                             const SizedBox(height: 100),
                             Center(
-                              child: Column(
-                                children: [
-                                  Text(s.get('lblNoDataFound')),
-                                  const SizedBox(height: 10),
-                                  ElevatedButton(
-                                    onPressed: _resetFilters,
-                                    child: Text(s.get('lblResetFilter')),
-                                  ),
-                                ],
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                child: Column(
+                                  children: [
+                                    Builder(
+                                      builder: (ctx) {
+                                        final saved = AppPreferences.instance
+                                            .getJsonMap(_prefKey);
+                                        final pId = int.tryParse(
+                                                saved?['professional_id']
+                                                        ?.toString() ??
+                                                    '0') ??
+                                            0;
+                                        final pType = saved?[
+                                                    'professional_type']
+                                                ?.toString() ??
+                                            '';
+                                        final pf = saved?[
+                                                    'professional_first_name']
+                                                ?.toString()
+                                                .trim() ??
+                                            '';
+                                        final pl = saved?[
+                                                    'professional_last_name']
+                                                ?.toString()
+                                                .trim() ??
+                                            '';
+                                        String emptyMsg =
+                                            s.get('lblNoDataFound');
+                                        if (pId != 0 &&
+                                            (pf.isNotEmpty || pl.isNotEmpty)) {
+                                          final prefix = pType == 'pa'
+                                              ? 'P.A. '
+                                              : (pType == 'np'
+                                                  ? 'N.P. '
+                                                  : 'Dr. ');
+                                          emptyMsg =
+                                              '$prefix$pf $pl not found'.trim();
+                                        } else if (pType.isNotEmpty) {
+                                          final fullType = pType == 'pa'
+                                              ? s.get('lblPhysicianAssistants')
+                                              : (pType == 'np'
+                                                  ? s.get(
+                                                      'lblNursingPractitioners')
+                                                  : s.get(
+                                                      'lblProfessionalDoctors'));
+                                          emptyMsg = '$fullType not found';
+                                        }
+                                        return Text(
+                                          emptyMsg,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontFamily: 'Montserrat',
+                                            fontSize: MediaQuery.sizeOf(ctx)
+                                                        .width <
+                                                    360
+                                                ? 13
+                                                : 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.greyDark,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ElevatedButton(
+                                      onPressed: _resetFilters,
+                                      child: Text(s.get('lblResetFilter')),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],

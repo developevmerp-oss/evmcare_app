@@ -115,6 +115,9 @@ class ApiEndpoints {
   static const String homeCareRefundWallet = 'api/v1/institutepackagesbookings/refund/updatewallet';
   static const String homeCareRefundBank = 'api/v1/institutepackagesbookings/refund/updatebank';
 
+  // Public Providers (Search Professionals filter)
+  static const String publicProviders = 'api/v1/public/providers';
+
   // Events & Alerts
   static const String eventList = 'api/v1/events/list/filter';
   static const String eventArchive = 'api/v1/events/archive';

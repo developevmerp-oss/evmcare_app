@@ -312,7 +312,6 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
     List<Map<String, dynamic>> countries = [];
     List<Map<String, dynamic>> cities = [];
     List<Map<String, dynamic>> publicProviders = [];
-    bool loadingPublicProviders = widget.providerType == 4;
     String profTypeFilter = selProfType; // '' = All (default), doctor, pa, np
     final citySearchCtrl = TextEditingController();
 
@@ -363,7 +362,6 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
               if (ctx.mounted) {
                 setS(() {
                   publicProviders = list;
-                  loadingPublicProviders = false;
                 });
               }
             });
@@ -623,14 +621,9 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                     ),
                   const SizedBox(height: 6),
                   Expanded(
-                    child: loadingPublicProviders
-                        ? EvmShimmerList(
-                            count: 4,
-                            height: isSmall ? 48 : 54,
-                          )
-                        : filteredProfs.isEmpty
-                            ? const SizedBox.shrink()
-                            : ListView.builder(
+                    child: filteredProfs.isEmpty
+                        ? const SizedBox.shrink()
+                        : ListView.builder(
                                 itemCount: filteredProfs.length,
                                 itemBuilder: (_, idx) {
                                   final p = filteredProfs[idx];
@@ -784,16 +777,12 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                       final newDate = '${d.month}/${d.day}/${d.year}';
                       setS(() {
                         selDate = newDate;
-                        if (widget.providerType == 4) {
-                          loadingPublicProviders = true;
-                        }
                       });
                       if (widget.providerType == 4) {
                         _fetchPublicProviders(newDate).then((list) {
                           if (ctx.mounted) {
                             setS(() {
                               publicProviders = list;
-                              loadingPublicProviders = false;
                             });
                           }
                         });

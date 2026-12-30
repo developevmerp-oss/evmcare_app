@@ -55,6 +55,7 @@ class _ProfessionalAppointmentListScreenState
 
   Map<String, dynamic>? _filterBundle;
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -216,13 +217,20 @@ class _ProfessionalAppointmentListScreenState
   }
 
   Future<void> _loadAppointments({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
         _timers.clear();
         _timerEnds.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
 
@@ -286,6 +294,7 @@ class _ProfessionalAppointmentListScreenState
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
 
       final seenPics = <String>{};
@@ -303,7 +312,12 @@ class _ProfessionalAppointmentListScreenState
         }
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -936,24 +950,23 @@ class _ProfessionalAppointmentListScreenState
                             ),
                           ],
                         )
-                      : ListView.builder(
-                          padding: EdgeInsets.fromLTRB(
-                            12,
-                            12,
-                            12,
-                            MediaQuery.paddingOf(context).bottom + 14,
-                          ),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (_, i) {
-                            if (i == _items.length) {
-                              return ElevatedButton(
-                                onPressed: () {
-                                  _currentPage++;
-                                  _loadAppointments(isFirstLoad: false);
-                                },
-                                child: Text(s.get('lblLoadMore')),
-                              );
-                            }
+                      : EvmInfiniteScrollListener(
+                          hasMore: _hasMore,
+                          isLoading: _loadingMore,
+                          onLoadMore: () =>
+                              _loadAppointments(isFirstLoad: false),
+                          child: ListView.builder(
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              12,
+                              12,
+                              MediaQuery.paddingOf(context).bottom + 14,
+                            ),
+                            itemCount: _items.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (i == _items.length) {
+                                return const EvmLoadMoreShimmer();
+                              }
 
                             final item = _items[i];
                             final id =
@@ -2351,6 +2364,7 @@ class _ProfessionalAppointmentListScreenState
                             );
                           },
                         ),
+                      ),
                 ),
               ),
             ],

@@ -1854,3 +1854,66 @@ class EvmAppointmentTitlePill extends StatelessWidget {
     );
   }
 }
+
+/// Wraps a scrollable list to trigger [onLoadMore] automatically when the user
+/// scrolls near the bottom, replacing manual "Load More" buttons.
+class EvmInfiniteScrollListener extends StatelessWidget {
+  final bool hasMore;
+  final bool isLoading;
+  final VoidCallback onLoadMore;
+  final Widget child;
+
+  const EvmInfiniteScrollListener({
+    super.key,
+    required this.hasMore,
+    required this.isLoading,
+    required this.onLoadMore,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (!hasMore || isLoading) return false;
+        if (notification.metrics.axis == Axis.vertical) {
+          final maxExtent = notification.metrics.maxScrollExtent;
+          if (maxExtent <= 0) {
+            onLoadMore();
+            return false;
+          }
+          final viewport = notification.metrics.viewportDimension;
+          final lead = viewport * 1.8 > 900.0 ? viewport * 1.8 : 900.0;
+          final earlyByLead = maxExtent > lead ? maxExtent - lead : 0.0;
+          final earlyByRatio = maxExtent * 0.4;
+          final threshold =
+              earlyByLead < earlyByRatio ? earlyByLead : earlyByRatio;
+          if (notification.metrics.pixels >= threshold) {
+            onLoadMore();
+          }
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+}
+
+/// Responsive bottom shimmer placeholder shown while the next page loads.
+class EvmLoadMoreShimmer extends StatelessWidget {
+  final int count;
+
+  const EvmLoadMoreShimmer({super.key, this.count = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: isSmall ? 4 : 6),
+      child: EvmShimmerList(
+        count: count,
+        height: isSmall ? 76 : 88,
+      ),
+    );
+  }
+}

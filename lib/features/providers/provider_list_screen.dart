@@ -42,6 +42,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
   List<Map<String, dynamic>> _specialities = [];
   int _selectedSpecialityId = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
   int _activeRequestId = 0;
@@ -110,12 +111,19 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
   }
 
   Future<void> _loadProviders({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     final reqId = ++_activeRequestId;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
 
@@ -223,10 +231,14 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (_) {
       if (mounted && reqId == _activeRequestId) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
       }
     }
   }
@@ -1350,26 +1362,17 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                             ),
                           ],
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (_, i) {
-                            if (i == _items.length) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.darkBlue,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () {
-                                    _currentPage++;
-                                    _loadProviders(isFirstLoad: false);
-                                  },
-                                  child: Text(s.get('lblLoadMore')),
-                                ),
-                              );
-                            }
+                      : EvmInfiniteScrollListener(
+                          hasMore: _hasMore,
+                          isLoading: _loadingMore,
+                          onLoadMore: () => _loadProviders(isFirstLoad: false),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _items.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (i == _items.length) {
+                                return const EvmLoadMoreShimmer();
+                              }
 
                             final item = _items[i];
                             final id =
@@ -1929,6 +1932,7 @@ class _ProviderListScreenState extends State<ProviderListScreen> {
                             );
                           },
                         ),
+                      ),
             ),
           ),
         ],

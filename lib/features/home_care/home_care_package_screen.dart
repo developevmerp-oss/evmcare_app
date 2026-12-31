@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/date_time_utils.dart';
+import '../../core/utils/home_care_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'home_care_booking_screen.dart';
 
@@ -68,15 +69,9 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
     final instEmail = b['email']?.toString() ?? '';
     final instAddr = b['address']?.toString() ?? '';
     final instSubType = b['institute_subtype_name']?.toString() ?? '';
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
     final rawSpec = b['speciality'];
-    final instSpec = rawSpec is List
-        ? rawSpec
-            .map((e) =>
-                (e is Map ? (e['display_name'] ?? e['name']) : e)?.toString() ??
-                '')
-            .where((t) => t.isNotEmpty && t != 'null')
-            .join(', ')
-        : (rawSpec?.toString() ?? '');
+    final instSpec = formatHomeCareSpecialities(rawSpec);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -166,10 +161,11 @@ class _HomeCarePackageScreenState extends State<HomeCarePackageScreen> {
                                           const SizedBox(height: 6),
                                           Text(
                                             instSpec,
-                                            style: const TextStyle(
+                                            softWrap: true,
+                                            style: TextStyle(
                                               fontFamily: 'Montserrat',
                                               fontWeight: FontWeight.w600,
-                                              fontSize: 12,
+                                              fontSize: isSmall ? 11.5 : 12,
                                               color: AppColors.blue,
                                             ),
                                           ),

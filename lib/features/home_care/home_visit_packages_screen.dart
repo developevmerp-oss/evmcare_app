@@ -34,6 +34,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
   final List<Map<String, dynamic>> _items = [];
   final Set<int> _openClaimRows = {};
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -44,11 +45,18 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
   }
 
   Future<void> _loadPackages({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
     try {
@@ -69,9 +77,15 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -162,19 +176,17 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                             Center(child: Text(s.get('lblRecordNotFound'))),
                           ],
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (_, i) {
-                            if (i == _items.length) {
-                              return ElevatedButton(
-                                onPressed: () {
-                                  _currentPage++;
-                                  _loadPackages(isFirstLoad: false);
-                                },
-                                child: Text(s.get('lblLoadMore')),
-                              );
-                            }
+                      : EvmInfiniteScrollListener(
+                          hasMore: _hasMore,
+                          isLoading: _loadingMore,
+                          onLoadMore: () => _loadPackages(isFirstLoad: false),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _items.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (i == _items.length) {
+                                return const EvmLoadMoreShimmer();
+                              }
 
                             final item = _items[i];
                             final id =
@@ -724,6 +736,7 @@ class _HomeVisitPackagesScreenState extends State<HomeVisitPackagesScreen> {
                             );
                           },
                         ),
+                      ),
             ),
           ),
         ],

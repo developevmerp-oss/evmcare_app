@@ -30,11 +30,14 @@ class _InstituteAppointmentListScreenState
   int _status = 0; // 0=Scheduled, 1=Completed/Cancelled, -1=Missed
   int _approved = 2;
   int _closed = 2;
+  int? _pendingNotifFallbackStatus;
+  int _pendingNotifFallbackApproved = 2;
   String _filterProviderType = '4,5';
   int _showFamilyBookings = 0;
 
   Map<String, dynamic>? _filterBundle;
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -49,17 +52,20 @@ class _InstituteAppointmentListScreenState
     }
 
     if (notifType.isNotEmpty) {
-      if (notifType.contains('Confirmed') || notifType.contains('Cancelled')) {
+      if (notifType.contains('Confirmed')) {
         _status = 0;
         _approved = 2;
         _closed = 2;
+      } else if (notifType.contains('Cancelled') ||
+          notifType.contains('Missed')) {
+        _status = 0;
+        _approved = 2;
+        _closed = 2;
+        _pendingNotifFallbackStatus = 1;
+        _pendingNotifFallbackApproved = 0;
       } else if (notifType.contains('Completed')) {
         _status = 1;
         _approved = 1;
-        _closed = 2;
-      } else if (notifType.contains('Missed')) {
-        _status = -1;
-        _approved = 2;
         _closed = 2;
       }
       if (notifTitle.isNotEmpty) {
@@ -96,11 +102,18 @@ class _InstituteAppointmentListScreenState
   }
 
   Future<void> _loadAppointments({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
 
@@ -135,10 +148,48 @@ class _InstituteAppointmentListScreenState
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
+      if (isFirstLoad && _pendingNotifFallbackStatus != null) {
+        final fbStatus = _pendingNotifFallbackStatus!;
+        final fbApproved = _pendingNotifFallbackApproved;
+        _pendingNotifFallbackStatus = null;
+        if (_status == 0 && !_items.any(_isApptClaimable)) {
+          setState(() {
+            _status = fbStatus;
+            _approved = fbApproved;
+            _closed = 2;
+          });
+          await _loadAppointments(isFirstLoad: true);
+          return;
+        }
+      }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
+  }
+
+  bool _isApptClaimable(Map<String, dynamic> item) {
+    final status = int.tryParse(item['status']?.toString() ?? '0') ?? 0;
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    return (status == -2 || status == -3 || status == -4 || status == -6) &&
+        paymentStatus == 1;
+  }
+
+  bool _willHaveClaimRefund(Map<String, dynamic> item) {
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    final paidAmount = double.tryParse(
+          (item['total_amount'] ?? item['payment_amount'] ?? '0').toString(),
+        ) ??
+        0;
+    return paymentStatus == 1 && paidAmount > 0;
   }
 
   Future<void> _cancelAppointment(Map<String, dynamic> appt) async {
@@ -216,7 +267,35 @@ class _InstituteAppointmentListScreenState
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
-      _loadAppointments(isFirstLoad: true);
+      final apptId = appt['id']?.toString();
+      if (_willHaveClaimRefund(appt)) {
+        _pendingNotifFallbackStatus = null;
+        setState(() {
+          _status = 0;
+          _approved = 2;
+          _closed = 2;
+        });
+        await _loadAppointments(isFirstLoad: true);
+        if (!mounted) return;
+        final stillInScheduled =
+            _items.any((e) => e['id']?.toString() == apptId);
+        if (!stillInScheduled) {
+          setState(() {
+            _status = 1;
+            _approved = 0;
+            _closed = 2;
+          });
+          await _loadAppointments(isFirstLoad: true);
+        }
+      } else {
+        _pendingNotifFallbackStatus = null;
+        setState(() {
+          _status = 1;
+          _approved = 0;
+          _closed = 2;
+        });
+        await _loadAppointments(isFirstLoad: true);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -266,6 +345,11 @@ class _InstituteAppointmentListScreenState
             ],
           ),
         );
+        setState(() {
+          _status = 1;
+          _approved = 0;
+          _closed = 2;
+        });
         _loadAppointments(isFirstLoad: true);
       }
     } on ApiException catch (e) {
@@ -483,24 +567,24 @@ class _InstituteAppointmentListScreenState
                                 ),
                               ],
                             )
-                          : ListView.builder(
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                12,
-                                12,
-                                MediaQuery.paddingOf(context).bottom + 14,
-                              ),
-                              itemCount: _items.length + (_hasMore ? 1 : 0),
-                              itemBuilder: (_, i) {
-                                if (i == _items.length) {
-                                  return ElevatedButton(
-                                    onPressed: () {
-                                      _currentPage++;
-                                      _loadAppointments(isFirstLoad: false);
-                                    },
-                                    child: Text(s.get('lblLoadMore')),
-                                  );
-                                }
+                          : EvmInfiniteScrollListener(
+                              hasMore: _hasMore,
+                              isLoading: _loadingMore,
+                              onLoadMore: () =>
+                                  _loadAppointments(isFirstLoad: false),
+                              child: ListView.builder(
+                                padding: EdgeInsets.fromLTRB(
+                                  12,
+                                  12,
+                                  12,
+                                  MediaQuery.paddingOf(context).bottom + 14,
+                                ),
+                                itemCount:
+                                    _items.length + (_loadingMore ? 1 : 0),
+                                itemBuilder: (_, i) {
+                                  if (i == _items.length) {
+                                    return const EvmLoadMoreShimmer();
+                                  }
 
                                 final item = _items[i];
                                 final id = int.tryParse(
@@ -645,8 +729,18 @@ class _InstituteAppointmentListScreenState
                                     children: [
                                       EvmCard(
                                         margin: const EdgeInsets.only(top: 10),
-                                        padding: const EdgeInsets.fromLTRB(
-                                            14, 22, 14, 14),
+                                        padding: EdgeInsets.fromLTRB(
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 12
+                                              : 14,
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 28
+                                              : 30,
+                                          MediaQuery.sizeOf(context).width < 360
+                                              ? 12
+                                              : 14,
+                                          14,
+                                        ),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
@@ -702,13 +796,15 @@ class _InstituteAppointmentListScreenState
                                                       const SizedBox(height: 4),
                                                       Row(
                                                         children: [
-                                                          const CircleIconBadge(
-                                                            asset:
-                                                                'assets/images/ic_dollar.png',
-                                                            fallbackIcon: Icons
-                                                                .attach_money,
-                                                            size: 20,
-                                                            iconSize: 12,
+                                                          CircleIconBadge(
+                                                            icon: Icons
+                                                                .payments_outlined,
+                                                            size: MediaQuery.sizeOf(context).width < 360
+                                                                ? 18
+                                                                : 20,
+                                                            iconSize: MediaQuery.sizeOf(context).width < 360
+                                                                ? 11
+                                                                : 12,
                                                           ),
                                                           const SizedBox(
                                                               width: 5),
@@ -1133,6 +1229,11 @@ class _InstituteAppointmentListScreenState
                                                           ),
                                                         );
                                                         if (done == true) {
+                                                          setState(() {
+                                                            _status = 1;
+                                                            _approved = 0;
+                                                            _closed = 2;
+                                                          });
                                                           _loadAppointments(
                                                               isFirstLoad:
                                                                   true);
@@ -1149,26 +1250,17 @@ class _InstituteAppointmentListScreenState
                                       ),
                                       Positioned(
                                         top: -2,
-                                        left: 36,
-                                        right: 36,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFE7E8EC),
-                                            borderRadius:
-                                                BorderRadius.circular(15),
-                                          ),
-                                          child: Text(
-                                            providerTypeLabel,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontFamily: 'Montserrat',
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.lblBlue,
-                                            ),
-                                          ),
+                                        left: MediaQuery.sizeOf(context).width <
+                                                360
+                                            ? 20
+                                            : 32,
+                                        right:
+                                            MediaQuery.sizeOf(context).width <
+                                                    360
+                                                ? 20
+                                                : 32,
+                                        child: EvmAppointmentTitlePill(
+                                          title: providerTypeLabel,
                                         ),
                                       ),
                                     ],
@@ -1176,6 +1268,7 @@ class _InstituteAppointmentListScreenState
                                 );
                               },
                             ),
+                          ),
                 ),
               ),
             ],

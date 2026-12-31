@@ -1797,3 +1797,123 @@ Future<void> showNoInternetDialog(
     ),
   );
 }
+
+/// Gradient-bordered appointment card header pill (red-to-blue border, light fill).
+class EvmAppointmentTitlePill extends StatelessWidget {
+  final String? title;
+  final Widget? child;
+  final EdgeInsetsGeometry? padding;
+  final double? fontSize;
+
+  const EvmAppointmentTitlePill({
+    super.key,
+    this.title,
+    this.child,
+    this.padding,
+    this.fontSize,
+  }) : assert(title != null || child != null);
+
+  @override
+  Widget build(BuildContext context) {
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final radius = isSmall ? 16.0 : 18.0;
+    const borderWidth = 1.3;
+    return Container(
+      padding: const EdgeInsets.all(borderWidth),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFC62828), Color(0xFF0077B6)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Container(
+        padding: padding ??
+            EdgeInsets.symmetric(
+              horizontal: isSmall ? 12 : 16,
+              vertical: isSmall ? 4.5 : 5.5,
+            ),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F0F2),
+          borderRadius: BorderRadius.circular(radius - borderWidth),
+        ),
+        child: child ??
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Montserrat',
+                fontSize: fontSize ?? (isSmall ? 12.5 : 13.5),
+                fontWeight: FontWeight.bold,
+                color: AppColors.lblBlue,
+              ),
+            ),
+      ),
+    );
+  }
+}
+
+/// Wraps a scrollable list to trigger [onLoadMore] automatically when the user
+/// scrolls near the bottom, replacing manual "Load More" buttons.
+class EvmInfiniteScrollListener extends StatelessWidget {
+  final bool hasMore;
+  final bool isLoading;
+  final VoidCallback onLoadMore;
+  final Widget child;
+
+  const EvmInfiniteScrollListener({
+    super.key,
+    required this.hasMore,
+    required this.isLoading,
+    required this.onLoadMore,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (!hasMore || isLoading) return false;
+        if (notification.metrics.axis == Axis.vertical) {
+          final maxExtent = notification.metrics.maxScrollExtent;
+          if (maxExtent <= 0) {
+            onLoadMore();
+            return false;
+          }
+          final viewport = notification.metrics.viewportDimension;
+          final lead = viewport * 1.8 > 900.0 ? viewport * 1.8 : 900.0;
+          final earlyByLead = maxExtent > lead ? maxExtent - lead : 0.0;
+          final earlyByRatio = maxExtent * 0.4;
+          final threshold =
+              earlyByLead < earlyByRatio ? earlyByLead : earlyByRatio;
+          if (notification.metrics.pixels >= threshold) {
+            onLoadMore();
+          }
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+}
+
+/// Responsive bottom shimmer placeholder shown while the next page loads.
+class EvmLoadMoreShimmer extends StatelessWidget {
+  final int count;
+
+  const EvmLoadMoreShimmer({super.key, this.count = 1});
+
+  @override
+  Widget build(BuildContext context) {
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: isSmall ? 4 : 6),
+      child: EvmShimmerList(
+        count: count,
+        height: isSmall ? 76 : 88,
+      ),
+    );
+  }
+}

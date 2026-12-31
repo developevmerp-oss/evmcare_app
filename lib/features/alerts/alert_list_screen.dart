@@ -20,6 +20,7 @@ class AlertListScreen extends StatefulWidget {
 class _AlertListScreenState extends State<AlertListScreen> {
   final List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -30,11 +31,18 @@ class _AlertListScreenState extends State<AlertListScreen> {
   }
 
   Future<void> _loadAlerts({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
     try {
@@ -58,12 +66,18 @@ class _AlertListScreenState extends State<AlertListScreen> {
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
       if (isFirstLoad && list.isEmpty) {
         showToast(context, AppStrings.of(context).get('lblRecordNotFound'));
       }
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -153,27 +167,18 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                 ),
                               ],
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: _items.length + (_hasMore ? 1 : 0),
-                              itemBuilder: (ctx, i) {
-                                if (i == _items.length) {
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.darkBlue,
-                                        foregroundColor: Colors.white,
-                                      ),
-                                      onPressed: () {
-                                        _currentPage++;
-                                        _loadAlerts(isFirstLoad: false);
-                                      },
-                                      child: Text(s.get('lblLoadMore')),
-                                    ),
-                                  );
-                                }
+                          : EvmInfiniteScrollListener(
+                              hasMore: _hasMore,
+                              isLoading: _loadingMore,
+                              onLoadMore: () => _loadAlerts(isFirstLoad: false),
+                              child: ListView.builder(
+                                padding: const EdgeInsets.all(12),
+                                itemCount:
+                                    _items.length + (_loadingMore ? 1 : 0),
+                                itemBuilder: (ctx, i) {
+                                  if (i == _items.length) {
+                                    return const EvmLoadMoreShimmer();
+                                  }
 
                                 final item = _items[i];
                                 final id = int.tryParse(
@@ -391,6 +396,7 @@ class _AlertListScreenState extends State<AlertListScreen> {
                                 );
                               },
                             ),
+                          ),
                 ),
               ),
             ],

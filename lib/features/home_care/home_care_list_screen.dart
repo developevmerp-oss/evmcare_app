@@ -6,6 +6,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
+import '../../core/utils/home_care_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'home_care_details_screen.dart';
@@ -33,6 +34,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
   List<Map<String, dynamic>> _specialities = [];
   int _selectedSpecId = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -66,11 +68,18 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
   }
 
   Future<void> _loadHomeCare({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
     await AppPreferences.instance.setString('is_first_homecare_open', 'false');
@@ -115,9 +124,15 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -664,19 +679,17 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                             ),
                           ],
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (_, i) {
-                            if (i == _items.length) {
-                              return ElevatedButton(
-                                onPressed: () {
-                                  _currentPage++;
-                                  _loadHomeCare(isFirstLoad: false);
-                                },
-                                child: Text(s.get('lblLoadMore')),
-                              );
-                            }
+                      : EvmInfiniteScrollListener(
+                          hasMore: _hasMore,
+                          isLoading: _loadingMore,
+                          onLoadMore: () => _loadHomeCare(isFirstLoad: false),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _items.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (i == _items.length) {
+                                return const EvmLoadMoreShimmer();
+                              }
 
                             final item = _items[i];
                             final id =
@@ -694,17 +707,10 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                     e.toString() != 'null')
                                 .join(', ');
 
+                            final isSmall = MediaQuery.sizeOf(context).width < 360;
                             final rawSpecs = item['institute_specialities'];
-                            final specNames = rawSpecs is List
-                                ? rawSpecs
-                                    .map((e) => (e is Map
-                                            ? (e['display_name'] ?? e['name'])
-                                            : e)
-                                        ?.toString() ??
-                                        '')
-                                    .where((t) => t.isNotEmpty)
-                                    .join(', ')
-                                : (rawSpecs?.toString() ?? '');
+                            final specNames =
+                                formatHomeCareSpecialities(rawSpecs);
 
                             return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
@@ -786,8 +792,9 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                                   const EdgeInsets.only(top: 2),
                                               child: Text(
                                                 specNames,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
+                                                softWrap: true,
+                                                style: TextStyle(
+                                                  fontSize: isSmall ? 11.5 : 12,
                                                   color: AppColors.blue,
                                                   fontWeight: FontWeight.w500,
                                                 ),
@@ -976,6 +983,7 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                             );
                           },
                         ),
+                      ),
             ),
           ),
         ],

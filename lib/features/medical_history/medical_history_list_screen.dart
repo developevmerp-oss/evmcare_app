@@ -153,7 +153,7 @@ class _MedicalHistoryListScreenState extends State<MedicalHistoryListScreen> {
                                                         ),
                                                         child: Icon(
                                                           Icons
-                                                              .download_rounded,
+                                                              .download_outlined,
                                                           size: MediaQuery.sizeOf(
                                                                           context)
                                                                       .width <

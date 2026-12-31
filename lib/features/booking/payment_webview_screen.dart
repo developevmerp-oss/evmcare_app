@@ -16,6 +16,7 @@ class PaymentWebViewScreen extends StatefulWidget {
   final int type;
   final String paymentSelectionMethod; // 'Santim', 'Telebirr', 'Stripe', 'CyberSource', 'Flocash'
   final Map<String, String>? extraFormParams;
+  final Map<String, dynamic>? extraStatusArgs;
   final void Function(String destination, {Map<String, dynamic>? args})
       onNavigateDestination;
 
@@ -25,6 +26,7 @@ class PaymentWebViewScreen extends StatefulWidget {
     required this.type,
     required this.paymentSelectionMethod,
     this.extraFormParams,
+    this.extraStatusArgs,
     required this.onNavigateDestination,
   });
 
@@ -131,14 +133,15 @@ class _PaymentWebViewScreenState extends State<PaymentWebViewScreen> {
     final normalized = url.replaceFirst('#/bookingstatus', 'bookingstatus');
     final uri = Uri.tryParse(normalized);
     final params = uri?.queryParameters ?? {};
-    final status = params['status'] ?? '';
+    final status = (params['status'] ?? '').trim().toLowerCase();
     final msg = (params['msg'] ?? '').replaceAll('%20', ' ');
-    final orderId = params['order_id'] ?? '';
+    final orderId = params['order_id'] ?? params['orderId'] ?? '';
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => BookingStatusScreen(
           bookingBundle: {
+            ...?widget.extraStatusArgs,
             'status': status,
             'msg': msg,
             'order_id': orderId,

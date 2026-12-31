@@ -23,6 +23,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
   final List<Map<String, dynamic>> _items = [];
   int _selectedRadius = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
 
@@ -37,11 +38,18 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
   }
 
   Future<void> _loadPharmacies({required bool isFirstLoad}) async {
+    if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
+        _loadingMore = false;
         _currentPage = 1;
         _items.clear();
+      });
+    } else {
+      setState(() {
+        _loadingMore = true;
+        _currentPage++;
       });
     }
 
@@ -96,9 +104,15 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
         _items.addAll(list);
         _hasMore = list.length >= 10;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -324,19 +338,17 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                             ),
                           ],
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: _items.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (_, i) {
-                            if (i == _items.length) {
-                              return ElevatedButton(
-                                onPressed: () {
-                                  _currentPage++;
-                                  _loadPharmacies(isFirstLoad: false);
-                                },
-                                child: Text(s.get('lblLoadMore')),
-                              );
-                            }
+                      : EvmInfiniteScrollListener(
+                          hasMore: _hasMore,
+                          isLoading: _loadingMore,
+                          onLoadMore: () => _loadPharmacies(isFirstLoad: false),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _items.length + (_loadingMore ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (i == _items.length) {
+                                return const EvmLoadMoreShimmer();
+                              }
 
                             final item = _items[i];
                             final id =
@@ -514,6 +526,7 @@ class _PharmacyFindScreenState extends State<PharmacyFindScreen> {
                             );
                           },
                         ),
+                      ),
             ),
           ),
         ],

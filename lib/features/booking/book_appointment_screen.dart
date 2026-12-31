@@ -860,9 +860,14 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                                       const SizedBox(height: 6),
                                       Row(
                                         children: [
-                                          const CircleIconBadge(
-                                            asset: 'assets/images/ic_dollar.png',
-                                            fallbackIcon: Icons.attach_money,
+                                          CircleIconBadge(
+                                            icon: Icons.payments_outlined,
+                                            size: MediaQuery.sizeOf(context).width < 360
+                                                ? 20
+                                                : 22,
+                                            iconSize: MediaQuery.sizeOf(context).width < 360
+                                                ? 12
+                                                : 13,
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(

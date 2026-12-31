@@ -30,6 +30,8 @@ class _InstituteAppointmentListScreenState
   int _status = 0; // 0=Scheduled, 1=Completed/Cancelled, -1=Missed
   int _approved = 2;
   int _closed = 2;
+  int? _pendingNotifFallbackStatus;
+  int _pendingNotifFallbackApproved = 2;
   String _filterProviderType = '4,5';
   int _showFamilyBookings = 0;
 
@@ -50,17 +52,20 @@ class _InstituteAppointmentListScreenState
     }
 
     if (notifType.isNotEmpty) {
-      if (notifType.contains('Confirmed') || notifType.contains('Cancelled')) {
+      if (notifType.contains('Confirmed')) {
         _status = 0;
         _approved = 2;
         _closed = 2;
+      } else if (notifType.contains('Cancelled') ||
+          notifType.contains('Missed')) {
+        _status = 0;
+        _approved = 2;
+        _closed = 2;
+        _pendingNotifFallbackStatus = 1;
+        _pendingNotifFallbackApproved = 0;
       } else if (notifType.contains('Completed')) {
         _status = 1;
         _approved = 1;
-        _closed = 2;
-      } else if (notifType.contains('Missed')) {
-        _status = -1;
-        _approved = 2;
         _closed = 2;
       }
       if (notifTitle.isNotEmpty) {
@@ -145,6 +150,20 @@ class _InstituteAppointmentListScreenState
         _loading = false;
         _loadingMore = false;
       });
+      if (isFirstLoad && _pendingNotifFallbackStatus != null) {
+        final fbStatus = _pendingNotifFallbackStatus!;
+        final fbApproved = _pendingNotifFallbackApproved;
+        _pendingNotifFallbackStatus = null;
+        if (_status == 0 && !_items.any(_isApptClaimable)) {
+          setState(() {
+            _status = fbStatus;
+            _approved = fbApproved;
+            _closed = 2;
+          });
+          await _loadAppointments(isFirstLoad: true);
+          return;
+        }
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -153,6 +172,24 @@ class _InstituteAppointmentListScreenState
         });
       }
     }
+  }
+
+  bool _isApptClaimable(Map<String, dynamic> item) {
+    final status = int.tryParse(item['status']?.toString() ?? '0') ?? 0;
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    return (status == -2 || status == -3 || status == -4 || status == -6) &&
+        paymentStatus == 1;
+  }
+
+  bool _willHaveClaimRefund(Map<String, dynamic> item) {
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    final paidAmount = double.tryParse(
+          (item['total_amount'] ?? item['payment_amount'] ?? '0').toString(),
+        ) ??
+        0;
+    return paymentStatus == 1 && paidAmount > 0;
   }
 
   Future<void> _cancelAppointment(Map<String, dynamic> appt) async {
@@ -230,7 +267,35 @@ class _InstituteAppointmentListScreenState
       if (!mounted) return;
       LoadingDialog.hide(context);
       showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
-      _loadAppointments(isFirstLoad: true);
+      final apptId = appt['id']?.toString();
+      if (_willHaveClaimRefund(appt)) {
+        _pendingNotifFallbackStatus = null;
+        setState(() {
+          _status = 0;
+          _approved = 2;
+          _closed = 2;
+        });
+        await _loadAppointments(isFirstLoad: true);
+        if (!mounted) return;
+        final stillInScheduled =
+            _items.any((e) => e['id']?.toString() == apptId);
+        if (!stillInScheduled) {
+          setState(() {
+            _status = 1;
+            _approved = 0;
+            _closed = 2;
+          });
+          await _loadAppointments(isFirstLoad: true);
+        }
+      } else {
+        _pendingNotifFallbackStatus = null;
+        setState(() {
+          _status = 1;
+          _approved = 0;
+          _closed = 2;
+        });
+        await _loadAppointments(isFirstLoad: true);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -280,6 +345,11 @@ class _InstituteAppointmentListScreenState
             ],
           ),
         );
+        setState(() {
+          _status = 1;
+          _approved = 0;
+          _closed = 2;
+        });
         _loadAppointments(isFirstLoad: true);
       }
     } on ApiException catch (e) {
@@ -1159,6 +1229,11 @@ class _InstituteAppointmentListScreenState
                                                           ),
                                                         );
                                                         if (done == true) {
+                                                          setState(() {
+                                                            _status = 1;
+                                                            _approved = 0;
+                                                            _closed = 2;
+                                                          });
                                                           _loadAppointments(
                                                               isFirstLoad:
                                                                   true);

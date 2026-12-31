@@ -6,6 +6,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
+import '../../core/utils/home_care_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'home_care_details_screen.dart';
@@ -706,17 +707,10 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                     e.toString() != 'null')
                                 .join(', ');
 
+                            final isSmall = MediaQuery.sizeOf(context).width < 360;
                             final rawSpecs = item['institute_specialities'];
-                            final specNames = rawSpecs is List
-                                ? rawSpecs
-                                    .map((e) => (e is Map
-                                            ? (e['display_name'] ?? e['name'])
-                                            : e)
-                                        ?.toString() ??
-                                        '')
-                                    .where((t) => t.isNotEmpty)
-                                    .join(', ')
-                                : (rawSpecs?.toString() ?? '');
+                            final specNames =
+                                formatHomeCareSpecialities(rawSpecs);
 
                             return EvmCard(
                               margin: const EdgeInsets.only(bottom: 12),
@@ -798,8 +792,9 @@ class _HomeCareListScreenState extends State<HomeCareListScreen> {
                                                   const EdgeInsets.only(top: 2),
                                               child: Text(
                                                 specNames,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
+                                                softWrap: true,
+                                                style: TextStyle(
+                                                  fontSize: isSmall ? 11.5 : 12,
                                                   color: AppColors.blue,
                                                   fontWeight: FontWeight.w500,
                                                 ),

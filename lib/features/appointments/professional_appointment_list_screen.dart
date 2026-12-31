@@ -49,6 +49,8 @@ class _ProfessionalAppointmentListScreenState
   int _approved = 2; // 2=omitted, 1=Completed, 0=Cancelled
   int _closed = 2; // 2=omitted
   int _followUpNeeded = 0;
+  int? _pendingNotifFallbackStatus;
+  int _pendingNotifFallbackApproved = 2;
   String _filterProviderType = '1,2,3,6';
   String _showFamilyBookings = '0';
   int _followUpCount = 0;
@@ -80,20 +82,28 @@ class _ProfessionalAppointmentListScreenState
         _closed = 2;
         _followUpNeeded = 0;
       } else if (notifType.contains('Cancelled')) {
-        _status = 1;
-        _approved = 0;
+        // Start on Scheduled so claim-refund appointments are shown immediately;
+        // if none are claimable in the API response, fallback to Cancelled.
+        _status = 0;
+        _approved = 2;
         _closed = 2;
         _followUpNeeded = 0;
+        _pendingNotifFallbackStatus = 1;
+        _pendingNotifFallbackApproved = 0;
       } else if (notifType.contains('Completed')) {
         _status = 1;
         _approved = 1;
         _closed = 2;
         _followUpNeeded = 0;
       } else if (notifType.contains('Missed')) {
-        _status = -1;
+        // Start on Scheduled so claim-refund appointments are shown immediately;
+        // if none are claimable in the API response, fallback to Missed.
+        _status = 0;
         _approved = 2;
         _closed = 2;
         _followUpNeeded = 0;
+        _pendingNotifFallbackStatus = -1;
+        _pendingNotifFallbackApproved = 2;
       }
       if (notifTitle.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -297,6 +307,22 @@ class _ProfessionalAppointmentListScreenState
         _loadingMore = false;
       });
 
+      if (isFirstLoad && _pendingNotifFallbackStatus != null) {
+        final fbStatus = _pendingNotifFallbackStatus!;
+        final fbApproved = _pendingNotifFallbackApproved;
+        _pendingNotifFallbackStatus = null;
+        if (_status == 0 && !_items.any(_isApptClaimable)) {
+          setState(() {
+            _status = fbStatus;
+            _approved = fbApproved;
+            _closed = 2;
+            _followUpNeeded = 0;
+          });
+          await _loadAppointments(isFirstLoad: true);
+          return;
+        }
+      }
+
       final seenPics = <String>{};
       for (final item in list) {
         final pid = int.tryParse(item['provider_id']?.toString() ?? '0') ?? 0;
@@ -356,6 +382,61 @@ class _ProfessionalAppointmentListScreenState
     }
   }
 
+  bool _isApptClaimable(Map<String, dynamic> item) {
+    final pType = int.tryParse(item['provider_type']?.toString() ?? '0') ?? 0;
+    final status = int.tryParse(item['status']?.toString() ?? '0') ?? 0;
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    final paidAmount = double.tryParse(
+          (item['total_amount'] ?? item['payment_amount'] ?? '0').toString(),
+        ) ??
+        0;
+    return pType != 6 &&
+        paidAmount > 0 &&
+        (status == -2 || status == -3 || status == -4 || status == -6) &&
+        paymentStatus == 1;
+  }
+
+  bool _willHaveClaimRefund(Map<String, dynamic> item) {
+    final pType = int.tryParse(item['provider_type']?.toString() ?? '0') ?? 0;
+    final paymentStatus =
+        int.tryParse(item['payment_status']?.toString() ?? '0') ?? 0;
+    final paidAmount = double.tryParse(
+          (item['total_amount'] ?? item['payment_amount'] ?? '0').toString(),
+        ) ??
+        0;
+    return pType != 6 && paidAmount > 0 && paymentStatus == 1;
+  }
+
+  Future<void> _switchTab({
+    required int status,
+    required int approved,
+    int closed = 2,
+    int followUpNeeded = 0,
+    int? savedTabId,
+  }) async {
+    _pendingNotifFallbackStatus = null;
+    if (savedTabId != null) {
+      await AppPreferences.instance.setInt('SelectedRadioButtonId', savedTabId);
+    }
+    if (!mounted) return;
+    setState(() {
+      _status = status;
+      _approved = approved;
+      _closed = closed;
+      _followUpNeeded = followUpNeeded;
+    });
+  }
+
+  Future<void> _redirectAfterRefund(int statusForTab) async {
+    if (statusForTab == -3 || statusForTab == -4) {
+      await _switchTab(status: 1, approved: 0, savedTabId: 2);
+    } else if (statusForTab == -2 || statusForTab == -6) {
+      await _switchTab(status: -1, approved: 2, savedTabId: 3);
+    }
+    if (mounted) await _loadAppointments(isFirstLoad: true);
+  }
+
   Future<void> _markMissed(Map<String, dynamic> appt) async {
     final s = AppStrings.of(context);
     final ok = await showDialog<bool>(
@@ -376,7 +457,8 @@ class _ProfessionalAppointmentListScreenState
     );
     if (ok != true || !mounted) return;
 
-    final pType = int.tryParse(appt['provider_type']?.toString() ?? '0') ?? 0;
+    final apptId = appt['id']?.toString();
+    final hasClaim = _willHaveClaimRefund(appt);
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       await ApiClient.instance.post(
@@ -385,17 +467,20 @@ class _ProfessionalAppointmentListScreenState
       );
       if (!mounted) return;
       LoadingDialog.hide(context);
-      if (pType == 6) {
-        await AppPreferences.instance.setInt('SelectedRadioButtonId', 3);
+      if (hasClaim) {
+        await _switchTab(status: 0, approved: 2, savedTabId: 0);
+        await _loadAppointments(isFirstLoad: true);
         if (!mounted) return;
-        setState(() {
-          _followUpNeeded = 0;
-          _status = -1;
-          _approved = 2;
-          _closed = 2;
-        });
+        final stillInScheduled =
+            _items.any((e) => e['id']?.toString() == apptId);
+        if (!stillInScheduled) {
+          await _switchTab(status: -1, approved: 2, savedTabId: 3);
+          await _loadAppointments(isFirstLoad: true);
+        }
+      } else {
+        await _switchTab(status: -1, approved: 2, savedTabId: 3);
+        await _loadAppointments(isFirstLoad: true);
       }
-      await _loadAppointments(isFirstLoad: true);
     } on ApiException catch (e) {
       if (!mounted) return;
       LoadingDialog.hide(context);
@@ -504,7 +589,6 @@ class _ProfessionalAppointmentListScreenState
     );
     if (confirm != true || !mounted) return;
 
-    final pType = int.tryParse(appt['provider_type']?.toString() ?? '0') ?? 0;
     LoadingDialog.show(context, s.get('lblPleaseWait'));
     try {
       final res = await ApiClient.instance.post(
@@ -520,17 +604,21 @@ class _ProfessionalAppointmentListScreenState
       final code = res is Map ? res['response_code']?.toString() : null;
       if (res is Map && (code == null || code == '200')) {
         showToast(context, s.get('lblAppointmentCancelledSuccessfully'));
-        if (pType == 6) {
-          await AppPreferences.instance.setInt('SelectedRadioButtonId', 2);
+        final apptId = appt['id']?.toString();
+        if (_willHaveClaimRefund(appt)) {
+          await _switchTab(status: 0, approved: 2, savedTabId: 0);
+          await _loadAppointments(isFirstLoad: true);
           if (!mounted) return;
-          setState(() {
-            _followUpNeeded = 0;
-            _status = 1;
-            _approved = 0;
-            _closed = 2;
-          });
+          final stillInScheduled =
+              _items.any((e) => e['id']?.toString() == apptId);
+          if (!stillInScheduled) {
+            await _switchTab(status: 1, approved: 0, savedTabId: 2);
+            await _loadAppointments(isFirstLoad: true);
+          }
+        } else {
+          await _switchTab(status: 1, approved: 0, savedTabId: 2);
+          await _loadAppointments(isFirstLoad: true);
         }
-        await _loadAppointments(isFirstLoad: true);
       } else if (res is Map) {
         final msg = (res['obj'] ?? res['msg'] ?? '').toString();
         if (msg.isNotEmpty) showToast(context, msg);
@@ -590,7 +678,7 @@ class _ProfessionalAppointmentListScreenState
             ],
           ),
         );
-        _loadAppointments(isFirstLoad: true);
+        await _redirectAfterRefund(statusForWallet);
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -2271,8 +2359,8 @@ class _ProfessionalAppointmentListScreenState
                                                             ),
                                                           );
                                                       if (done == true) {
-                                                        _loadAppointments(
-                                                          isFirstLoad: true,
+                                                        await _redirectAfterRefund(
+                                                          status,
                                                         );
                                                       }
                                                     },

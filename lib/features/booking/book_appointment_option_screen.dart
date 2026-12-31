@@ -322,12 +322,26 @@ class _BookAppointmentOptionScreenState
               int.tryParse(genObj['id']?.toString() ?? '0') ?? 0;
 
           if (_paymentSelectionMethod == 1) {
+            final b = widget.detailsBundle;
+            final rawName = b['DoctorName']?.toString() ??
+                '${b['first_name'] ?? ''} ${b['last_name'] ?? ''}'.trim();
+            final prefixedName =
+                '${_providerPrefix(effectiveProviderType)}$rawName'.trim();
+            final slotDt = DateTimeUtils.formatAppointmentDateTime(
+                b['slot_datetime']?.toString());
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => PaymentWebViewScreen(
                   webIrrId: paymentTxId,
                   type: effectiveProviderType,
                   paymentSelectionMethod: 'Santim',
+                  extraStatusArgs: {
+                    'provider_name': prefixedName,
+                    'appointment_date': slotDt,
+                    'selected_booking_type': _videoInPersonType,
+                    'is_family_booking': _forFamily ? 1 : 0,
+                    'from_search_professionals': _type == 4,
+                  },
                   onNavigateDestination: widget.onNavigateDestination,
                 ),
               ),

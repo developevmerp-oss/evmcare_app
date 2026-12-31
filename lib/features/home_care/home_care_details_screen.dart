@@ -7,6 +7,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/home_care_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../booking/book_appointment_screen.dart';
 import '../providers/provider_list_screen.dart';
@@ -140,23 +141,7 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
             ?.toString() ??
         '';
     final rawSpecs = _detail?['institute_specialities'] ?? b['speciality'];
-    final specList = rawSpecs is List
-        ? rawSpecs
-            .map((e) =>
-                (e is Map ? (e['display_name'] ?? e['name']) : e)?.toString() ??
-                '')
-            .where((t) => t.isNotEmpty && t != 'null')
-            .toList()
-        : (rawSpecs != null &&
-                rawSpecs.toString().isNotEmpty &&
-                rawSpecs.toString() != 'null')
-            ? rawSpecs
-                .toString()
-                .split(',')
-                .map((e) => e.trim())
-                .where((e) => e.isNotEmpty)
-                .toList()
-            : <String>[];
+    final specList = parseHomeCareSpecialities(rawSpecs);
     final countPrimary = _type == 6
         ? (b['completed_appointments_count'] ??
                 _stats?['total_appointments_count'] ??
@@ -623,7 +608,7 @@ class _HomeCareDetailsScreenState extends State<HomeCareDetailsScreen> {
                                                   'institute_subtype_name':
                                                       subType,
                                                   'speciality':
-                                                      specList.join(', '),
+                                                      specList.join(' • '),
                                                 },
                                                 onNavigateDestination: widget
                                                     .onNavigateDestination,

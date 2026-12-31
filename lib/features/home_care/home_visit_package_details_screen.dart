@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/date_time_utils.dart';
+import '../../core/utils/home_care_utils.dart';
 import '../../core/widgets/circular_loader.dart';
 import '../../core/widgets/common_widgets.dart';
 import 'home_visit_details_screen.dart';
@@ -1113,17 +1114,7 @@ class _HomeVisitPackageDetailsScreenState
     final name = inst['institute_name']?.toString() ?? '';
     final subType = inst['institute_subtype_name']?.toString() ?? '';
     final rawSpecs = inst['institute_specialities'];
-    final specText = rawSpecs is List
-        ? rawSpecs
-              .map(
-                (e) =>
-                    (e is Map ? (e['display_name'] ?? e['name']) : e)
-                        ?.toString() ??
-                    '',
-              )
-              .where((t) => t.isNotEmpty && t != 'null')
-              .join(' • ')
-        : (rawSpecs?.toString() ?? '');
+    final specText = formatHomeCareSpecialities(rawSpecs);
     final address =
         [inst['street'], inst['city'], inst['region'], inst['country']]
             .where(

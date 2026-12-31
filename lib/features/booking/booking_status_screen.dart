@@ -31,6 +31,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
   late int _isInstantConsultation;
   late int _isFamilyBooking;
   bool _isComeFromSlotListPage = false;
+  bool _fromSearchProfessionals = false;
 
   String _bookingStatusTitle = '';
   String _doctorText = '';
@@ -48,7 +49,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     final b = widget.bookingBundle;
     _isAmount0 = b['is_amount_0'] == true;
     _orderId = b['order_id']?.toString() ?? '';
-    _status = b['status']?.toString() ?? '';
+    _status = (b['status']?.toString() ?? '').trim().toLowerCase();
     _selectedBookingType =
         int.tryParse(b['selected_booking_type']?.toString() ?? '0') ?? 0;
     _type = int.tryParse(b['type']?.toString() ?? '0') ?? 0;
@@ -57,6 +58,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     _isFamilyBooking =
         int.tryParse(b['is_family_booking']?.toString() ?? '0') ?? 0;
     _isComeFromSlotListPage = b['isComeFromSlotListPage'] == true;
+    _fromSearchProfessionals = b['from_search_professionals'] == true;
 
     const AssetImage('assets/images/gif_right.gif').evict();
     const AssetImage('assets/images/gif_cancel.gif').evict();
@@ -67,72 +69,94 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     final s = AppStrings.of(context);
     final b = widget.bookingBundle;
 
-    if (_isAmount0) {
-      final providerName = b['provider_name']?.toString() ?? '';
-      final appointmentDate = b['appointment_date']?.toString() ?? '';
+    final providerName = b['provider_name']?.toString() ?? '';
+    final appointmentDate = b['appointment_date']?.toString() ?? '';
 
+    void applyFallbackDetails() {
+      if (_selectedBookingType == 1) {
+        _appointmentTypeText = s.get('lblVideoConsultation');
+      } else if (_selectedBookingType == 2) {
+        _appointmentTypeText = s.get('lblInPersonAppointment');
+      } else {
+        _appointmentTypeText = '-';
+      }
+
+      if (_type < 4 && _isInstantConsultation == 0) {
+        if (providerName.isNotEmpty) {
+          _doctorText = '${s.get('lblHealthcareProvider')}: $providerName';
+        }
+        if (appointmentDate.isNotEmpty) {
+          _dateLabel = '${s.get('lblAppointment')}: ';
+          _appointmentDateText = appointmentDate;
+        }
+      } else if (_type == 4 && _isInstantConsultation == 0) {
+        if (providerName.isNotEmpty) {
+          _doctorText = '${s.get('lblLabCenter')}: $providerName';
+        }
+        _showAppointmentType = false;
+        if (appointmentDate.isNotEmpty) {
+          _dateLabel = '${s.get('lblAppointment')}: ';
+          _appointmentDateText = appointmentDate;
+        }
+      } else if (_type == 5 && _isInstantConsultation == 0) {
+        if (providerName.isNotEmpty) {
+          _doctorText = '${s.get('lblImagingCenter')}: $providerName';
+        }
+        _showAppointmentType = false;
+        if (appointmentDate.isNotEmpty) {
+          _dateLabel = '${s.get('lblAppointment')}: ';
+          _appointmentDateText = appointmentDate;
+        }
+      } else if (_type < 4 && _isInstantConsultation == 1) {
+        _doctorText = s.get('lblInstantAwaitingAllocation');
+        if (appointmentDate.isNotEmpty) {
+          _dateLabel = '${s.get('lblAppointment')}: ';
+          _appointmentDateText = appointmentDate;
+        }
+      } else if (_type == 6) {
+        _showAppointmentType = false;
+        if (providerName.isNotEmpty) {
+          _doctorText = '${s.get('lblHealthcarePlan')}: $providerName';
+        }
+        if (_status == 'success') {
+          _dateLabel = '${s.get('lblValidTill')}: ';
+          _appointmentDateText = appointmentDate;
+        } else {
+          _showDateLabel = false;
+        }
+      } else if (_type == 7) {
+        if (providerName.isNotEmpty) {
+          _doctorText = '${s.get('lblWallet')}: $providerName';
+        }
+        if (_status == 'success') {
+          _appointmentDateText = appointmentDate;
+        } else {
+          _showDateLabel = false;
+        }
+      } else if (_type == 8) {
+        _showAppointmentType = false;
+        if (_status == 'success') {
+          if (_isComeFromSlotListPage) {
+            _doctorText =
+                '${s.get('lblHomecareFreeConsultation')}: $providerName';
+            _dateLabel = '${s.get('lblSlotDateTime')}: ';
+            _appointmentDateText = b['slot_datetimeBoth']?.toString() ?? '';
+            _bookingStatusTitle = s.get('lblBookingSuccessful');
+          } else {
+            _doctorText = '${s.get('lblHomecarePackage')}: $providerName';
+            _dateLabel = '${s.get('lblStartDate')}: ';
+            _appointmentDateText = appointmentDate;
+          }
+        } else {
+          _showDateLabel = false;
+        }
+      }
+    }
+
+    if (_isAmount0) {
       setState(() {
         _bookingStatusTitle = s.get('lblPaymentSuccessful');
-        if (_selectedBookingType == 1) {
-          _appointmentTypeText = s.get('lblVideoConsultation');
-        } else if (_selectedBookingType == 2) {
-          _appointmentTypeText = s.get('lblInPersonAppointment');
-        } else {
-          _appointmentTypeText = '-';
-        }
-
-        if (_type < 4 && _isInstantConsultation == 0) {
-          _doctorText = '${s.get('lblHealthcareProvider')}: $providerName';
-          _dateLabel = '${s.get('lblAppointment')}: ';
-          _appointmentDateText = appointmentDate;
-        } else if (_type == 4 && _isInstantConsultation == 0) {
-          _doctorText = '${s.get('lblLabCenter')}: $providerName';
-          _showAppointmentType = false;
-          _dateLabel = '${s.get('lblAppointment')}: ';
-          _appointmentDateText = appointmentDate;
-        } else if (_type == 5 && _isInstantConsultation == 0) {
-          _doctorText = '${s.get('lblImagingCenter')}: $providerName';
-          _showAppointmentType = false;
-          _dateLabel = '${s.get('lblAppointment')}: ';
-          _appointmentDateText = appointmentDate;
-        } else if (_type < 4 && _isInstantConsultation == 1) {
-          _doctorText = s.get('lblInstantAwaitingAllocation');
-          _dateLabel = '${s.get('lblAppointment')}: ';
-          _appointmentDateText = appointmentDate;
-        } else if (_type == 6) {
-          _showAppointmentType = false;
-          _doctorText = '${s.get('lblHealthcarePlan')}: $providerName';
-          if (_status == 'success') {
-            _dateLabel = '${s.get('lblValidTill')}: ';
-            _appointmentDateText = appointmentDate;
-          } else {
-            _showDateLabel = false;
-          }
-        } else if (_type == 7) {
-          _doctorText = '${s.get('lblWallet')}: $providerName';
-          if (_status == 'success') {
-            _appointmentDateText = appointmentDate;
-          } else {
-            _showDateLabel = false;
-          }
-        } else if (_type == 8) {
-          _showAppointmentType = false;
-          if (_status == 'success') {
-            if (_isComeFromSlotListPage) {
-              _doctorText =
-                  '${s.get('lblHomecareFreeConsultation')}: $providerName';
-              _dateLabel = '${s.get('lblSlotDateTime')}: ';
-              _appointmentDateText = b['slot_datetimeBoth']?.toString() ?? '';
-              _bookingStatusTitle = s.get('lblBookingSuccessful');
-            } else {
-              _doctorText = '${s.get('lblHomecarePackage')}: $providerName';
-              _dateLabel = '${s.get('lblStartDate')}: ';
-              _appointmentDateText = appointmentDate;
-            }
-          } else {
-            _showDateLabel = false;
-          }
-        }
+        applyFallbackDetails();
       });
 
       if (b['callUpdate'] == true) {
@@ -143,6 +167,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
         _bookingStatusTitle = _status == 'success'
             ? s.get('lblPaymentSuccessful')
             : s.get('lblPaymentFailed');
+        applyFallbackDetails();
       });
       await _callUpdateTransactionStatus();
     }
@@ -170,22 +195,44 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
         _isInstantConsultation = isInstant;
 
         final eatFormatted = DateTimeUtils.utcToEatFormatted(slotDatetimeStr);
+        final apiBookingType = int.tryParse(
+                (obj['video_or_in_person'] ?? obj['type'] ?? '')
+                    .toString()) ??
+            _selectedBookingType;
 
         setState(() {
+          if (apiBookingType == 1) {
+            _appointmentTypeText = s.get('lblVideoConsultation');
+          } else if (apiBookingType == 2) {
+            _appointmentTypeText = s.get('lblInPersonAppointment');
+          }
           if (_type == 1 && isInstant == 0) {
-            _doctorText = '${s.get('lblHealthcareProvider')}: Dr. $providerName';
-            _dateLabel = '${s.get('lblAppointment')}: ';
-            _appointmentDateText = eatFormatted;
+            if (providerName.isNotEmpty) {
+              _doctorText =
+                  '${s.get('lblHealthcareProvider')}: Dr. $providerName';
+            }
+            if (eatFormatted.isNotEmpty) {
+              _dateLabel = '${s.get('lblAppointment')}: ';
+              _appointmentDateText = eatFormatted;
+            }
           } else if (_type == 2 && isInstant == 0) {
-            _doctorText =
-                '${s.get('lblHealthcareProvider')}: P.A. $providerName';
-            _dateLabel = '${s.get('lblAppointment')}: ';
-            _appointmentDateText = eatFormatted;
+            if (providerName.isNotEmpty) {
+              _doctorText =
+                  '${s.get('lblHealthcareProvider')}: P.A. $providerName';
+            }
+            if (eatFormatted.isNotEmpty) {
+              _dateLabel = '${s.get('lblAppointment')}: ';
+              _appointmentDateText = eatFormatted;
+            }
           } else if (_type == 3 && isInstant == 0) {
-            _doctorText =
-                '${s.get('lblHealthcareProvider')}: N.P. $providerName';
-            _dateLabel = '${s.get('lblAppointment')}: ';
-            _appointmentDateText = eatFormatted;
+            if (providerName.isNotEmpty) {
+              _doctorText =
+                  '${s.get('lblHealthcareProvider')}: N.P. $providerName';
+            }
+            if (eatFormatted.isNotEmpty) {
+              _dateLabel = '${s.get('lblAppointment')}: ';
+              _appointmentDateText = eatFormatted;
+            }
           } else if (_type < 4 && isInstant == 1) {
             _doctorText = s.get('lblInstantAwaitingAllocation');
             _dateLabel = '${s.get('lblAppointment')}: ';
@@ -246,7 +293,9 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _showMainCard = false);
+      if (mounted && _doctorText.isEmpty && _appointmentDateText.isEmpty) {
+        setState(() => _showMainCard = false);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -260,7 +309,9 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
           args: {'show_family_bookings': '$_isFamilyBooking'},
         );
       } else if (_isInstantConsultation == 0) {
-        if (_type == 1) {
+        if (_fromSearchProfessionals) {
+          widget.onNavigateDestination('ProfessionalList');
+        } else if (_type == 1) {
           widget.onNavigateDestination('DoctorList');
         } else if (_type == 2) {
           widget.onNavigateDestination('PhysicianList');
@@ -364,22 +415,32 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                             Text(
                               _bookingStatusTitle,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Montserrat',
-                                fontSize: 24,
+                                fontSize:
+                                    MediaQuery.sizeOf(context).width < 360
+                                        ? 20
+                                        : 24,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
                               ),
                             ),
-                            const SizedBox(height: 50),
+                            SizedBox(
+                              height: MediaQuery.sizeOf(context).width < 360
+                                  ? 32
+                                  : 46,
+                            ),
                             if (_doctorText.isNotEmpty)
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
                                   _doctorText,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Montserrat',
-                                    fontSize: 18,
+                                    fontSize:
+                                        MediaQuery.sizeOf(context).width < 360
+                                            ? 15
+                                            : 17,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
@@ -387,7 +448,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                               ),
                             if (_showDateLabel &&
                                 _appointmentDateText.isNotEmpty) ...[
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: RichText(
@@ -395,18 +456,26 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                     children: [
                                       TextSpan(
                                         text: _dateLabel,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Montserrat',
-                                          fontSize: 18,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width <
+                                                      360
+                                                  ? 15
+                                                  : 17,
                                           fontWeight: FontWeight.bold,
                                           color: Colors.white,
                                         ),
                                       ),
                                       TextSpan(
                                         text: _appointmentDateText,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Montserrat',
-                                          fontSize: 18,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width <
+                                                      360
+                                                  ? 15
+                                                  : 17,
                                           color: Colors.white,
                                         ),
                                       ),
@@ -417,7 +486,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                             ],
                             if (_showAppointmentType &&
                                 _appointmentTypeText.isNotEmpty) ...[
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: RichText(
@@ -425,18 +494,26 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                     children: [
                                       TextSpan(
                                         text: '${s.get('lblAppointmentType')}: ',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Montserrat',
-                                          fontSize: 18,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width <
+                                                      360
+                                                  ? 15
+                                                  : 17,
                                           fontWeight: FontWeight.bold,
                                           color: Colors.white,
                                         ),
                                       ),
                                       TextSpan(
                                         text: _appointmentTypeText,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Montserrat',
-                                          fontSize: 18,
+                                          fontSize:
+                                              MediaQuery.sizeOf(context).width <
+                                                      360
+                                                  ? 15
+                                                  : 17,
                                           color: Colors.white,
                                         ),
                                       ),

@@ -40,6 +40,7 @@ class _InstituteAppointmentListScreenState
   bool _loadingMore = false;
   bool _hasMore = false;
   int _currentPage = 1;
+  int _loadRequestSeq = 0;
 
   @override
   void initState() {
@@ -103,6 +104,7 @@ class _InstituteAppointmentListScreenState
 
   Future<void> _loadAppointments({required bool isFirstLoad}) async {
     if (!isFirstLoad && (_loadingMore || !_hasMore || _loading)) return;
+    final reqId = ++_loadRequestSeq;
     if (isFirstLoad) {
       setState(() {
         _loading = true;
@@ -140,13 +142,27 @@ class _InstituteAppointmentListScreenState
         ApiEndpoints.appointmentListForAll,
         body: body,
       );
-      if (!mounted) return;
+      if (!mounted || reqId != _loadRequestSeq) return;
       final list = res is List
           ? res.map((e) => Map<String, dynamic>.from(e as Map)).toList()
           : <Map<String, dynamic>>[];
+      final existingIds = isFirstLoad
+          ? <String>{}
+          : _items
+              .map((e) => e['id']?.toString() ?? '')
+              .where((id) => id.isNotEmpty)
+              .toSet();
+      final uniqueList = <Map<String, dynamic>>[];
+      for (final item in list) {
+        final itemId = item['id']?.toString() ?? '';
+        if (itemId.isEmpty || existingIds.add(itemId)) {
+          uniqueList.add(item);
+        }
+      }
       setState(() {
-        _items.addAll(list);
-        _hasMore = list.length >= 10;
+        if (isFirstLoad) _items.clear();
+        _items.addAll(uniqueList);
+        _hasMore = list.length >= 10 && (isFirstLoad || uniqueList.isNotEmpty);
         _loading = false;
         _loadingMore = false;
       });
@@ -165,7 +181,7 @@ class _InstituteAppointmentListScreenState
         }
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && reqId == _loadRequestSeq) {
         setState(() {
           _loading = false;
           _loadingMore = false;

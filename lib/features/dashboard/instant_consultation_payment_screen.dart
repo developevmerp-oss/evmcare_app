@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
 import '../../core/widgets/circular_loader.dart';
@@ -45,6 +46,11 @@ class _InstantConsultationPaymentScreenState
   String _selectedReasonText = '';
 
   double _walletAmount = 0;
+  PlatformFeeBreakdown _platformFeeInfo = PlatformFeeBreakdown.zero;
+  double get _platformFee =>
+      (_fee > 0 && _platformFeeInfo.platformFee > 0)
+          ? _platformFeeInfo.platformFee
+          : 0.0;
   int _walletId = 0;
   int _countryId = 1;
   String _walletCountryName = '';
@@ -83,10 +89,20 @@ class _InstantConsultationPaymentScreenState
         _loadDoctors(),
         _loadWalletDetail(),
         _loadReasons(),
+        _loadPlatformFee(),
       ]);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _loadPlatformFee() async {
+    final info = await PaymentService.instance.fetchPlatformFeeBreakdown();
+    if (!mounted) return;
+    setState(() {
+      _platformFeeInfo = info;
+      _recomputePayable();
+    });
   }
 
   Future<void> _loadDoctors() async {
@@ -156,10 +172,11 @@ class _InstantConsultationPaymentScreenState
   }
 
   void _recomputePayable() {
+    final total = _fee + _platformFee;
     if (_useWallet) {
-      _finalPayableAmount = (_fee - _walletAmount).clamp(0, _fee);
+      _finalPayableAmount = (total - _walletAmount).clamp(0, total);
     } else {
-      _finalPayableAmount = _fee;
+      _finalPayableAmount = total;
       _paymentSelectionMethod = 1;
     }
   }
@@ -327,8 +344,10 @@ class _InstantConsultationPaymentScreenState
     final s = AppStrings.of(context);
     final currency =
         _countryId == 1 ? s.get('lblETB') : s.get('lblUSD');
-    final walletDeduction =
-        _useWallet ? (_fee - _finalPayableAmount).clamp(0, _fee) : 0;
+    final totalWithPlatform = _fee + _platformFee;
+    final walletDeduction = _useWallet
+        ? (totalWithPlatform - _finalPayableAmount).clamp(0, totalWithPlatform)
+        : 0;
     final payTypeLabel = (_useWallet && _finalPayableAmount == 0)
         ? s.get('lblWallet')
         : s.get('lblSantimPay');
@@ -626,6 +645,14 @@ class _InstantConsultationPaymentScreenState
                       BillDetailsCard(
                         feeLabel: s.get('lblConsultationFees'),
                         feeAmount: _fee,
+                        platformFeeAmount: _platformFee,
+                        platformFeeBase:
+                            _platformFee > 0 ? _platformFeeInfo.baseAmount : 0,
+                        platformFeeTax:
+                            _platformFee > 0 ? _platformFeeInfo.taxAmount : 0,
+                        platformFeeTaxPercentage: _platformFee > 0
+                            ? _platformFeeInfo.taxPercentage
+                            : 0,
                         usedWalletAmount: walletDeduction.toDouble(),
                         finalPayable: _finalPayableAmount,
                         currency: currency,

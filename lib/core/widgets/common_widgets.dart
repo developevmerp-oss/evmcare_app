@@ -915,10 +915,14 @@ class WalletSelectionCard extends StatelessWidget {
   }
 }
 
-/// Android-parity Bill Details card.
-class BillDetailsCard extends StatelessWidget {
+/// Android-parity Bill Details card with expandable BookMyShow-style Platform Fee breakdown.
+class BillDetailsCard extends StatefulWidget {
   final String feeLabel;
   final double feeAmount;
+  final double platformFeeAmount;
+  final double platformFeeBase;
+  final double platformFeeTax;
+  final double platformFeeTaxPercentage;
   final double usedWalletAmount;
   final double finalPayable;
   final String currency;
@@ -927,24 +931,63 @@ class BillDetailsCard extends StatelessWidget {
     super.key,
     required this.feeLabel,
     required this.feeAmount,
+    this.platformFeeAmount = 0,
+    this.platformFeeBase = 0,
+    this.platformFeeTax = 0,
+    this.platformFeeTaxPercentage = 0,
     required this.usedWalletAmount,
     required this.finalPayable,
     required this.currency,
   });
 
   @override
+  State<BillDetailsCard> createState() => _BillDetailsCardState();
+}
+
+class _BillDetailsCardState extends State<BillDetailsCard> {
+  bool _platformFeeExpanded = false;
+
+  String _formatTaxLabel(AppStrings s, double taxPct) {
+    final baseLabel = s.get('lblTax');
+    final safePct = taxPct < 0 ? 0.0 : taxPct;
+    final pctStr = safePct == safePct.roundToDouble()
+        ? safePct.toInt().toString()
+        : safePct.toStringAsFixed(1);
+    return '$baseLabel ($pctStr%)';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final labelStyle = TextStyle(
+      fontSize: isSmall ? 11.5 : 12,
+      color: AppColors.greyDark,
+    );
+    final subLabelStyle = TextStyle(
+      fontSize: isSmall ? 11 : 11.5,
+      color: AppColors.greyDark,
+    );
+    final valueStyle = TextStyle(
+      fontSize: isSmall ? 11.5 : 12,
+      fontWeight: FontWeight.w600,
+    );
+    final subValueStyle = TextStyle(
+      fontSize: isSmall ? 11 : 11.5,
+      fontWeight: FontWeight.w500,
+      color: AppColors.darkBlue,
+    );
+
     return EvmCard(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(isSmall ? 12 : 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             s.get('lblBillDetails'),
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Montserrat',
-              fontSize: 14,
+              fontSize: isSmall ? 13 : 14,
               fontWeight: FontWeight.bold,
               color: AppColors.lblBlue,
             ),
@@ -953,24 +996,117 @@ class BillDetailsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(feeLabel, style: const TextStyle(fontSize: 12, color: AppColors.greyDark)),
+              Expanded(child: Text(widget.feeLabel, style: labelStyle)),
+              const SizedBox(width: 8),
               Text(
-                '$currency ${DateTimeUtils.formatAmount(feeAmount)}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                '${widget.currency} ${DateTimeUtils.formatAmount(widget.feeAmount)}',
+                style: valueStyle,
               ),
             ],
           ),
           const SizedBox(height: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => setState(
+              () => _platformFeeExpanded = !_platformFeeExpanded,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            s.get('lblPlatformFee'),
+                            style: labelStyle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _platformFeeExpanded
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: isSmall ? 16 : 18,
+                          color: AppColors.lblBlue,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${widget.currency} ${DateTimeUtils.formatAmount(widget.platformFeeAmount)}',
+                    style: valueStyle,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_platformFeeExpanded) ...[
+            const SizedBox(height: 4),
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: isSmall ? 8 : 10,
+                vertical: isSmall ? 6 : 8,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7FAFD),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.cardStroke),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.get('lblBaseAmount'),
+                          style: subLabelStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${widget.currency} ${DateTimeUtils.formatAmount(widget.platformFeeBase)}',
+                        style: subValueStyle,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _formatTaxLabel(s, widget.platformFeeTaxPercentage),
+                          style: subLabelStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${widget.currency} ${DateTimeUtils.formatAmount(widget.platformFeeTax)}',
+                        style: subValueStyle,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                s.get('lblWalletAmount'),
-                style: const TextStyle(fontSize: 12, color: AppColors.greyDark),
+              Expanded(
+                child: Text(s.get('lblWalletAmount'), style: labelStyle),
               ),
+              const SizedBox(width: 8),
               Text(
-                '$currency ${DateTimeUtils.formatAmount(usedWalletAmount)}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                '${widget.currency} ${DateTimeUtils.formatAmount(widget.usedWalletAmount)}',
+                style: valueStyle,
               ),
             ],
           ),
@@ -978,20 +1114,23 @@ class BillDetailsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                s.get('lblTotalPayable'),
-                style: const TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.lblBlue,
+              Expanded(
+                child: Text(
+                  s.get('lblTotalPayable'),
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: isSmall ? 12.5 : 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.lblBlue,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
-                '$currency ${DateTimeUtils.formatAmount(finalPayable)}',
-                style: const TextStyle(
+                '${widget.currency} ${DateTimeUtils.formatAmount(widget.finalPayable)}',
+                style: TextStyle(
                   fontFamily: 'Montserrat',
-                  fontSize: 13,
+                  fontSize: isSmall ? 12.5 : 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.lblBlue,
                 ),

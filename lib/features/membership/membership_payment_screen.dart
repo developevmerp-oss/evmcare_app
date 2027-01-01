@@ -3,6 +3,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -36,6 +37,11 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   late String _validTill;
 
   double _walletAmount = 0;
+  PlatformFeeBreakdown _platformFeeInfo = PlatformFeeBreakdown.zero;
+  double get _platformFee =>
+      (_amount > 0 && _platformFeeInfo.platformFee > 0)
+          ? _platformFeeInfo.platformFee
+          : 0.0;
   int _walletId = 0;
   int _countryId = 1;
   String _walletCountryName = '';
@@ -57,6 +63,16 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
     _validTill = DateTimeUtils.addMonthsMinusOneDayFormatted(now, _duration);
 
     _loadWallet();
+    _loadPlatformFee();
+  }
+
+  Future<void> _loadPlatformFee() async {
+    final info = await PaymentService.instance.fetchPlatformFeeBreakdown();
+    if (!mounted) return;
+    setState(() {
+      _platformFeeInfo = info;
+      _recompute();
+    });
   }
 
   Future<void> _loadWallet() async {
@@ -88,8 +104,9 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   }
 
   void _recompute() {
+    final total = _amount + _platformFee;
     _finalPayable =
-        _useWallet ? (_amount - _walletAmount).clamp(0, _amount) : _amount;
+        _useWallet ? (total - _walletAmount).clamp(0, total) : total;
   }
 
   Future<void> _selectPaymentMethod() async {
@@ -237,8 +254,10 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final curr = _countryId == 1 ? s.get('lblETB') : s.get('lblUSD');
-    final usedWallet =
-        _useWallet ? (_amount - _finalPayable).clamp(0, _amount) : 0;
+    final totalWithPlatform = _amount + _platformFee;
+    final usedWallet = _useWallet
+        ? (totalWithPlatform - _finalPayable).clamp(0, totalWithPlatform)
+        : 0;
     final payTypeLabel = (_useWallet && _finalPayable == 0)
         ? s.get('lblWallet')
         : s.get('lblSantimPay');
@@ -337,6 +356,14 @@ class _MembershipPaymentScreenState extends State<MembershipPaymentScreen> {
                     BillDetailsCard(
                       feeLabel: s.get('lblMembershipFee'),
                       feeAmount: _amount,
+                      platformFeeAmount: _platformFee,
+                      platformFeeBase:
+                          _platformFee > 0 ? _platformFeeInfo.baseAmount : 0,
+                      platformFeeTax:
+                          _platformFee > 0 ? _platformFeeInfo.taxAmount : 0,
+                      platformFeeTaxPercentage: _platformFee > 0
+                          ? _platformFeeInfo.taxPercentage
+                          : 0,
                       usedWalletAmount: usedWallet.toDouble(),
                       finalPayable: _finalPayable,
                       currency: curr,

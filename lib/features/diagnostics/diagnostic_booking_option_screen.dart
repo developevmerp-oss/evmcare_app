@@ -3,6 +3,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -42,6 +43,13 @@ class _DiagnosticBookingOptionScreenState
   bool _loading = true;
   double _totalPrice = 0;
   double _walletAmount = 0;
+  PlatformFeeBreakdown _platformFeeInfo = PlatformFeeBreakdown.zero;
+  double get _platformFee =>
+      (_purchasedPlanLabId == 0 &&
+              _totalPrice > 0 &&
+              _platformFeeInfo.platformFee > 0)
+          ? _platformFeeInfo.platformFee
+          : 0.0;
   int _walletId = 0;
   String _walletCountryName = '';
   bool _useWallet = false;
@@ -78,10 +86,20 @@ class _DiagnosticBookingOptionScreenState
       await Future.wait([
         _loadTestsAndPrice(),
         _loadWallet(),
+        _loadPlatformFee(),
       ]);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _loadPlatformFee() async {
+    final info = await PaymentService.instance.fetchPlatformFeeBreakdown();
+    if (!mounted) return;
+    setState(() {
+      _platformFeeInfo = info;
+      _recomputePayable();
+    });
   }
 
   Future<void> _loadTestsAndPrice() async {
@@ -159,10 +177,11 @@ class _DiagnosticBookingOptionScreenState
       _finalPayable = 0;
       return;
     }
+    final total = _totalPrice + _platformFee;
     if (_useWallet) {
-      _finalPayable = (_totalPrice - _walletAmount).clamp(0, _totalPrice);
+      _finalPayable = (total - _walletAmount).clamp(0, total);
     } else {
-      _finalPayable = _totalPrice;
+      _finalPayable = total;
     }
   }
 
@@ -340,8 +359,10 @@ class _DiagnosticBookingOptionScreenState
     final centerAddr = [b['shop_no'], b['street'], b['city'], b['region'], b['country']]
         .where((e) => e != null && e.toString().isNotEmpty && e.toString() != 'null')
         .join(', ');
-    final usedWallet =
-        _useWallet ? (_totalPrice - _finalPayable).clamp(0, _totalPrice) : 0.0;
+    final totalWithPlatform = _totalPrice + _platformFee;
+    final usedWallet = _useWallet
+        ? (totalWithPlatform - _finalPayable).clamp(0, totalWithPlatform)
+        : 0.0;
     final walletLabel =
         '${_walletCountryName.isNotEmpty ? _walletCountryName : 'Ethiopia'} ${s.get('lblWallet')}';
     final payTypeLabel = (_useWallet && _finalPayable == 0)
@@ -684,6 +705,14 @@ class _DiagnosticBookingOptionScreenState
                       BillDetailsCard(
                         feeLabel: s.get('lblConsultationFee'),
                         feeAmount: _purchasedPlanLabId != 0 ? 0 : _totalPrice,
+                        platformFeeAmount: _platformFee,
+                        platformFeeBase:
+                            _platformFee > 0 ? _platformFeeInfo.baseAmount : 0,
+                        platformFeeTax:
+                            _platformFee > 0 ? _platformFeeInfo.taxAmount : 0,
+                        platformFeeTaxPercentage: _platformFee > 0
+                            ? _platformFeeInfo.taxPercentage
+                            : 0,
                         usedWalletAmount: _purchasedPlanLabId != 0
                             ? 0
                             : usedWallet.toDouble(),

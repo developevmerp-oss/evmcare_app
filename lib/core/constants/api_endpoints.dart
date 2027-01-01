@@ -160,6 +160,7 @@ class ApiEndpoints {
 
   // Public Providers (Search Professionals filter)
   static const String publicProviders = 'api/v1/public/providers';
+  static const String platformFee = 'api/v1/public/platform-fee';
 
   // Events & Alerts
   static const String eventList = 'api/v1/events/list/filter';

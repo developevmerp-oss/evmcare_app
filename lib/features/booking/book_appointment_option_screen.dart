@@ -3,6 +3,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -41,6 +42,11 @@ class _BookAppointmentOptionScreenState
   late int _isFollowUpBooking;
 
   double _walletAmount = 0;
+  PlatformFeeBreakdown _platformFeeInfo = PlatformFeeBreakdown.zero;
+  double get _platformFee =>
+      (_fee > 0 && _platformFeeInfo.platformFee > 0)
+          ? _platformFeeInfo.platformFee
+          : 0.0;
   int _walletId = 0;
   String _walletCountryName = '';
   bool _useWallet = false;
@@ -105,7 +111,17 @@ class _BookAppointmentOptionScreenState
     await Future.wait([
       _loadWallet(),
       _loadReasons(),
+      _loadPlatformFee(),
     ]);
+  }
+
+  Future<void> _loadPlatformFee() async {
+    final info = await PaymentService.instance.fetchPlatformFeeBreakdown();
+    if (!mounted) return;
+    setState(() {
+      _platformFeeInfo = info;
+      _recomputePayable();
+    });
   }
 
   Future<void> _loadWallet() async {
@@ -170,10 +186,11 @@ class _BookAppointmentOptionScreenState
   }
 
   void _recomputePayable() {
+    final total = _fee + _platformFee;
     if (_useWallet) {
-      _finalPayableAmount = (_fee - _walletAmount).clamp(0, _fee);
+      _finalPayableAmount = (total - _walletAmount).clamp(0, total);
     } else {
-      _finalPayableAmount = _fee;
+      _finalPayableAmount = total;
       _paymentSelectionMethod = 1;
     }
   }
@@ -425,8 +442,10 @@ class _BookAppointmentOptionScreenState
     final walletCountryLabel = _walletCountryName.isNotEmpty
         ? '$_walletCountryName ${s.get('lblWallet')}'
         : s.get('lblWallet');
-    final usedWalletAmount =
-        _useWallet ? (_fee - _finalPayableAmount).clamp(0.0, _fee) : 0.0;
+    final totalWithPlatform = _fee + _platformFee;
+    final usedWalletAmount = _useWallet
+        ? (totalWithPlatform - _finalPayableAmount).clamp(0.0, totalWithPlatform)
+        : 0.0;
     final showAppointmentLocation = _type == 4 &&
         _videoInPersonType == 2 &&
         (b['institute_name']?.toString() ?? '').isNotEmpty;
@@ -854,6 +873,14 @@ class _BookAppointmentOptionScreenState
                       BillDetailsCard(
                         feeLabel: s.get('lblConsultationFee'),
                         feeAmount: _fee,
+                        platformFeeAmount: _platformFee,
+                        platformFeeBase:
+                            _platformFee > 0 ? _platformFeeInfo.baseAmount : 0,
+                        platformFeeTax:
+                            _platformFee > 0 ? _platformFeeInfo.taxAmount : 0,
+                        platformFeeTaxPercentage: _platformFee > 0
+                            ? _platformFeeInfo.taxPercentage
+                            : 0,
                         usedWalletAmount: usedWalletAmount,
                         finalPayable: _finalPayableAmount,
                         currency: curr,

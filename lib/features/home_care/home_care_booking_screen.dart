@@ -4,6 +4,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/payment_service.dart';
 import '../../core/services/telebirr_service.dart';
 import '../../core/storage/app_preferences.dart';
 import '../../core/utils/date_time_utils.dart';
@@ -38,6 +39,13 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
   late double _packagePrice;
 
   double _walletAmount = 0;
+  PlatformFeeBreakdown _platformFeeInfo = PlatformFeeBreakdown.zero;
+  double get _platformFee =>
+      (!_isComeFromSlotListPage &&
+              _packagePrice > 0 &&
+              _platformFeeInfo.platformFee > 0)
+          ? _platformFeeInfo.platformFee
+          : 0.0;
   int _walletId = 0;
   String _walletCountryName = '';
   bool _useWallet = false;
@@ -71,6 +79,16 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
     _paymentSelectionMethod = 1;
 
     _loadWallet();
+    _loadPlatformFee();
+  }
+
+  Future<void> _loadPlatformFee() async {
+    final info = await PaymentService.instance.fetchPlatformFeeBreakdown();
+    if (!mounted) return;
+    setState(() {
+      _platformFeeInfo = info;
+      _recomputePayable();
+    });
   }
 
   @override
@@ -108,9 +126,9 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
       _finalPayable = 0;
       return;
     }
-    _finalPayable = _useWallet
-        ? (_packagePrice - _walletAmount).clamp(0, _packagePrice)
-        : _packagePrice;
+    final total = _packagePrice + _platformFee;
+    _finalPayable =
+        _useWallet ? (total - _walletAmount).clamp(0, total) : total;
   }
 
   Future<void> _bookNow() async {
@@ -303,8 +321,10 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
     final s = AppStrings.of(context);
     final b = widget.detailsBundle;
     final curr = _countryId == 1 ? s.get('lblETB') : s.get('lblUSD');
-    final walletDeduction =
-        _useWallet ? (_packagePrice - _finalPayable).clamp(0, _packagePrice) : 0;
+    final totalWithPlatform = _packagePrice + _platformFee;
+    final walletDeduction = _useWallet
+        ? (totalWithPlatform - _finalPayable).clamp(0, totalWithPlatform)
+        : 0;
     final payTypeLabel = (_useWallet && _finalPayable == 0)
         ? s.get('lblWallet')
         : s.get('lblSantimPay');
@@ -625,6 +645,16 @@ class _HomeCareBookingScreenState extends State<HomeCareBookingScreen> {
                         BillDetailsCard(
                           feeLabel: s.get('lblPackagePrice'),
                           feeAmount: _packagePrice,
+                          platformFeeAmount: _platformFee,
+                          platformFeeBase: _platformFee > 0
+                              ? _platformFeeInfo.baseAmount
+                              : 0,
+                          platformFeeTax: _platformFee > 0
+                              ? _platformFeeInfo.taxAmount
+                              : 0,
+                          platformFeeTaxPercentage: _platformFee > 0
+                              ? _platformFeeInfo.taxPercentage
+                              : 0,
                           usedWalletAmount: walletDeduction.toDouble(),
                           finalPayable: _finalPayable,
                           currency: curr,
